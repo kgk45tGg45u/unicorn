@@ -14,8 +14,8 @@
 | Install on phones | **PWA**: a web manifest and a small service worker | members add Unicorn to their home screen without an app store | offline use comes later (docs/08, section 9) |
 | Accounts | `django-allauth` with its `mfa` part | passkeys and email login codes, tested and maintained | follow the settings of the installed version exactly |
 | Encryption | `cryptography` (Fernet) | per-member keys for personal data | the master key lives only in `.env` |
-| Background jobs | **own small job table** + cron calling `manage.py run_jobs` every minute (task P00.T06) | no extra server; Virtualmin manages cron; jobs are saved in the same transaction as the data that needs them | one runner at a time (`flock`); jobs must be safe to run twice |
-| Scheduled work | cron: `run_jobs` every minute, `daily` at 00:05, `close_period` on the 1st of the month | visible and simple | times in Europe/Berlin |
+| Background jobs | **own small job table** + cron calling `manage.py tick` every 20 minutes (tasks P00.T06, P15.T07) | no extra server; Virtualmin manages cron; jobs are saved in the same transaction as the data that needs them | one runner at a time (`flock`); jobs must be safe to run twice |
+| Scheduled work | **one** cron line, `deploy/tick.sh`, every 20 minutes: it restarts the app if needed, runs the due jobs, and does the daily work once a day after 00:05 Berlin time (closing last month is part of it) | one line to set up and never to change; the schedule lives in the code and its tests | a late tick is late, never wrong or doubled |
 | Planning maths | `numpy`, `scipy` | sparse matrices for the input-output table; root finding for the tax | floats only inside the engine |
 | Web server | **gunicorn** behind **Apache** (Virtualmin's default) as a reverse proxy | standard Django deployment | `SECURE_PROXY_SSL_HEADER` must be set |
 | HTTPS | Let's Encrypt through Virtualmin | free, automatic | |
@@ -67,9 +67,9 @@ Tests create `test_unicorn_dev` themselves. Creating the append-only triggers ne
    ```
 
    The site's web folder (Virtualmin's `public_html` for that virtual server) holds `static/` (collectstatic) and the one `.htaccess` file.
-4. **The app runs as an ordinary program of the site's user** (gunicorn on `127.0.0.1:<port>`; `deploy/run_site.sh start|stop|restart|status|ensure`). A cron job every minute runs `run_site.sh ensure`, which starts it again after a crash or a reboot. That replaces a systemd service.
+4. **The app runs as an ordinary program of the site's user** (gunicorn on `127.0.0.1:<port>`; `deploy/run_site.sh start|stop|restart|status|ensure`). The one cron job (`tick.sh`, every 20 minutes) runs `run_site.sh ensure` first, which starts it again after a crash or a reboot. That replaces a systemd service.
 5. **Apache sends the pages to the app through the `.htaccess` file in the site's web folder** (`deploy/htaccess_template`): Let's Encrypt checks and the static files stay with Apache, plain http goes to https, everything else is proxied to the app with `X-Forwarded-Proto: https`. That replaces Apache settings. If a box does not honour that file, `deploy/apache_directives.conf` says the same for the virtual server's "Edit Directives" (only with the owner's yes).
-6. **Cron**, entered in Virtualmin's *Scheduled Cron Jobs* for the site's user (`deploy/crontab.txt`): the watchdog, `run_jobs` every minute, `daily` at 00:05, `close_period` on the 1st at 00:15. `deploy/manage.sh` finds the site folder from where it lies, sets the settings file and runs `manage.py` (task P15.T04).
+6. **Cron**, entered in Virtualmin's *Scheduled Cron Jobs* for the site's user (`deploy/crontab.txt`): one line, `tick.sh` every 20 minutes (watchdog, `manage.py tick` for the due jobs and the daily work). `deploy/manage.sh` finds the site folder from where it lies, sets the settings file and runs `manage.py` (task P15.T04).
 7. **Releases** with `<site folder>/app/deploy/release.sh <tag>`, on staging first, then on production. The script asks for a fresh backup (the owner's own), checks out the tag, installs, migrates, collects the static files, restarts the app with `run_site.sh`, and rolls back if `/healthz` fails (task P15.T06).
 
 ## 4. Where the data lives

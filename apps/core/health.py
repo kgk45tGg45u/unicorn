@@ -1,7 +1,7 @@
 """What /healthz looks at (P15.T08). It names the checks that failed, and nothing else.
 
 - ``database``  the database answers;
-- ``jobs``      the job runner finished a run in the last 5 minutes (cron runs it every minute);
+- ``jobs``      the job runner finished a run in the last 45 minutes (cron's `tick` runs every 20 minutes);
 - ``daily``     `daily` ran in the last 26 hours;
 - ``audit``     the last audit of the books found nothing wrong;
 - ``backup``    the owner's backup wrote ~/run/last_backup less than 26 hours ago (only if ``BACKUP_EXPECTED`` is on).
@@ -17,7 +17,7 @@ from django.db import connection
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-JOBS_MAX_AGE = timedelta(minutes=5)
+JOBS_MAX_AGE = timedelta(minutes=45)  # two missed ticks of 20 minutes, and a little more
 DAILY_MAX_AGE = timedelta(hours=26)
 BACKUP_MAX_AGE = timedelta(hours=26)
 DISK_WARN_PERCENT = 80

@@ -19,6 +19,7 @@ def test_there_are_scripts_to_check():
         "first_setup.sh",
         "manage.sh",
         "release.sh",
+        "tick.sh",
         "uptime_check.sh",
     } <= names
 
@@ -31,17 +32,19 @@ def test_every_deploy_script_parses_and_can_be_run(script):
     assert script.read_text().startswith("#!/usr/bin/env bash")
 
 
-def test_the_crontab_watches_the_app_runs_the_jobs_daily_and_the_close_and_never_two_at_once():
+def test_the_crontab_has_exactly_one_job_every_20_minutes_and_it_is_tick_sh():
     lines = [x for x in (DEPLOY / "crontab.txt").read_text().splitlines() if x and not x.startswith("#")]
     jobs = [x for x in lines if not x.startswith("MAILTO")]
     assert any(x.startswith("MAILTO=") for x in lines)
-    text = "\n".join(jobs)
-    assert "* * * * *   <site folder>/app/deploy/run_site.sh ensure" in text  # the watchdog, instead of systemd
-    assert all("flock -n" in x for x in jobs if "run_site.sh" not in x)
-    assert "run_jobs --max-seconds 55" in text
-    assert "5 0 * * *" in text and " daily" in text
-    assert "15 0 1 * *" in text and "close_period" in text
-    assert "backup" not in text  # backups are the owner's own (Borg)
+    assert len(jobs) == 1  # the owner wants one cron job, not five
+    assert jobs[0].split()[:5] == ["*/20", "*", "*", "*", "*"]
+    assert jobs[0].endswith("<site folder>/app/deploy/tick.sh")
+    assert "backup" not in jobs[0]  # backups are the owner's own (Borg)
+
+
+def test_tick_sh_restarts_the_app_first_then_does_what_is_due_and_never_two_at_once():
+    text = "\n".join(x for x in (DEPLOY / "tick.sh").read_text().splitlines() if not x.lstrip().startswith("#"))
+    assert text.index('run_site.sh" ensure') < text.index("flock -n") < text.index('manage.sh" tick')
 
 
 def test_nothing_in_the_deploy_files_needs_root_systemd_or_the_servers_settings():

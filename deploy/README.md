@@ -9,7 +9,7 @@ The box was checked with `deploy/check_programs.sh` on 2026-11-23: AlmaLinux 10.
 
 ## How it works, in four lines
 
-- **Unicorn runs as an ordinary program of the site's user** (gunicorn, listening only on `127.0.0.1` on a port of its own). A small script, `run_site.sh`, starts it, and a cron job every minute starts it again if it is not running (after a reboot or a crash). That cron job replaces systemd.
+- **Unicorn runs as an ordinary program of the site's user** (gunicorn, listening only on `127.0.0.1` on a port of its own). A small script, `run_site.sh`, starts it, and the one cron job (`tick.sh`, every 20 minutes) starts it again if it is not running (after a reboot or a crash). That replaces systemd. The same cron job runs Unicorn's background jobs and daily work.
 - **Apache sends the pages to Unicorn** through a file in the site's own web folder, `.htaccess`. It also leaves the Let's Encrypt checks and the static files to Apache. That file replaces the Apache settings.
 - **The site's folder** (`~/unicorn` for production, `~/unicorn-staging` for staging) holds everything of one site: `app/` (the code), `venv/` (its Python libraries), `.env` (its secrets), `run/`, `private_media/`. A sub-server shares the Unix user of its parent, so the two sites sit side by side in separate folders, with the same `~`.
 - **A release** is: tag on your Mac, `git push`, and `release.sh` on the box. It asks you for a backup first, and puts the old version back by itself if the new one does not answer `/healthz`.
@@ -20,7 +20,7 @@ The box was checked with `deploy/check_programs.sh` on 2026-11-23: AlmaLinux 10.
 |---|---|---|
 | Virtualmin | a virtual server for the domain and a sub-server for staging (your defaults), their databases and certificates | 2, 3 |
 | The user's home | two site folders, and in each web folder a `.htaccess` and a folder `static/` | 5–10 |
-| Virtualmin → Scheduled Cron Jobs | four jobs per site | 11 |
+| Virtualmin → Scheduled Cron Jobs | one job per site | 11 |
 | Everything else | **nothing** | |
 
 The only things fetched from the internet are Unicorn's Python libraries (Django and the like), by `pip`, into the site's own `venv/`.
@@ -269,24 +269,23 @@ If it says `Did not start`, the last lines of `$SITE/run/gunicorn.log` are shown
 
 **Undo:** `"$SITE/app/deploy/run_site.sh" stop`.
 
-## Step 11 — [Virtualmin] Cron: the watchdog, the jobs, the daily work, the monthly close
+## Step 11 — [Virtualmin] Cron: one job
 
-*Services → Scheduled Cron Jobs → Create a new scheduled cron job*, as the site's user, four times. Replace `<site folder>` with the real folder (`echo "$SITE"`), and if the screen has a field for sending the output by email, put your address there.
+*Services → Scheduled Cron Jobs → Create a new scheduled cron job*, as the site's user, **once**. Replace `<site folder>` with the real folder (`echo "$SITE"`), and if the screen has a field for sending the output by email, put your address there.
 
 | Description | Command | When |
 |---|---|---|
-| Unicorn staging: keep it running | `<site folder>/app/deploy/run_site.sh ensure` | every minute |
-| Unicorn staging: jobs | `flock -n <site folder>/run/jobs.lock <site folder>/app/deploy/manage.sh run_jobs --max-seconds 55` | every minute |
-| Unicorn staging: daily | `flock -n <site folder>/run/daily.lock <site folder>/app/deploy/manage.sh daily` | every day at 00:05 |
-| Unicorn staging: monthly close | `flock -n <site folder>/run/close.lock <site folder>/app/deploy/manage.sh close_period` | day 1 of every month at 00:15 |
+| Unicorn staging: tick | `<site folder>/app/deploy/tick.sh` | every 20 minutes (`*/20 * * * *`) |
 
-The box is on Berlin time, so the times are right as they are. (The same four lines are in `deploy/crontab.txt` for `crontab -e`.) The first job is the watchdog: it says nothing when the app runs, and mails you when it had to start it.
+That is the only cron job Unicorn needs. Each time it runs, `tick.sh` does two things: it starts the web app if it is not running (after a reboot or a crash), and then `manage.py tick` does whatever is due: the queued background jobs, and, once a day on the first run after 00:05 Berlin time, the daily work (which includes closing last month). It says nothing when all is well, and mails you when it had to start the app or when something failed. The same line is in `deploy/crontab.txt` for `crontab -e`.
 
-Then once by hand, so that you do not wait for midnight: `"$SITE/app/deploy/manage.sh" daily`.
+What 20 minutes means: after a crash the app can stay down for up to 20 minutes before it is started again, and a deadline can fire up to 20 minutes late. Nothing is lost or done twice. If you want a shorter wait, change `*/20` to `*/10` or `*/5`; nothing else needs to change.
 
-**You should see:** after two minutes `https://staging.<domain>/healthz` answers `{"status": "ok"}`.
+Then once by hand, so that you do not wait: `"$SITE/app/deploy/tick.sh"`.
 
-**Undo:** Virtualmin → *Scheduled Cron Jobs* → delete the four jobs.
+**You should see:** `https://staging.<domain>/healthz` answers `{"status": "ok"}`.
+
+**Undo:** Virtualmin → *Scheduled Cron Jobs* → delete the job.
 
 ## Step 12 — Email
 
@@ -340,7 +339,7 @@ You can use the Virtualmin screens as before, on your virtual server and in its 
 - **Free to change:** the certificates, DNS, mail settings and mailboxes, the logs and their rotation, the user's password and SSH settings, the PHP settings (Unicorn does not use PHP).
 - **If you change the database password:** put the new one in `$SITE/.env` (`DATABASE_URL`) and run `"$SITE/app/deploy/run_site.sh" restart`.
 - **If the domain name changes:** change `ALLOWED_HOSTS` and `SITE_URL` in `$SITE/.env`, then restart.
-- **Do not:** delete or rename the site folder, delete the four cron jobs, or add a *Website Redirect* or *Proxy* for the same domain in Virtualmin (it would compete with the `.htaccess`). Virtualmin's own backup of the virtual server is not part of Unicorn's plan; see "Your backups".
+- **Do not:** delete or rename the site folder, delete the cron job, or add a *Website Redirect* or *Proxy* for the same domain in Virtualmin (it would compete with the `.htaccess`). Virtualmin's own backup of the virtual server is not part of Unicorn's plan; see "Your backups".
 
 ## Your backups
 
@@ -379,8 +378,8 @@ In a disaster: a new virtual server, steps 5 to 11 with the **same `.env` secret
 
 ## Watching the service
 
-- **`/healthz`** answers `{"status": "ok"}`, or HTTP 503 with the names of the checks that failed: `database`, `jobs` (the job runner has not finished a run in 5 minutes), `daily` (not run in 26 hours), `audit` (the last audit of the books found something), `backup` (only if you turned it on). It never says more than the names; for the details look at the logs and the open-books page.
-- **The uptime check** emails you on the first failure and when the service is back. Add one more cron job (every 5 minutes): `<site folder>/app/deploy/uptime_check.sh https://<domain> <your email address>`. Run from the same box it tells you when Unicorn is down but not when the whole box is down; for that, run the same command from any other machine that has `curl` and `mail` (copy the file `deploy/uptime_check.sh` there).
+- **`/healthz`** answers `{"status": "ok"}`, or HTTP 503 with the names of the checks that failed: `database`, `jobs` (the job runner has not finished a run in 45 minutes), `daily` (not run in 26 hours), `audit` (the last audit of the books found something), `backup` (only if you turned it on). It never says more than the names; for the details look at the logs and the open-books page.
+- **The uptime check** emails you on the first failure and when the service is back. It is optional, and it is not a cron job of this box: run `deploy/uptime_check.sh https://<domain> <your email address>` every 5 minutes from any other machine that has `curl` and `mail` (copy the file there). Run from the same box it could not tell you when the whole box is down, so Unicorn's one cron job stays the only one here.
 - **Logs:** Unicorn's own log is `$SITE/run/gunicorn.log` (warnings and errors only, no personal data; at 10 MB it is moved to `gunicorn.log.1`). Apache's logs are Virtualmin's, with its usual rotation: they hold IP addresses, so keep them no longer than 2 weeks.
 - **Disk space:** the `daily` job emails you when the disk of `DISK_CHECK_PATH` is more than 80 % full.
 - **`/.well-known/security.txt`** shows `SECURITY_CONTACT` to anyone who finds a security problem. (Unicorn answers it; the `.htaccess` keeps only `/.well-known/acme-challenge/` for Apache.)

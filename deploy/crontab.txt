@@ -1,14 +1,12 @@
-# Cron for ONE site (P15.T07). Enter the four jobs in Virtualmin under "Scheduled Cron Jobs" (as the site's user), or
-# put the lines into "crontab -e". Replace <site folder> with the folder of the site (for example
-# /home/<user>/unicorn-staging) and the address in MAILTO with yours. Make the folder <site folder>/run first.
+# Cron for ONE site (P15.T07): ONE job. Enter it in Virtualmin under "Scheduled Cron Jobs" (as the site's user), or
+# put the line into "crontab -e". Replace <site folder> with the folder of the site (for example
+# /home/<user>/unicorn-staging) and the address in MAILTO with yours.
 #
-# The times are the SERVER'S local time, which is Berlin time on this box (checked 2026-11-23).
-# `flock -n` means: if the last run is still going, skip this one (one runner at a time).
-# The first line is the "watchdog": it starts the web app if it is not running (after a reboot, or a crash). It says
-# nothing when all is well, and mails you when it had to start the app.
+# `tick.sh` does everything that has to happen by itself: it starts the web app if it is not running (instead of
+# systemd), runs the queued background jobs, and does the daily work once a day (the first run after 00:05 Berlin
+# time, which includes closing last month). So it does not matter at which minute it runs; every 20 minutes is
+# enough. It says nothing when all is well, and mails you when it had to start the app or when something failed.
+# One run at a time is guaranteed inside the script (flock).
 # Backups are the owner's own (Borg) and are not in this file.
 MAILTO=operators@example.org
-* * * * *   <site folder>/app/deploy/run_site.sh ensure
-* * * * *   flock -n <site folder>/run/jobs.lock  <site folder>/app/deploy/manage.sh run_jobs --max-seconds 55
-5 0 * * *   flock -n <site folder>/run/daily.lock <site folder>/app/deploy/manage.sh daily
-15 0 1 * *  flock -n <site folder>/run/close.lock <site folder>/app/deploy/manage.sh close_period
+*/20 * * * *   <site folder>/app/deploy/tick.sh

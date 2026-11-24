@@ -31,13 +31,13 @@ def test_a_healthy_system_answers_ok(client):
     assert answer(client) == (200, {"status": "ok"})
 
 
-def test_healthz_fails_with_jobs_when_no_runner_has_run_for_6_minutes(client):
+def test_healthz_fails_with_jobs_when_no_runner_has_run_for_46_minutes(client):
     with freeze_time("2027-03-01 10:00:00"):
         fresh()
         assert answer(client)[0] == 200
-    with freeze_time("2027-03-01 10:04:30"):
-        assert answer(client)[0] == 200  # not yet 5 minutes
-    with freeze_time("2027-03-01 10:06:00"):
+    with freeze_time("2027-03-01 10:44:30"):
+        assert answer(client)[0] == 200  # not yet 45 minutes
+    with freeze_time("2027-03-01 10:46:00"):
         assert answer(client) == (503, {"status": "fail", "checks": ["jobs"]})
 
 

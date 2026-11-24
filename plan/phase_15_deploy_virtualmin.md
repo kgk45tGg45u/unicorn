@@ -239,17 +239,14 @@
 **Files:** `deploy/crontab.txt`, `deploy/README.md`, `docs/deploy_log.md`
 
 **Do:**
-1. **Cron** for each virtual server's user ("Scheduled Cron Jobs" in Virtualmin, or `crontab -e`), from `deploy/crontab.txt`:
+1. **Cron**: ONE job for each virtual server's user ("Scheduled Cron Jobs" in Virtualmin, or `crontab -e`), from `deploy/crontab.txt` (owner decision 2026-11-24: one job, every 20 minutes or so):
 
    ```
    MAILTO=<operators' address>
-   * * * * *  flock -n ~/run/jobs.lock ~/app/deploy/manage.sh run_jobs --max-seconds 55
-   5 0 * * *  flock -n ~/run/daily.lock ~/app/deploy/manage.sh daily
-   15 0 1 * * flock -n ~/run/close.lock ~/app/deploy/manage.sh close_period
-   30 2 * * *  flock -n ~/run/backup.lock ~/app/deploy/backup.sh
+   */20 * * * *  ~/app/deploy/tick.sh
    ```
 
-   The times are the server's local time: set the box to `Europe/Berlin`, or shift the lines to match. Staging gets the same lines without the backup line, until the owner decides otherwise.
+   `tick.sh` runs `run_site.sh ensure` (the watchdog), then, with `flock -n`, `manage.sh tick`. `manage.py tick` runs the daily work once per Berlin day on the first tick after 00:05 (it includes `macro.close_period`, so there is no separate monthly line), and the queued jobs that are due. `SiteState.last_daily_at` remembers the daily work, so a late or repeated tick is harmless. The backup is the owner's own (Borg), outside this file. Staging gets the same line.
 2. **Email** through the box's Postfix:
    - DKIM on in Virtualmin ("Email Settings → DomainKeys Identified Mail"), and the DKIM record published in DNS;
    - SPF: `v=spf1 a mx -all` (or with the box's IP address);
@@ -260,7 +257,7 @@
    - run `deploy/backup.sh` once by hand, and then the first restore test on staging (P14.T09);
    - until the second machine exists, the backups stay only on the box, and the deploy log says so in capitals. Choosing the second machine (in the EU) is an open question for the owner.
 
-**Done when:** jobs run every minute, `daily` ran at 00:05, a login code arrives by email, and a backup exists and has been restore-tested.
+**Done when:** the one cron job runs every 20 minutes, `daily` ran on the first tick after 00:05, a login code arrives by email, and a backup exists and has been restore-tested.
 
 ---
 
@@ -270,7 +267,7 @@
 
 **Do:**
 1. **`/healthz`** also checks:
-   - the job runner finished a run in the last 5 minutes (`run_jobs` writes `SiteState.last_jobs_run_at`);
+   - the job runner finished a run in the last 45 minutes (`tick` writes `SiteState.last_jobs_run_at`);
    - `daily` ran in the last 26 hours (`SiteState.last_daily_at`);
    - the last book audit is OK (P02.T07);
    - `~/run/last_backup` is less than 26 hours old (production only, `BACKUP_EXPECTED=True` in `.env`).
