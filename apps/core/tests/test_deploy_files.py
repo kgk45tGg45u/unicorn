@@ -47,6 +47,12 @@ def test_tick_sh_restarts_the_app_first_then_does_what_is_due_and_never_two_at_o
     assert text.index('run_site.sh" ensure') < text.index("flock -n") < text.index('manage.sh" tick')
 
 
+def test_tick_sh_keeps_quiet_when_all_is_well_so_cron_sends_no_mail():
+    text = "\n".join(x for x in (DEPLOY / "tick.sh").read_text().splitlines() if not x.lstrip().startswith("#"))
+    assert 'manage.sh" tick >/dev/null' in text  # the routine "0 job(s) run." line; stderr (errors) still goes out
+    assert "2>" not in text  # errors are never thrown away
+
+
 def test_nothing_in_the_deploy_files_needs_root_systemd_or_the_servers_settings():
     for path in list(DEPLOY.glob("*.sh")) + [DEPLOY / "htaccess_template", DEPLOY / "crontab.txt"]:
         code = "\n".join(x for x in path.read_text().splitlines() if not x.lstrip().startswith("#"))
