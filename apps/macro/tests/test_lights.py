@@ -55,6 +55,7 @@ def test_shelves_light():
     assert lights.shelves(period())["value"] == "0.5000"  # a waiting-list entry counts as not served
 
 
+@freeze_time("2027-03-10 10:00:00")  # the small month spans 6 days: on a real date near the month's end it spills over
 def test_unsold_light_and_the_euro_reserve_light():
     a_small_month()
     assert lights.unsold(period())["color"] in ("amber", "red")  # 5 of 5 made ahead were written off

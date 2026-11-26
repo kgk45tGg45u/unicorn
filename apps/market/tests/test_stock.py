@@ -58,11 +58,12 @@ def test_hf09_unsold_advance_becomes_waste(world):
     with freeze_time(timezone.now() + timedelta(days=6)):  # the shelf life of bread is over
         assert services.write_off_lots() == 1
         assert services.write_off_lots() == 0  # safe to run twice
+        written_off_in = ledger.current_period()  # may be next month when the test runs near a month's end
     lot.refresh_from_db()
     waste = WasteRecord.objects.get()
     assert lot.status == "written_off" and lot.quantity_left == 0
     assert waste.quantity == 38 and waste.hours == D(38) * world.bread.value_total  # quantity x value
-    assert waste.period == ledger.current_period()
+    assert waste.period == written_off_in
 
 
 def test_a_lot_with_no_shelf_life_is_written_off_after_the_unsold_days(world):

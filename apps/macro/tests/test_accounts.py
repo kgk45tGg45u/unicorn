@@ -45,6 +45,7 @@ def a_small_month():
     return world, salon
 
 
+@freeze_time("2027-03-10 10:00:00")  # the small month spans 6 days: on a real date near the month's end it spills over
 def test_a_small_month_gives_the_expected_uses():
     world, salon = a_small_month()
     period = ledger.current_period()
