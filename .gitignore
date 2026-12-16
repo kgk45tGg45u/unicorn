@@ -30,3 +30,7 @@ htmlcov/
 
 # Written by deploy/release.sh
 /.version
+
+# Private: code bundles for the box, and the owner's own notes with real names and addresses
+*.bundle
+/local/

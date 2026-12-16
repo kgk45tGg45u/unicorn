@@ -92,12 +92,11 @@ What the answers must be:
 1. **Connecting works** at all (otherwise MariaDB does not listen on TCP; send me the message).
 2. `@@version`: 10.6 or newer.
 3. `@@character_set_database`: `utf8mb4`. If not, and the database is still empty: `ALTER DATABASE <database name> CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;`
-4. `CONVERT_TZ` gives `2026-01-01 01:00:00`. If it gives `NULL`, the database server has no time zone tables.
+4. `CONVERT_TZ` may give `2026-01-01 01:00:00` or `NULL`: **both are fine.** Unicorn converts times to Berlin time itself and does not use the database server's time zone tables.
 5. `SHOW GRANTS` includes `TRIGGER` (or `ALL PRIVILEGES`).
 6. `@@log_bin` is `0`, or `@@log_bin_trust_function_creators` is `1`.
 
-**If 4 or 6 is not as it should be, do not change anything on the server. Send me the three answers.** Both are settings or data of the database server, not of your virtual server, and you decide what to do:
-   - without time zone tables, dates in Berlin time are wrong in some lists. They are loaded with one command by the administrator (a one-time data load, no setting), and I will tell you the line if you want it;
+**If 6 is not as it should be, do not change anything on the server. Send me the three answers.** It is a setting of the database server, not of your virtual server, and you decide what to do:
    - with `log_bin` on and no trust setting, the append-only protection of the books cannot be built into the database, and the program's own guards and the nightly audit protect the books instead. That is allowed, but weaker.
 
 **Undo:** nothing was changed (except possibly point 3, which only sets the default of an empty database).
@@ -391,6 +390,7 @@ In a disaster: a new virtual server, steps 5 to 11 with the **same `.env` secret
 | `pip` stops with `error: ... mysql.h` | the list `requirements.txt` was used instead of `requirements-server.txt` | `"$SITE/venv/bin/pip" install -r "$SITE/app/requirements-server.txt"` |
 | The page says "Bad Request (400)" | `ALLOWED_HOSTS` does not name this site, or `USE_X_FORWARDED_HOST` is not `True` | fix `$SITE/.env`, then `run_site.sh restart` |
 | The browser loops ("too many redirects") | the app does not know the visit was https | the `RequestHeader` line of `.htaccess` is not honoured: send me the Apache error log |
+| "Error 404, File not found" for the home page `/`, and the log of the dummy (or of Unicorn) shows `GET /index.php` | Apache turned `/` into `/index.php` (Virtualmin's `DirectoryIndex`) | the line `DirectoryIndex disabled` is missing in `$WEB/.htaccess`: `grep -q '^DirectoryIndex' "$WEB/.htaccess" || printf '\nDirectoryIndex disabled\n' >> "$WEB/.htaccess"` |
 | An error page (500) on every page, also the dummy page of step 9 | the web folder's `.htaccess` is not honoured | step 9, last paragraph |
 | `/healthz` says `jobs` or `daily` | cron does not run | step 11; look in the cron screen, and at your mail |
 | `/healthz` says `audit` | the audit of the books found something | open the open-books page; do not release anything; send me the text |
