@@ -27,6 +27,10 @@ ALLOWED_HOSTS = env("ALLOWED_HOSTS")
 DATABASES = {
     "default": env.db("DATABASE_URL", default="sqlite:///" + str(BASE_DIR / "db.sqlite3"))
 }  # T03 makes it MySQL
+if DATABASES["default"]["ENGINE"] == "django.db.backends.mysql":
+    # Django's MySQL backend, but the app converts times to Berlin time itself, so the database server needs no
+    # time zone tables (apps/core/dbbackend/base.py)
+    DATABASES["default"]["ENGINE"] = "apps.core.dbbackend"
 if env("DATABASE_NAME_OVERRIDE", default=""):  # the restore test points the app at the restored copy (P14.T09)
     DATABASES["default"]["NAME"] = env("DATABASE_NAME_OVERRIDE")
 DATABASES["default"]["OPTIONS"] = {

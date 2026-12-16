@@ -21,7 +21,7 @@
 1. **`deploy/check_server.sh`** only reads and changes nothing. It prints:
    - the operating system: `cat /etc/almalinux-release`;
    - the database: `mariadb --version` (or `mysql --version`), and from the database `SELECT @@version, @@log_bin, @@log_bin_trust_function_creators, @@character_set_server, @@innodb_file_per_table;`;
-   - whether the time zone tables are loaded: `SELECT CONVERT_TZ('2026-01-01 00:00:00','UTC','Europe/Berlin');` (NULL means no);
+   - (the time zone tables of the database server are not needed: the app converts times itself, docs/12);
    - Apache: `httpd -v`, and whether `httpd -M` lists `proxy_module`, `proxy_http_module`, `headers_module` and `ssl_module`;
    - Python: `python3.12 --version`, if installed;
    - SELinux: `getenforce`;
@@ -87,16 +87,10 @@
    - on staging, also create `<staging user>_test` (for the tests, T06) and `<staging user>_restore` (for the restore test, P14.T09);
    - the virtual server's database user needs all rights on its own databases, including `TRIGGER`. Virtualmin normally grants them; check with `SHOW GRANTS`.
    - If `@@log_bin` is ON, add `log_bin_trust_function_creators = 1` under `[mysqld]` in `/etc/my.cnf.d/server.cnf` and restart MariaDB. Without it, the append-only triggers cannot be created, and P02.T05's fallback (model guards plus the nightly audit) is all that protects the books.
-5. **Time zone tables** (once for the database server):
-
-   ```
-   mariadb-tzinfo-to-sql /usr/share/zoneinfo | mariadb -u root mysql
-   ```
-
-   (`mysql_tzinfo_to_sql` and `mysql` are the older names of the same tools.)
+5. **Time zone tables:** not needed. The app converts times to Berlin time itself, so the database server is used as it is.
 6. **SELinux:** if `getenforce` says `Enforcing`, allow Apache to connect to gunicorn: `setsebool -P httpd_can_network_connect 1`.
 
-**Done when:** both sites show Virtualmin's placeholder page over HTTPS, the time zone check is not NULL, and `SHOW GRANTS` includes `TRIGGER`.
+**Done when:** both sites show Virtualmin's placeholder page over HTTPS, and `SHOW GRANTS` includes `TRIGGER`.
 
 ---
 

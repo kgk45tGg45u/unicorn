@@ -40,7 +40,6 @@ mysql -u root -e "CREATE DATABASE unicorn_dev CHARACTER SET utf8mb4 COLLATE utf8
                   CREATE USER 'unicorn'@'localhost' IDENTIFIED BY '<local password>';
                   GRANT ALL PRIVILEGES ON unicorn_dev.* TO 'unicorn'@'localhost';
                   GRANT ALL PRIVILEGES ON test_unicorn_dev.* TO 'unicorn'@'localhost';"
-mysql_tzinfo_to_sql /usr/share/zoneinfo | mysql -u root mysql   # once: time zone tables (task P00.T03)
 cp .env.example .env        # fill in DATABASE_URL, SECRET_KEY, UNICORN_MASTER_KEY, UNICORN_HMAC_KEY
 make setup && make migrate && make defaults && make run
 ```

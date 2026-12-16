@@ -122,17 +122,11 @@
    ```
 
    Write which driver you used in docs/12 section 3.
-4. **Time zone tables.** With `USE_TZ = True`, Django converts times in the database with `CONVERT_TZ()`, which returns NULL (and date queries silently find nothing) unless the server's time zone tables are loaded. Load them once per database server:
-
-   ```
-   mysql_tzinfo_to_sql /usr/share/zoneinfo | mysql -u root mysql
-   ```
-
-   (Warnings about a few files are normal. On the server, phase 15 does the same for MariaDB.)
+4. **Time zones.** Nothing to load into the database server. (Changed 2026-12-16, owner's wish: the database is used as it is.) Django would ask the server for `CONVERT_TZ()`, which returns NULL unless the server's time zone tables are loaded, so the app does the conversion itself: `apps/core/dbbackend` (`ENGINE` in `settings.py`) turns it into a plain addition of seconds worked out from Python's `zoneinfo`. See docs/12.
 5. `python manage.py migrate`.
 6. **Tests:**
    - `test_database_is_mysql_family`: the connection vendor is `mysql`, and `SELECT @@character_set_database` (on the test database) is `utf8mb4`;
-   - `test_time_zone_tables_loaded`: `SELECT CONVERT_TZ('2026-01-01 00:00:00', 'UTC', 'Europe/Berlin')` is not NULL.
+   - the time zone tests (`apps/core/tests/test_time_zones.py`) replace `test_time_zone_tables_loaded`: the conversion to Berlin time is right around every summer-time change, and `__date`, `__month`, `__hour`, `TruncDate` and `TruncMonth` give Berlin dates, whether or not the server has time zone tables.
 
 **Done when:** `make migrate` and `make check` pass.
 

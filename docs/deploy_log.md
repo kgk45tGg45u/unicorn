@@ -26,7 +26,7 @@ Run `bash deploy/check_server.sh` on the box and copy the lines here (the answer
 | MariaDB | | 10.6 or newer (10.11 or 11.4 recommended) | 10.5 still works: Django 5.2 supports it, and the job runner falls back without "skip locked" (P00.T06). Upgrading to 10.11 is an owner decision, after a full backup (docs/12) |
 | `log_bin` and `log_bin_trust_function_creators` | | if `log_bin` is ON, trust must be 1 | T03 step 4 |
 | Character set | | `utf8mb4` | T03 step 4 |
-| Time zone tables | | not NULL | T03 step 5 |
+| Time zone tables | | not needed (the app converts times itself); NULL is fine | none |
 | Apache modules (`proxy`, `proxy_http`, `headers`, `ssl`) | | all four yes | `dnf install mod_ssl`; the proxy and headers modules come with `httpd` |
 | Python 3.12 | | installed | T02 |
 | SELinux | | `Disabled` or `Permissive`, or `Enforcing` with T03 step 6 | T03 step 6 |
