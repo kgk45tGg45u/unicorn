@@ -6,6 +6,10 @@
 #  2. Plain http is sent to https (Unicorn never answers over http).
 #  3. Files that exist in the web folder (the static files in static/) are served by Apache.
 #  4. Everything else goes to Unicorn, which listens only on this machine (127.0.0.1:<PORT>).
+# Virtualmin's default says DirectoryIndex index.php ...: for the page "/" Apache would look for index.php, find that
+# the rule below "has" it, and send /index.php to Unicorn (404). Switch that lookup off: "/" goes to Unicorn as "/".
+DirectoryIndex disabled
+
 RewriteEngine On
 
 RewriteRule ^\.well-known/acme-challenge/ - [L]

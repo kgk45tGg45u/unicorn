@@ -26,7 +26,7 @@ if [ -n "$DB" ]; then
                      SELECT CONCAT('log_bin_trust_function_creators: ', @@log_bin_trust_function_creators);
                      SELECT CONCAT('character_set_server: ', @@character_set_server);
                      SELECT CONCAT('innodb_file_per_table: ', @@innodb_file_per_table);"
-    echo "-- time zone tables (NULL means they are not loaded):"
+    echo "-- time zone tables (not needed: the app converts times itself; NULL is fine):"
     run "$DB" -N -e "SELECT CONVERT_TZ('2026-01-01 00:00:00','UTC','Europe/Berlin');"
   else
     echo "(no ~/.my.cnf: cannot ask the database)"

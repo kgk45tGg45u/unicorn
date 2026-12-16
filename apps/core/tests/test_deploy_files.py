@@ -78,6 +78,8 @@ def test_the_htaccess_keeps_certificates_goes_to_https_serves_static_and_sends_t
     ]
     assert order == sorted(order)  # the exceptions come before the proxy rule
     assert "LimitRequestBody 12582912" in body
+    # without this, Apache turns the page "/" into "/index.php" (Virtualmin's DirectoryIndex) and Unicorn answers 404
+    assert "DirectoryIndex disabled" in code and code.index("DirectoryIndex disabled") < code.index("RewriteEngine On")
 
 
 def test_the_apache_fallback_is_only_a_fallback_and_matches_the_htaccess():
