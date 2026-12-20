@@ -42,6 +42,8 @@ class Sure:
 
 def person(number, kind, trade="", email=None):
     member = make_member(email or f"p{number}@example.org", f"Person {number}")
+    member.joined_at = timezone.now() - timedelta(days=1)  # signed the contract (who may be drawn counts from it)
+    member.save(update_fields=["joined_at"])
     return Person.objects.create(
         number=number,
         kind=kind,

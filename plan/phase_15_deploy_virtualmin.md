@@ -390,7 +390,7 @@
 
 ---
 
-### - [ ] P15.T15 — The test world: tickets, confirmers, discussions, votes
+### - [x] P15.T15 — The test world: tickets, confirmers, discussions, votes
 
 **Read:** P06, P07; `apps/tickets/confirm.py`, `apps/tickets/services.py`, `apps/votes/services.py`.
 **Files:** `apps/testworld/civic.py`, `apps/testworld/texts.py`, tests

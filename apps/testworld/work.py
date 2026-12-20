@@ -6,7 +6,7 @@ can be marked performed only after it started, and a batch is done only when its
 
 import hashlib
 from datetime import timedelta
-from decimal import Decimal
+from decimal import ROUND_DOWN, Decimal
 
 from django.utils import timezone
 from django.utils.translation import gettext as _
@@ -658,7 +658,7 @@ def make_ahead(ctx, person, offer):
         return
     estimate = person.notes.setdefault("expects_a_month", ctx.rng.randint(10, 60))
     left = market.allowed_advance(offer, estimate)
-    quantity = min(left, offer.batch_size or left).to_integral_value()
+    quantity = min(left, offer.batch_size or left).quantize(D(1), rounding=ROUND_DOWN)  # never more than allowed
     if quantity <= 0:
         return
     ctx.act(
