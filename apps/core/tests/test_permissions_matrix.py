@@ -54,6 +54,7 @@ MATRIX = {
     "units:my_hours": MEMBER,
     "units:timer": MEMBER,
     "units:submit_draft": MEMBER,
+    "units:confirm_served": MEMBER,
     "units:open": MEMBER,
     "units:decide_join": MEMBER,
     "units:decision_vote": MEMBER,

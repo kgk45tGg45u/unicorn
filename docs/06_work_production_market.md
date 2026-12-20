@@ -63,7 +63,11 @@ The ticket records everything (docs/05, section 9).
 
 ## 3. Hours: recording, approving, paying
 
-**Recording.** A worker records hours for one unit at a time, with a start and stop timer or by hand:
+**Where hours come from (owner, 2026-12-20).** Hours come from what was ordered, and are recorded when that work is done: a booked service (when the customer confirms it), an ordered product or an input another unit asked for (per production order, on the unit's Work page), a delivery, governance work. **Hours are typed in by hand only where nobody buys the work:** in a `social` unit (free for its users, paid from the flat tax) and in a **plan project** (a unit the running yearly plan names for an investment, up to the plan's hours for it). Learning will count later (plan/phase_16 L19).
+
+**Checking hand-typed hours.** With two or more workers, the council approves them (HF-20). A person working alone may name the member they served, who confirms; if nobody in Unicorn was served, or that member does not answer within 48 hours (`economy.services.customer_confirm_hours`), an `hours_check` ticket draws **2 random members** whose postcode starts like the unit's, or anyone when too few live there or a seat times out. Their yes pays the hours; a no goes to a panel as for every confirmers' ticket.
+
+**Recording.** A worker records hours for one unit at a time, with a start and stop timer or by hand (where allowed, above):
 - **date and minutes;**
 - **activity:** `order` (a production order), `booking` (a service performed), `shift`, `project`, `coordination`, `learning`, or `other`;
 - **the thing it belongs to:** a production order, booking, shift, task or ticket;
@@ -76,7 +80,7 @@ Hours of performed bookings are created automatically when the customer confirms
 | Unit | Who approves |
 |---|---|
 | Two or more workers | the council, under its rules (default: any other council member). Never one's own hours. Batch approval for confirmed bookings and completed production orders. |
-| One worker | approved automatically, then checked (below) |
+| One worker | hours from orders: approved automatically (the customer confirmed the service, or the order was delivered), then checked (below); hours typed in by hand: the member served, or 2 random members of the area (above) |
 | Coordination unit | approved automatically at the standard time when the act is recorded (a vote cast, a task confirmed) |
 
 **Checks** (they produce notices and tickets, never automatic refusals, HF-15):

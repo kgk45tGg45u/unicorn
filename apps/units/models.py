@@ -233,6 +233,7 @@ class HoursEntry(models.Model):
         ("booking", _("service performed")),
         ("shift", _("shift")),
         ("project", _("project")),
+        ("social", _("social work")),
         ("coordination", _("coordination")),
         ("learning", _("learning")),
         ("own_initiative", _("own initiative")),
@@ -261,6 +262,14 @@ class HoursEntry(models.Model):
         max_digits=7, decimal_places=6, default=0
     )  # of own-initiative hours paid so far
     rejection_reason = models.CharField(max_length=300, blank=True)
+    # Typed in by hand or with the timer: only in social units and plan projects (owner, 2026-12-20, P15.T21).
+    by_hand = models.BooleanField(default=False)
+    served_member = models.ForeignKey(
+        "members.Member", null=True, blank=True, on_delete=models.PROTECT, related_name="hours_served"
+    )  # named by a worker alone in a unit, who is asked to confirm
+    check_ticket = models.ForeignKey(
+        "tickets.Ticket", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )  # the random members' check, when the person served did not confirm
     period = models.ForeignKey("ledger.Period", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     transaction = models.ForeignKey(
         "ledger.Transaction", null=True, blank=True, on_delete=models.PROTECT, related_name="+"

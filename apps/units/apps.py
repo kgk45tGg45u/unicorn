@@ -16,6 +16,7 @@ class UnitsConfig(AppConfig):
             ("units.rotate", {}),
             ("units.end_trials", {}),
             ("units.dormant", {}),
+            ("units.hand_hours_due", {}),
         ):
             if entry not in daily.DAILY_JOBS:
                 daily.DAILY_JOBS.append(entry)

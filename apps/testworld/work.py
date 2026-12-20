@@ -695,13 +695,21 @@ def confirm_received(ctx, person):
 
 
 def other_hours(ctx, person, unit):
-    """Preparation, learning, paperwork: careful people record a little now and then; lazy ones get it wrong."""
+    """Hours typed in by hand: allowed only in social units and plan projects (owner, 2026-12-20, P15.T21).
+
+    Careful people type them in only there, now and then; lazy ones sometimes try elsewhere and are refused.
+    """
     from apps.units import services as units
 
     rng = ctx.rng
     if not chance(ctx, 0.25 if person.lazy else 0.12):
         return
-    day, minutes, activity = _today(), rng.randint(30, 120), rng.choice(["other", "learning", "other"])
+    try:
+        units.hand_rule(unit)
+    except units.UnitError:
+        if not (person.lazy and rng.random() < 0.3):
+            return  # careful people know where their hours come from
+    day, minutes = _today(), rng.randint(30, 120)
     if person.lazy:
         roll = rng.random()
         if roll < 0.25:
@@ -710,11 +718,11 @@ def other_hours(ctx, person, unit):
             day += timedelta(days=1)  # a day that has not happened yet: the app refuses it
         elif roll < 0.6:
             day -= timedelta(days=rng.randint(3, 20))  # weeks late; maybe a closed month
-    note = rng.choice([_("preparation"), _("buying materials"), _("learning"), _("paperwork"), ""])
+    note = rng.choice([_("preparation"), _("a visit"), _("paperwork"), _("a class"), ""])
     ctx.act(
         person,
         "record_hours",
-        lambda: units.record_hours(person.member, unit, day, minutes, activity=activity, note=note),
+        lambda: units.record_hours_by_hand(person.member, unit, day, minutes, note=note),
         ok=lambda e: (
             _("%(who)s recorded %(h)s h %(m)s min of %(what)s at %(unit)s for %(day)s (%(status)s).")
             % {

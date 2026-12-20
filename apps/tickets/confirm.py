@@ -160,7 +160,7 @@ def _pay(seat):
     from apps.units import services as unit_services
 
     ticket = seat.confirmation.ticket
-    if ticket.type == "one_person_check":
+    if ticket.type == "one_person_check" or (ticket.type == "hours_check" and seat.confirmation.root.round != "panel"):
         minutes = get_param("governance.one_person_units.check_minutes")
     elif seat.confirmation.root.round == "panel":
         minutes = get_param("governance.panel.review_minutes")

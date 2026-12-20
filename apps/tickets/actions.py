@@ -183,6 +183,28 @@ def _hours_confirm(ticket):
     return {"confirmed": True}
 
 
+def _approve_hand_hours(ticket):
+    """Two random members confirmed hours typed in by hand (owner, 2026-12-20): approve and pay them."""
+    from apps.units import services as unit_services
+    from apps.units.models import HoursEntry
+
+    entry = HoursEntry.objects.get(pk=ticket.action_payload["entry_id"])
+    entry = unit_services.approve_checked_hours(entry, ticket)
+    return {"entry": entry.pk, "status": entry.status}
+
+
+def _reject_hand_hours(ticket):
+    from apps.units import services as unit_services
+    from apps.units.models import HoursEntry
+
+    from . import confirm
+
+    entry = HoursEntry.objects.get(pk=ticket.action_payload["entry_id"])
+    reasons = "; ".join(r["reason"] for r in confirm.reasons(ticket) if r["reason"])
+    entry = unit_services.reject_checked_hours(entry, ticket, reasons)
+    return {"entry": entry.pk, "status": entry.status}
+
+
 def _suspend_member(ticket):
     from apps.members import services as member_services
     from apps.members.models import Member
@@ -257,6 +279,8 @@ register("publish_offer", _publish_offer, _need("offer_id"))
 register("verify_licence", _verify_licence, _need("licence_id"))
 register("reject_licence", _reject_licence)
 register("hours_confirm", _hours_confirm)
+register("approve_hand_hours", _approve_hand_hours, _need("entry_id"))
+register("reject_hand_hours", _reject_hand_hours)
 register("hours_correct", _hours_correct, _need("entry_id", "minutes"))
 register("suspend_member", _suspend_member, _need("newer"))
 register("pause_unit", _pause_unit, _need("unit_id"))

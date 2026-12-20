@@ -69,8 +69,16 @@ def test_a_non_worker_cannot_record_hours_for_the_unit():
         services.start_timer(outsider, unit)
 
 
+def social_worker():
+    """Hours are typed in by hand (and timed) only in social units and plan projects (P15.T21)."""
+    a = make_member()
+    unit = make_unit("care", kind="social")
+    services.add_first_worker(unit, a)
+    return a, unit
+
+
 def test_the_timer_makes_a_rounded_draft():
-    a, unit = worker()
+    a, unit = social_worker()
     t = services.start_timer(a, unit)
     with pytest.raises(services.UnitError):
         services.start_timer(a, unit)
@@ -85,7 +93,7 @@ def test_the_timer_makes_a_rounded_draft():
 
 
 def test_pages(client):
-    a, unit = worker()
+    a, unit = social_worker()
     client.force_login(a.user)
     r = client.post(
         reverse("units:my_hours"),

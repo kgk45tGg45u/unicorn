@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Confirm hours" %} · Unicorn{% endblock %}
+{% block content %}
+<h1>{% translate "Confirm hours" %}</h1>
+<p>{% blocktranslate with who=entry.member.display_name unit=entry.unit.name day=entry.date|date:"Y-m-d" minutes=entry.minutes %}{{ who }} says they worked {{ minutes }} minutes for you at {{ unit }} on {{ day }}.{% endblocktranslate %}</p>
+{% if entry.note %}<p class="text-muted">{{ entry.note }}</p>{% endif %}
+{% if waiting %}
+<p>{% translate "Nobody buys this work: everyone pays it through the flat tax, so your answer matters. If it did not happen like this, say what is wrong: two random members will then look at it." %}</p>
+<form method="post" class="mb-2">{% csrf_token %}<button class="btn btn-primary" name="answer" value="yes">{% translate "Yes, this is right" %}</button></form>
+<form method="post">{% csrf_token %}
+  <label class="form-label" for="reason">{% translate "What is wrong?" %}</label>
+  <input class="form-control mb-2" id="reason" name="reason" maxlength="200" required>
+  <button class="btn btn-outline-danger" name="answer" value="no">{% translate "No, this is not right" %}</button>
+</form>
+{% else %}
+<p class="text-muted">{% translate "These hours are no longer waiting for your answer." %}</p>
+{% endif %}
+{% endblock %}

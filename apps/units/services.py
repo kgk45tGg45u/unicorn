@@ -470,7 +470,7 @@ def _slug_for(name):
     return slug
 
 
-RESERVED_SLUGS = {"open", "requests", "decisions", "me"}
+RESERVED_SLUGS = {"open", "requests", "decisions", "me", "hours"}
 
 
 def open_unit(member, data):
@@ -762,7 +762,10 @@ def submit_hours(entry):
         entry.save()
         touch(entry.unit)
         audit.record(entry.member.number, "hours.submitted", entry, minutes=entry.minutes, unit=entry.unit_id)
-        if _approved_by_system(entry.unit):
+        if entry.by_hand and _approved_by_system(entry.unit):
+            start_hand_check(entry)  # one person alone: the person served, or random members (owner, 2026-12-20)
+            entry.refresh_from_db()
+        elif _approved_by_system(entry.unit):
             approve_hours(entry)
             entry.refresh_from_db()
         return entry
@@ -795,6 +798,7 @@ def start_timer(member, unit):
 
     if not is_worker(member, unit):
         raise UnitError(_("You can only record hours for a unit you work in."))
+    hand_rule(unit)  # the timer types hours in by hand, so the same rule applies (P15.T21)
     with transaction.atomic():
         if TimerSession.objects.filter(member=member).exists():
             raise UnitError(_("Your timer is already running."))
@@ -812,8 +816,262 @@ def stop_timer(member, now=None):
             raise UnitError(_("Your timer is not running."))
         minutes = max(1, min(1440, round((now - timer.started_at).total_seconds() / 60)))
         day = timer.started_at.astimezone(BERLIN).date()
-        entry = create_draft(member, timer.unit, day, minutes, note=_("Recorded with the timer"))
+        try:
+            activity = hand_rule(timer.unit)
+        except UnitError:
+            activity = "other"  # a timer started before the rule; sending the draft will say why it cannot go
+        entry = create_draft(member, timer.unit, day, minutes, activity=activity, note=_("Recorded with the timer"))
+        entry.by_hand = True
+        entry.save(update_fields=["by_hand"])
         timer.delete()
+        return entry
+
+
+# --- Hours typed in by hand (owner, 2026-12-20, P15.T21) ---
+
+HAND_ACTIVITIES = ("social", "project")
+
+
+def running_plan_minutes(unit):
+    """(minutes the running plan gives this unit's investments, the plan's first day), or None if it names none."""
+    from django.db.models import Sum
+
+    from apps.plan.services import running_period
+
+    period = running_period()
+    variant = period.adopted_variant if period else None
+    if variant is None:
+        return None
+    items = variant.investments.filter(unit=unit)
+    if not items.exists():
+        return None
+    hours = items.aggregate(t=Sum("hours"))["t"] or 0
+    return int(hours * 60), period.starts_on
+
+
+def hand_rule(unit) -> str:
+    """The activity of hours typed in by hand in this unit, or a UnitError that says where its hours come from.
+
+    Hours are typed in by hand only where nobody buys the work: in social units (free for their users, paid
+    from the tax) and in plan projects. Everywhere else they come from what was ordered (docs/11, 2026-12-20).
+    """
+    if unit.kind == "coordination":
+        raise UnitError(_("Governance work is recorded by itself when it is done: votes, reviews, tasks."))
+    if unit.kind == "social":
+        return "social"
+    if running_plan_minutes(unit) is not None:
+        return "project"
+    raise UnitError(
+        _(
+            "Hours of %(unit)s come from what people order: booked services, ordered products, inputs other "
+            "units asked for, and deliveries. They are recorded when that work is done, on the unit's Work page. "
+            "Hours can be typed in by hand only in social units and in projects of the yearly plan."
+        )
+        % {"unit": unit.name}
+    )
+
+
+def hand_units(member):
+    """The member's units where hours may be typed in by hand."""
+    found = []
+    for m in member.unit_memberships.filter(left_at__isnull=True).select_related("unit"):
+        try:
+            hand_rule(m.unit)
+        except UnitError:
+            continue
+        found.append(m.unit)
+    return found
+
+
+def _check_project_budget(unit, minutes, exclude=None):
+    from django.db.models import Sum
+
+    from .models import HoursEntry
+
+    budget, since = running_plan_minutes(unit)
+    used = (
+        HoursEntry.objects.filter(unit=unit, activity="project", by_hand=True, date__gte=since)
+        .filter(status__in=COUNTED_STATUSES)
+        .exclude(pk=exclude)
+        .aggregate(t=Sum("minutes"))["t"]
+        or 0
+    )
+    if used + minutes > budget:
+        raise UnitError(
+            _("The yearly plan gives this project %(plan)s hours, and %(used)s are already recorded.")
+            % {"plan": _hm(budget), "used": _hm(used)}
+        )
+
+
+def _served(member, served):
+    if served is None:
+        return None
+    if served.pk == member.pk:
+        raise UnitError(_("You cannot confirm your own hours. Leave the field empty if nobody was served."))
+    if not member_services.is_verified(served):
+        raise UnitError(_("Only a verified member can confirm hours."))
+    return served
+
+
+def record_hours_by_hand(member, unit, date, minutes, note="", served=None):
+    """Hours typed in by hand (or with the timer), only in social units and plan projects."""
+    activity = hand_rule(unit)
+    if not is_worker(member, unit):
+        raise UnitError(_("You can only record hours for a unit you work in."))
+    served = _served(member, served)
+    if activity == "project":
+        _check_project_budget(unit, minutes if isinstance(minutes, int) else 0)
+    entry = create_draft(member, unit, date, minutes, activity=activity, note=note)
+    entry.by_hand, entry.served_member = True, served
+    entry.save(update_fields=["by_hand", "served_member"])
+    return submit_hours(entry)
+
+
+def submit_hand_draft(entry, served=None):
+    """Send a timer's draft: the same rule as for hours typed in by hand."""
+    entry.activity = hand_rule(entry.unit)
+    entry.served_member = _served(entry.member, served)
+    if entry.activity == "project":
+        _check_project_budget(entry.unit, entry.minutes, exclude=entry.pk)
+    entry.by_hand = True
+    entry.save(update_fields=["activity", "served_member", "by_hand"])
+    return submit_hours(entry)
+
+
+def start_hand_check(entry):
+    """A person working alone typed hours in: the member served confirms; otherwise random members check."""
+    from datetime import timedelta
+
+    from apps.core.jobs import enqueue
+
+    if entry.served_member_id and not entry.needs_extra_approval:
+        from django.urls import reverse
+
+        from apps.core.notify import notify
+
+        hours = get_param("economy.services.customer_confirm_hours")
+        notify(
+            entry.served_member,
+            _(
+                "%(member)s says they worked %(time)s for you at %(unit)s on %(date)s. Please confirm it within "
+                "%(hours)s hours. If you do not answer, two random members will check it."
+            )
+            % {
+                "member": entry.member.display_name,
+                "time": _hm(entry.minutes),
+                "unit": entry.unit.name,
+                "date": entry.date.isoformat(),
+                "hours": hours,
+            },
+            reverse("units:confirm_served", args=[entry.pk]),
+            email=True,
+        )
+        enqueue(
+            "units.hand_hours_due",
+            {"entry": entry.pk},
+            run_after=timezone.now() + timedelta(hours=hours),
+            dedupe_key=f"units.hand_hours_due:{entry.pk}",
+        )
+        return entry
+    return open_hand_check(entry, _("Nobody in Unicorn was named as served.") if not entry.served_member_id else "")
+
+
+def open_hand_check(entry, why=""):
+    """Two random members of the area check the hours (anywhere if too few live there or they are too slow)."""
+    from apps.tickets import briefs
+
+    from .models import HoursEntry
+
+    with transaction.atomic():
+        entry = HoursEntry.objects.select_for_update().select_related("unit", "member").get(pk=entry.pk)
+        if entry.status != "submitted" or entry.check_ticket_id:
+            return entry
+        ticket = briefs.hours_check(entry, why)
+        entry.check_ticket = ticket
+        entry.save(update_fields=["check_ticket"])
+        audit.record("system", "hours.check_opened", entry, ticket=ticket.number)
+        return entry
+
+
+def hand_hours_due(now=None):
+    """Hand hours whose person served did not answer in time go to random members. Safe to run twice."""
+    from datetime import timedelta
+
+    from .models import HoursEntry
+
+    cutoff = (now or timezone.now()) - timedelta(hours=get_param("economy.services.customer_confirm_hours"))
+    count = 0
+    waiting = HoursEntry.objects.filter(by_hand=True, status="submitted", served_member__isnull=False)
+    for entry in waiting.filter(check_ticket__isnull=True, submitted_at__lte=cutoff):
+        if not _approved_by_system(entry.unit):
+            continue  # a council approves these
+        open_hand_check(entry, _("The member served did not answer in time."))
+        count += 1
+    return count
+
+
+def served_answer(entry, member, yes, reason=""):
+    """The member served answers. Yes approves and pays; no sends the hours to two random members."""
+    from .models import HoursApproval, HoursEntry
+
+    with transaction.atomic():
+        entry = HoursEntry.objects.select_for_update().select_related("unit", "member").get(pk=entry.pk)
+        if entry.served_member_id != member.pk:
+            raise UnitError(_("These hours are not waiting for you."))
+        if entry.status != "submitted" or entry.check_ticket_id:
+            raise UnitError(_("These hours are no longer waiting for your answer."))
+        if not yes:
+            audit.record(member.number, "hours.served_said_no", entry)
+            why = _("The member served said: %(reason)s") % {"reason": (reason or "").strip()[:200] or "-"}
+            return open_hand_check(entry, why)
+        HoursApproval.objects.create(
+            entry=entry, approver=member, approved_at=timezone.now(), reason=_("confirmed by the member served")
+        )
+        audit.record(member.number, "hours.confirmed_by_served", entry)
+        return _finish_approval(entry)
+
+
+def approve_checked_hours(entry, ticket):
+    """The random members said yes: each of them approves, with the ticket as the reason, and the hours are paid."""
+    from apps.tickets.models import Seat
+
+    from .models import HoursApproval, HoursEntry
+
+    with transaction.atomic():
+        entry = HoursEntry.objects.select_for_update().get(pk=entry.pk)
+        if entry.status != "submitted":
+            raise UnitError(_("These hours are not waiting for approval."))
+        yes = Seat.objects.filter(confirmation__ticket=ticket, vote="yes").select_related("member")
+        now = timezone.now()
+        for seat in yes:
+            HoursApproval.objects.create(
+                entry=entry,
+                approver=seat.member,
+                approved_at=now,
+                reason=(_("checked in %(number)s") % {"number": ticket.number})[:300],
+            )
+        audit.record("system", "hours.checked", entry, ticket=ticket.number, approvals=len(yes))
+        return _finish_approval(entry)
+
+
+def reject_checked_hours(entry, ticket, reasons):
+    from .models import HoursEntry
+
+    with transaction.atomic():
+        entry = HoursEntry.objects.select_for_update().get(pk=entry.pk)
+        if entry.status != "submitted":
+            return entry
+        entry.status = "rejected"
+        entry.rejection_reason = (
+            _("Not confirmed in %(number)s: %(reasons)s") % {"number": ticket.number, "reasons": reasons or "-"}
+        )[:300]
+        entry.save(update_fields=["status", "rejection_reason"])
+        audit.record("system", "hours.rejected", entry, ticket=ticket.number)
+        _notify(
+            entry.member,
+            _("Your hours at %(unit)s were not confirmed") % {"unit": entry.unit.name},
+            entry.rejection_reason,
+        )
         return entry
 
 
@@ -855,6 +1113,8 @@ def approve_hours(entry, approver=None, reason=""):
         if approver is None:
             if not _approved_by_system(unit):
                 raise UnitError(_("The unit's council must approve these hours."))
+            if entry.by_hand and unit.kind != "coordination":
+                raise UnitError(_("Hours typed in by hand are confirmed by the person served or by random members."))
             if entry.needs_extra_approval:
                 # OWNER-CHECK: a one-person unit has no council to approve hours over the weekly limit.
                 return entry

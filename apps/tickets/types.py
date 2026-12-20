@@ -230,6 +230,16 @@ TYPES: dict[str, TicketType] = {
             creatable=False,
         ),
         _T(
+            "hours_check",
+            _("Check hours typed in by hand"),
+            "confirmers",
+            action="approve_hand_hours",
+            reject_action="reject_hand_hours",
+            confirmers=2,
+            needs_brief=True,
+            creatable=False,
+        ),
+        _T(
             "trust_review",
             _("Review an event in a trust rating"),
             "confirmers",

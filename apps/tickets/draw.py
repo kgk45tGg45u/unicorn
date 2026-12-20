@@ -83,6 +83,25 @@ def eligible(ticket, round="confirmers") -> list[Member]:
     return chosen
 
 
+def within_area(ticket, members, k):
+    """Members of the ticket's area, when it names one, while it may, and when at least `k` live there.
+
+    `action_payload["draw_area"]` = {"country", "prefix", "until"}: members whose postcode starts with the prefix,
+    until the time given (ISO). After it, or with fewer than `k` members there, the draw takes anyone
+    (owner, 2026-12-20: hand-typed hours are checked by members of the area of the work, else by anyone).
+    """
+    from datetime import datetime
+
+    area = (ticket.action_payload or {}).get("draw_area")
+    if not area or not area.get("prefix"):
+        return members
+    until = area.get("until")
+    if until and timezone.now() >= datetime.fromisoformat(until):
+        return members
+    local = [m for m in members if m.country == area.get("country") and (m.postcode or "").startswith(area["prefix"])]
+    return local if len(local) >= k else members
+
+
 def _fingerprint():
     from apps.ledger.models import DailyFingerprint
 
@@ -100,6 +119,7 @@ def draw(
     members = eligible(ticket, round)
     if only is not None:
         members = [m for m in members if m.pk in only]
+    members = within_area(ticket, members, k)
     members = sorted(members, key=lambda m: m.number)
     fp = _fingerprint()
     draw_no = ticket.confirmations.count()

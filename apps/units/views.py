@@ -1,5 +1,6 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
@@ -231,44 +232,66 @@ def reopen(request, slug):
     return redirect("units:unit", slug=slug)
 
 
+def _served_member(request):
+    """The member served, from the number typed in (optional)."""
+    from apps.members.models import Member
+
+    number = (request.POST.get("served") or "").strip().upper()
+    if not number:
+        return None
+    found = Member.objects.filter(number=number, deleted=False).first()
+    if found is None:
+        raise services.UnitError(_("There is no member with the number %(number)s.") % {"number": number})
+    return found
+
+
 @assist_allowed("hours_entry")
 @login_required
 def my_hours(request):
+    """My hours. Hours are typed in by hand only in social units and plan projects (owner, 2026-12-20)."""
     from datetime import date as date_cls
 
     from .models import HoursEntry, TimerSession
 
     member = request.member
     my_units = [m.unit for m in member.unit_memberships.filter(left_at__isnull=True).select_related("unit")]
+    hand_units = services.hand_units(member)
     if request.method == "POST":
         try:
-            unit = next(u for u in my_units if str(u.pk) == request.POST.get("unit"))
+            unit = next(u for u in hand_units if str(u.pk) == request.POST.get("unit"))
             minutes = int(request.POST.get("hours") or 0) * 60 + int(request.POST.get("minutes") or 0)
             day = date_cls.fromisoformat(request.POST.get("date", ""))
-            services.record_hours(
-                member,
-                unit,
-                day,
-                minutes,
-                activity=request.POST.get("activity", "other"),
-                note=request.POST.get("note", ""),
+            entry = services.record_hours_by_hand(
+                member, unit, day, minutes, note=request.POST.get("note", ""), served=_served_member(request)
             )
-            messages.success(request, _("Your hours were sent for approval."))
+            if entry.status == "paid":
+                messages.success(request, _("Your hours were approved and paid."))
+            elif entry.served_member_id and not entry.check_ticket_id:
+                messages.success(request, _("Your hours were sent. The member you served is asked to confirm them."))
+            elif entry.check_ticket_id:
+                messages.success(request, _("Your hours were sent. Two random members will check them."))
+            else:
+                messages.success(request, _("Your hours were sent for approval."))
         except (StopIteration, ValueError) as e:
             messages.error(
                 request,
                 str(e) if isinstance(e, services.UnitError) else _("Please check the unit, the date and the time."),
             )
         return redirect("units:my_hours")
-    entries = list(HoursEntry.objects.filter(member=member).select_related("unit")[:100])
+    entries = list(HoursEntry.objects.filter(member=member).select_related("unit", "check_ticket")[:100])
+    to_confirm = HoursEntry.objects.filter(
+        served_member=member, status="submitted", check_ticket__isnull=True
+    ).select_related("unit", "member")
     return render(
         request,
         "units/hours.html",
         {
             "units": my_units,
+            "hand_units": hand_units,
+            "other_units": [u for u in my_units if u not in hand_units and u.kind != "coordination"],
             "entries": entries,
+            "to_confirm": to_confirm,
             "timer": TimerSession.objects.filter(member=member).select_related("unit").first(),
-            "activities": HoursEntry.ACTIVITIES,
             "today": services.timezone.now().astimezone(services.BERLIN).date().isoformat(),
         },
     )
@@ -297,11 +320,35 @@ def submit_draft(request, pk):
 
     entry = get_object_or_404(HoursEntry, pk=pk, member=request.member)
     try:
-        services.submit_hours(entry)
-        messages.success(request, _("Your hours were sent for approval."))
+        if entry.status != "draft":
+            raise services.UnitError(_("These hours were already sent."))
+        services.submit_hand_draft(entry, served=_served_member(request))
+        messages.success(request, _("Your hours were sent."))
     except services.UnitError as e:
         messages.error(request, str(e))
     return redirect("units:my_hours")
+
+
+@sensitive_action
+def confirm_served(request, pk):
+    """The member served confirms hours typed in by a person working alone, or says they are wrong."""
+    from .models import HoursEntry
+
+    entry = get_object_or_404(HoursEntry.objects.select_related("unit", "member"), pk=pk)
+    if entry.served_member_id != request.member.pk:
+        raise Http404
+    if request.method == "POST":
+        try:
+            services.served_answer(
+                entry, request.member, request.POST.get("answer") == "yes", request.POST.get("reason", "")
+            )
+        except services.UnitError as e:
+            messages.error(request, str(e))
+        else:
+            messages.success(request, _("Thank you."))
+        return redirect("units:my_hours")
+    waiting = entry.status == "submitted" and not entry.check_ticket_id
+    return render(request, "units/confirm_served.html", {"entry": entry, "waiting": waiting})
 
 
 @login_required

@@ -205,6 +205,59 @@ def one_person_check(unit, member, month, minutes):
     )
 
 
+def hours_check(entry, why=""):
+    """Two random members of the area check hours typed in by hand by a person working alone (owner, 2026-12-20)."""
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.rules.services import get_param
+
+    unit, member = entry.unit, entry.member
+    time = f"{entry.minutes // 60}:{entry.minutes % 60:02d}"
+    check = _check(
+        _("How much time is to be checked?"),
+        time,
+        [f"{entry.minutes // 60 + 1}:{entry.minutes % 60:02d}", f"{entry.minutes // 60 + 2}:{entry.minutes % 60:02d}"],
+        _("the first sentence"),
+    )
+    lines = [
+        _("%(member)s, who works alone in the %(kind)s unit %(unit)s, typed in %(time)s hours for %(date)s.")
+        % {
+            "member": member.number,
+            "kind": unit.get_kind_display(),
+            "unit": unit.name,
+            "time": time,
+            "date": entry.date.isoformat(),
+        },
+        _("Activity: %(activity)s. Note: %(note)s")
+        % {"activity": entry.get_activity_display(), "note": entry.note or "-"},
+        why,
+        _("Over the weekly limit of Unicorn hours.") if entry.needs_extra_approval else "",
+        _(
+            "Nobody buys this work: everyone pays it through the flat tax. Look at the unit's page and its earlier "
+            "hours. Do these hours look real? Yes pays them. No sends them to a panel; please write why."
+        ),
+    ]
+    payload = {
+        "entry_id": entry.pk,
+        "units": [unit.pk],
+        "members": [n for n in (member.number, getattr(entry.served_member, "number", None)) if n],
+    }
+    prefix = "".join(ch for ch in (unit.postcode or "") if ch.isdigit())[:2]
+    if len(prefix) == 2:  # the area of the work, until the first answers are due; then anyone
+        until = timezone.now() + timedelta(hours=get_param("governance.confirmers.deadline_hours"))
+        payload["draw_area"] = {"country": (unit.country or "DE").upper(), "prefix": prefix, "until": until.isoformat()}
+    return create_ticket(
+        "hours_check",
+        None,
+        _("Check %(time)s hours typed in at %(unit)s") % {"time": time, "unit": unit.name},
+        brief="\n".join(line for line in lines if line),
+        check=check,
+        action_payload=payload,
+    )
+
+
 def audit_failure(run):
     from .models import Ticket
 

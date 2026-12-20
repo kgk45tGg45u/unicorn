@@ -474,7 +474,7 @@ The owner tried staging and found: insurance had to be ticked; units and hours w
 
 ---
 
-### - [ ] P15.T21 — Hours typed in by hand: social units and plan projects only; who confirms them
+### - [x] P15.T21 — Hours typed in by hand: social units and plan projects only; who confirms them
 
 **Read:** docs/06 section 3; docs/11 (2026-11-22 and 2026-12-20); `units.services` (hours), `tickets.draw`, `tickets.briefs.one_person_check`.
 **Files:** `apps/units/` (services, views, `hours.html`, models: the activity `social`, the member served), `apps/tickets/` (type `hours_check`, brief, actions, draw by area), `apps/testworld/work.py`, docs/06, tests

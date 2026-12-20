@@ -4,9 +4,32 @@
 {% block content %}
 <h1>{% translate "My hours" %}</h1>
 {% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}
+
+{% if to_confirm %}
+<h2 class="h5">{% translate "Hours waiting for your confirmation" %}</h2>
+<ul class="list-group mb-4">
+{% for e in to_confirm %}<li class="list-group-item">{% blocktranslate with who=e.member.display_name unit=e.unit.name day=e.date|date:"Y-m-d" %}{{ who }} at {{ unit }} on {{ day }}{% endblocktranslate %} · {{ e.minutes }} min · <a href="{% url 'units:confirm_served' e.pk %}">{% translate "Confirm or say what is wrong" %}</a></li>{% endfor %}
+</ul>
+{% endif %}
+
 {% if not units %}
   <p>{% translate "You do not work in a unit yet. Join a unit or open your own to record hours." %} <a href="{% url 'units:list' %}">{% translate "See the units" %}</a></p>
-{% else %}
+{% endif %}
+
+{% if other_units %}
+<div class="alert alert-secondary">
+  <p class="mb-1">{% translate "Hours come from the work people ordered. They are recorded when that work is done, not typed in here:" %}</p>
+  <ul class="mb-1">
+    <li>{% translate "a booked service: when the customer confirms it took place;" %}</li>
+    <li>{% translate "ordered products and inputs other units asked for: on the unit's Work page, for each production order;" %}</li>
+    <li>{% translate "deliveries and governance work (votes, reviews, tasks): by themselves." %}</li>
+  </ul>
+  <p class="mb-0">{% for u in other_units %}<a href="{% url 'market:work' u.slug %}">{% blocktranslate with name=u.name %}Work to do at {{ name }}{% endblocktranslate %}</a>{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+</div>
+{% endif %}
+
+{% if hand_units %}
+<p>{% translate "Here you type in hours of work that nobody buys: in social units (free for their users, paid from the flat tax) and in projects of the yearly plan." %}</p>
 <h2 class="h5">{% translate "Timer" %}</h2>
 {% if timer %}
   <form method="post" action="{% url 'units:timer' %}" class="mb-4">{% csrf_token %}
@@ -15,31 +38,34 @@
   </form>
 {% else %}
   <form method="post" action="{% url 'units:timer' %}" class="row g-2 mb-4">{% csrf_token %}
-    <div class="col-8 col-md-4"><select class="form-select" name="unit" aria-label="{% translate 'Unit' %}">{% for u in units %}<option value="{{ u.pk }}">{{ u.name }}</option>{% endfor %}</select></div>
+    <div class="col-8 col-md-4"><select class="form-select" name="unit" aria-label="{% translate 'Unit' %}">{% for u in hand_units %}<option value="{{ u.pk }}">{{ u.name }}</option>{% endfor %}</select></div>
     <div class="col-4 col-md-2"><button class="btn btn-primary w-100" name="action" value="start">{% translate "Start" %}</button></div>
   </form>
 {% endif %}
-<h2 class="h5">{% translate "Add hours by hand" %}</h2>
+<h2 class="h5">{% translate "Type in hours" %}</h2>
 <form method="post" class="row g-2 mb-4">{% csrf_token %}
-  <div class="col-12 col-md-3"><label class="form-label" for="unit">{% translate "Unit" %}</label><select class="form-select" id="unit" name="unit">{% for u in units %}<option value="{{ u.pk }}">{{ u.name }}</option>{% endfor %}</select></div>
+  <div class="col-12 col-md-3"><label class="form-label" for="unit">{% translate "Unit" %}</label><select class="form-select" id="unit" name="unit">{% for u in hand_units %}<option value="{{ u.pk }}">{{ u.name }}</option>{% endfor %}</select></div>
   <div class="col-12 col-md-3"><label class="form-label" for="date">{% translate "Day" %}</label><input class="form-control" type="date" id="date" name="date" value="{{ today }}" max="{{ today }}" required></div>
   <div class="col-6 col-md-1"><label class="form-label" for="hours">{% translate "Hours" %}</label><input class="form-control" type="number" min="0" max="24" id="hours" name="hours" value="0"></div>
   <div class="col-6 col-md-1"><label class="form-label" for="minutes">{% translate "Min." %}</label><input class="form-control" type="number" min="0" max="59" id="minutes" name="minutes" value="0"></div>
-  <div class="col-12 col-md-4"><label class="form-label" for="activity">{% translate "What kind of work?" %}</label><select class="form-select" id="activity" name="activity">{% for k, v in activities %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
-  <div class="col-12 col-md-9"><label class="form-label" for="note">{% translate "Note (optional)" %}</label><input class="form-control" id="note" name="note" maxlength="300"></div>
-  <div class="col-12 col-md-3 align-self-end"><button class="btn btn-primary w-100" type="submit">{% translate "Send for approval" %}</button></div>
+  <div class="col-12 col-md-4"><label class="form-label" for="served">{% translate "Member you served (number, optional)" %}</label><input class="form-control" id="served" name="served" maxlength="12" placeholder="M-XXXX-XXXX" aria-describedby="served-help"></div>
+  <div class="col-12 form-text" id="served-help">{% translate "If you work alone in the unit, the member you served is asked to confirm your hours. If nobody in Unicorn was served, two random members of the area check them." %}</div>
+  <div class="col-12 col-md-9"><label class="form-label" for="note">{% translate "What did you do? (optional)" %}</label><input class="form-control" id="note" name="note" maxlength="300"></div>
+  <div class="col-12 col-md-3 align-self-end"><button class="btn btn-primary w-100" type="submit">{% translate "Send" %}</button></div>
 </form>
 {% endif %}
+
 <p><a href="{% url 'units:my_totals' %}">{% translate "Totals per month and per unit" %}</a></p>
 <h2 class="h5">{% translate "My entries" %}</h2>
 <div class="table-responsive"><table class="table">
-  <thead><tr><th>{% translate "Day" %}</th><th>{% translate "Unit" %}</th><th>{% translate "Time" %}</th><th>{% translate "Status" %}</th></tr></thead>
+  <thead><tr><th>{% translate "Day" %}</th><th>{% translate "Unit" %}</th><th>{% translate "Work" %}</th><th>{% translate "Time" %}</th><th>{% translate "Status" %}</th></tr></thead>
   <tbody>
   {% for e in entries %}
-    <tr><td>{{ e.date|date:"Y-m-d" }}</td><td>{{ e.unit.name }}</td><td>{{ e.minutes|floatformat:0 }} min</td>
+    <tr><td>{{ e.date|date:"Y-m-d" }}</td><td>{{ e.unit.name }}</td><td>{{ e.get_activity_display }}</td><td>{{ e.minutes|floatformat:0 }} min</td>
     <td>{{ e.get_status_display }}{% if e.needs_extra_approval %} · {% translate "needs extra approval" %}{% endif %}{% if e.rejection_reason %} · {{ e.rejection_reason }}{% endif %}
-    {% if e.status == "draft" %}<form method="post" action="{% url 'units:submit_draft' e.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-primary">{% translate "Send for approval" %}</button></form>{% endif %}</td></tr>
-  {% empty %}<tr><td colspan="4">{% translate "No hours yet." %}</td></tr>
+    {% if e.status == "submitted" and e.check_ticket %} · <a href="{% url 'tickets:detail' e.check_ticket.number %}">{% translate "random members are checking" %}</a>{% elif e.status == "submitted" and e.served_member_id %} · {% translate "waiting for the member served" %}{% endif %}
+    {% if e.status == "draft" %}<form method="post" action="{% url 'units:submit_draft' e.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-primary">{% translate "Send" %}</button></form>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="5">{% translate "No hours yet." %}</td></tr>
   {% endfor %}
   </tbody>
 </table></div>

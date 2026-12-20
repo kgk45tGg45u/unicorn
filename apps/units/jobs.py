@@ -23,3 +23,9 @@ def end_trials(payload):
 @job("units.dormant")
 def dormant(payload):
     services.mark_dormant()
+
+
+@job("units.hand_hours_due")
+def hand_hours_due(payload):
+    """Queued 48 hours after hand hours named a member served, and daily. Safe to run twice."""
+    services.hand_hours_due()
