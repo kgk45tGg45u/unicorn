@@ -12,7 +12,7 @@ The box was checked with `deploy/check_programs.sh` on 2026-11-23: AlmaLinux 10.
 - **Unicorn runs as an ordinary program of the site's user** (gunicorn, listening only on `127.0.0.1` on a port of its own). A small script, `run_site.sh`, starts it, and the one cron job (`tick.sh`, every 20 minutes) starts it again if it is not running (after a reboot or a crash). That replaces systemd. The same cron job runs Unicorn's background jobs and daily work.
 - **Apache sends the pages to Unicorn** through a file in the site's own web folder, `.htaccess`. It also leaves the Let's Encrypt checks and the static files to Apache. That file replaces the Apache settings.
 - **The site's folder** (`~/unicorn` for production, `~/unicorn-staging` for staging) holds everything of one site: `app/` (the code), `venv/` (its Python libraries), `.env` (its secrets), `run/`, `private_media/`. A sub-server shares the Unix user of its parent, so the two sites sit side by side in separate folders, with the same `~`.
-- **A release** is: tag on your Mac, `git push`, and `release.sh` on the box. It asks you for a backup first, and puts the old version back by itself if the new one does not answer `/healthz`.
+- **A release** is: tag on your Mac, copy a git bundle to the box, and `release.sh` on the box. It asks you for a backup first, and puts the old version back by itself if the new one does not answer `/healthz`.
 
 ## What this changes, in total
 
@@ -103,34 +103,29 @@ What the answers must be:
 
 ## Step 5 — [Mac] and [site user] The code gets to the box
 
-The code travels by `git`, from your Mac to a bare repository inside the site folder. No hosting service, no key to hand out.
-
-**[site user]** (with the `SITE` and `WEB` lines from above)
-
-```
-mkdir -p "$SITE" && git init --bare "$SITE/unicorn.git"
-```
+The code travels as one file, a git bundle. Only one admin user can log in to the box by SSH (`SSHUSER`, not the site user), so there is no `git push` and no git remote on the Mac. The site user fetches from the bundle file.
 
 **[Mac]**, in the Unicorn folder (the first time, tag the version that goes live):
 
 ```
 git tag -a v0.0.1 -m "first install"
-git remote add staging <site user>@<box host>:unicorn-staging/unicorn.git
-git push staging main --tags
+git bundle create ~/unicorn.bundle main --tags
+scp ~/unicorn.bundle SSHUSER@BOXHOST:/tmp/unicorn.bundle
 ```
 
-(For production the remote is `production` and the path `unicorn/unicorn.git`.)
-
-**[site user]**
+**[site user]** (with the `SITE` and `WEB` lines from above; if the site user cannot read `/tmp/unicorn.bundle`, let root run the `install` with `-o SITEUSER -g SITEUSER`)
 
 ```
-git clone "$SITE/unicorn.git" "$SITE/app"
+mkdir -p "$SITE" && install -m 600 /tmp/unicorn.bundle "$SITE/unicorn.bundle"
+git clone --no-checkout "$SITE/unicorn.bundle" "$SITE/app"
 cd "$SITE/app" && git checkout --detach v0.0.1 && echo v0.0.1 > .version
 ```
 
+(The same for production, with `SITE=$HOME/unicorn`.) The full commands are in `Step-by-Step-setup.md`, step 5.
+
 **You should see:** `ls "$SITE/app"` shows `manage.py` and `deploy/`, and `cat "$SITE/app/.version"` says `v0.0.1`.
 
-**Undo:** **[site user]** `rm -rf "$SITE"` (and **[Mac]** `git remote remove staging`).
+**Undo:** **[site user]** `rm -rf "$SITE"`.
 
 ## Step 6 — [site user] Python libraries, in the site's own folder
 
@@ -298,14 +293,16 @@ In Virtualmin, for the domain: the DKIM, SPF and DMARC records are made by Virtu
 
 The way every new version gets onto a site (staging first):
 
-1. **[Mac]** make the change, tag it, push: `git tag -a v0.0.2 -m "test" && git push staging main --tags`
-2. **[site user]** `BACKUP_DONE=1 "$SITE/app/deploy/release.sh" v0.0.2`
+1. **[Mac]** make the change, tag it, pack it and copy it to the box: `git tag -a v0.0.2 -m "test" && git bundle create ~/unicorn.bundle main --tags && scp ~/unicorn.bundle SSHUSER@BOXHOST:/tmp/unicorn.bundle` (`SSHUSER` is the admin user that can log in, not the site user).
+2. **[site user]** put the bundle in place: `install -m 600 /tmp/unicorn.bundle "$SITE/unicorn.bundle"`. Then `BACKUP_DONE=1 "$SITE/app/deploy/release.sh" v0.0.2`
    (Make your Borg backup first and add `BACKUP_DONE=1`, or let `$SITE/before_release.sh` do it for you: see "Your backups".)
 
    It remembers the current version, switches the code, installs the libraries, runs `check --deploy`, `migrate`, `createcachetable` and `collectstatic`, restarts the app with `run_site.sh`, waits 5 seconds and asks `/healthz`. If anything goes wrong it puts the old version back and says `Release failed, rolled back to <tag>`. The database stays migrated, which is safe because every migration lets the previous release still run.
 3. **Try the rollback once, on staging:** `BACKUP_DONE=1 HEALTH_URL=https://staging.<domain>/no-such-page "$SITE/app/deploy/release.sh" v0.0.2` makes the health check fail on purpose.
 4. The founders or testers click through the main pages. Go through `docs/security_checklist.md`.
 5. Write the release in `docs/deploy_log.md`.
+
+**If it says `Release failed, rolled back` at once, before anything else:** the bundle on the box is old and has no such tag. Check with `cd "$SITE/app" && git fetch --tags && git tag -l`, and copy the bundle again.
 
 **You should see:** after 2 `Released v0.0.2.`; after 3 `Release failed, rolled back to ...` and the site still works.
 
@@ -320,7 +317,7 @@ Repeat steps 4 to 13 for the domain itself, with the production values:
 | Site folder (`SITE`) | `$HOME/unicorn-staging` | `$HOME/unicorn` |
 | Web folder (`WEB`) | `$HOME/domains/staging.<domain>/public_html` | `$HOME/public_html` |
 | Address | `staging.<domain>` | `<domain>` |
-| Git remote on the Mac / path | `staging` / `unicorn-staging/unicorn.git` | `production` / `unicorn/unicorn.git` |
+| Bundle file on the box | `$HOME/unicorn-staging/unicorn.bundle` | `$HOME/unicorn/unicorn.bundle` |
 | Database | the sub-server's | the domain's |
 | Port, secrets | its own | its own, **different** |
 | Cron descriptions | "Unicorn staging: …" | "Unicorn: …" |

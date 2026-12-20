@@ -419,10 +419,14 @@ scp ~/unicorn.bundle SSHUSER@BOXHOST:/tmp/unicorn.bundle
 
 **[box as site user]**
 
+(`SSHUSER` in the `scp` is the admin user that can log in, never the site user. If the site user cannot read `/tmp/unicorn.bundle`, let root run the `install` with `-o SITEUSER -g SITEUSER`. To become the site user: `su -s /bin/bash - SITEUSER`.)
+
 ```
 install -m 600 /tmp/unicorn.bundle "$SITE/unicorn.bundle"
 BACKUP_DONE=1 "$SITE/app/deploy/release.sh" v0.0.2
 ```
+
+If it says `Release failed, rolled back` straight away, the bundle on the box is old and lacks the new tag: copy and install it again. (`cd "$SITE/app" && git fetch --tags && git tag -l` shows what the box knows.)
 
 `BACKUP_DONE=1` means "I made a backup". On staging there is no real data, so skipping it is fine. **On production, always make your Borg backup first.** (Or put your Borg command into an executable file `$SITE/before_release.sh`: the release script then runs it first and releases nothing if it fails.)
 

@@ -56,8 +56,8 @@ Tests create `test_unicorn_dev` themselves. Creating the append-only triggers ne
 
    ```
    unicorn/
-     unicorn.git/      bare repository: the Mac pushes tags here
-     app/              the code (git clone, a release tag checked out)
+     unicorn.bundle    git bundle copied from the Mac; release.sh fetches tags from it
+     app/              the code (git clone of the bundle, a release tag checked out)
      venv/             python3.12 -m venv venv (requirements-server.txt)
      .env              secrets, chmod 600
      run/              gunicorn.pid, gunicorn.log, lock files

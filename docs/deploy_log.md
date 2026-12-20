@@ -11,11 +11,11 @@ Every step done on a server, with its date and anything unexpected. **Never writ
 | T03 domain, DNS, virtual server and staging sub-server, certificates, databases (Virtualmin) | owner | not yet | not yet |
 | T04 code, `~/.env`, `first_setup.sh` | operator | not yet | not yet |
 | T05 run_site.sh and the `.htaccess` in the site's web folder | site user | not yet | not yet |
-| T06 first release through `release.sh` | operator | not yet | not yet |
+| T06 first release through `release.sh` | operator | v0.0.1 (2026-12-16), v0.0.2 (2026-12-20) | not yet |
 | T07 cron, email (DKIM, SPF, DMARC); first restore test of the owner's Borg backup | operator | not yet | not yet |
 | T08 uptime check from the second machine | operator | not yet | not yet |
 | T09 `launch_check` shows no FAIL; the founders' meeting | founders | not yet | not yet |
-| T11–T17 staging operator and test world: `UNICORN_STAGING=on` in staging's `.env`, `make_operator` (setup guide, step 15) | owner | not yet | never (staging only) |
+| T11–T17 staging operator and test world: `UNICORN_STAGING=on` in staging's `.env`, `make_operator` (setup guide, step 15) | owner | v0.0.2 released and working (2026-12-20) | never (staging only) |
 
 ## T01 — What the server answered
 
@@ -40,3 +40,5 @@ Run `bash deploy/check_server.sh` on the box and copy the lines here (the answer
 ## Steps taken
 
 *(One line each: date, who, what, anything unexpected.)*
+- 2026-12-16, owner: v0.0.1 installed on staging from the git bundle (first install).
+- 2026-12-20, owner: v0.0.2 ("fake people seed": staging operator and test world, P15.T11–T17) released on staging with `release.sh`. Unexpected: (1) there was no `staging` git remote, because the code goes by bundle and not by `git push`, so the README was corrected; (2) the first `scp` failed with "Permission denied", because it used the site user instead of the admin user that can log in; (3) the first release said "rolled back" at once, because the bundle on the box was still the old one without the tag. After copying and installing the new bundle it worked. `UNICORN_STAGING=on` is in staging's `.env`; the staging works.
