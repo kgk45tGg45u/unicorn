@@ -15,6 +15,7 @@ Every step done on a server, with its date and anything unexpected. **Never writ
 | T07 cron, email (DKIM, SPF, DMARC); first restore test of the owner's Borg backup | operator | not yet | not yet |
 | T08 uptime check from the second machine | operator | not yet | not yet |
 | T09 `launch_check` shows no FAIL; the founders' meeting | founders | not yet | not yet |
+| T11–T17 staging operator and test world: `UNICORN_STAGING=on` in staging's `.env`, `make_operator` (setup guide, step 15) | owner | not yet | never (staging only) |
 
 ## T01 — What the server answered
 

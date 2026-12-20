@@ -7,6 +7,7 @@ For the owner. Every step says what to paste, what you should see, and how to un
 - **Step 9b is new**, right after step 9: the fix for "Error 404" on the home page.
 - "Getting to the right user", point 4: the two lines of each site are now written out separately, one block for staging and one for production, so that they cannot be mixed up. The values themselves did not change. (A different staging line was suggested in a chat message; it was wrong. Yours is the one below, checked on your box.)
 - **Step 12b is new**, right after step 12: staging sends its email from the main domain, because the sub-server has no email of its own (Gmail refused the mail otherwise).
+- **Step 15 is new (2026-12-20), staging only:** your account becomes the staging operator, new members' verification is off, and the test world of fake people can be run with a button.
 
 Words to replace before you paste anything (write them in a note first):
 
@@ -471,6 +472,63 @@ Specifics:
 - **Step 13:** skip it now; use it for every later version, staging first, then production, after a real Borg backup.
 
 **Undo:** the same undo lines, step by step, for the production names.
+
+---
+
+## Step 15 — NEW (added 2026-12-20): staging only: the operator page and the test world
+
+On staging, your own account becomes the operator. You then switch new members' verification on or off, verify people by hand, change any setting directly, see every fund's balance, and run the test world of fake people. **None of this may ever be done on production:** there the line of part 2 must never be in `.env` (`launch_check` refuses to launch while it is there).
+
+**1. The new version on staging.** [Mac] (`git tag` lists the versions there already; take the next number if `v0.0.2` exists):
+
+```
+cd ~/code/Unicorn
+git tag -a v0.0.2 -m "staging operator and test world"
+git bundle create ~/unicorn.bundle main --tags
+scp ~/unicorn.bundle SSHUSER@BOXHOST:/tmp/unicorn.bundle
+```
+
+[box as site user], with the **staging** two lines pasted:
+
+```
+install -m 600 /tmp/unicorn.bundle "$SITE/unicorn.bundle"
+BACKUP_DONE=1 "$SITE/app/deploy/release.sh" v0.0.2
+```
+
+**You should see:** `Released v0.0.2.`
+
+**2. Switch the staging powers on.** Still [box as site user], **staging lines only**:
+
+```
+grep -q '^UNICORN_STAGING=' "$SITE/.env" || echo 'UNICORN_STAGING=on' >> "$SITE/.env"
+chmod 600 "$SITE/.env"
+grep '^UNICORN_STAGING=' "$SITE/.env"
+"$SITE/app/deploy/run_site.sh" restart
+```
+
+**You should see:** `UNICORN_STAGING=on`, then `Stopped.` and `Started on 127.0.0.1:…`.
+
+**3. Your account becomes the operator** (the email you signed up with on staging):
+
+```
+"$SITE/app/deploy/manage.sh" make_operator --email YOUR@EMAIL
+```
+
+**You should see:** `Done: this account is now an operator.` and the address of the operator page.
+
+**4. In the browser:** log in on `https://staging.YOURDOMAIN/` with the code by email as usual (on staging no passkey is needed). The menu now shows **Staging operator**. There:
+- **Verification**: it starts **off**, so new people are verified the moment they sign the contract. Under "Waiting to be verified" you see yourself: press **Verify now**. The button "Switch verification on" brings back the real rules (two vouches and an in-person check); you can still verify single people by hand.
+- **Settings**: every democratic default, with a box to change it and a reason. Values outside a default's limits are refused, as in the real Unicorn.
+- **Balances**: Fund 1, Fund 2, members' UNIQ, and the trade fund with each holder.
+- **Test world**: press **Run step 1**. A step stands for 12 hours of life and takes up to about a minute; its log shows what every fake person did and, in the app's own words, what the app refused. The first step also sets one setting the test world needs (new members can be drawn as confirmers at once), shown on the settings page. **Test people** lists them all; on the normal pages they carry a small "test person" mark.
+
+The real clock is not changed: a session booked for tomorrow happens tomorrow, and the month closes at the real end of the month. Pressing the button often makes people do more in less real time; once or twice a day is closest to life. From the box, `"$SITE/app/deploy/manage.sh" testworld_step --steps 3` runs three steps at once.
+
+**Fake people never get mail:** their addresses end in `.invalid`, a name that cannot exist, and Unicorn leaves such addresses out of every mail. You can still get mail from them: when you are drawn as a confirmer, or when they comment on your tickets.
+
+**Starting over:** the books can never be changed or deleted (rule HF-7), so fake people cannot be removed one by one. A fresh test world needs an empty staging database: step 8's undo, then step 8 again, then this step's parts 3 and 4. Your staging account is gone then too: sign up again first.
+
+**Undo:** delete the line `UNICORN_STAGING=on` from `$SITE/.env` and `"$SITE/app/deploy/run_site.sh" restart`. The operator page disappears, verification follows the real rules again, and the fake people simply stop doing anything.
 
 ---
 

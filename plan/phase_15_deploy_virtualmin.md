@@ -349,7 +349,7 @@
 
 **Do:**
 1. **Settings page** (staging only): every default with its help, value, bounds and tier, grouped and searchable. A change needs a reason and goes through `rules.services.set_param()`, recorded as decided by "staging operator M-…". The hard bounds still hold.
-2. **Balances page** (operators, everywhere): Fund 1, Fund 2, the UNIQ outstanding, members' and retirement accounts, held UNIQ, the period and its tax; the trade fund by currency and in euros, the loss reserve, each holder's holding, reserve, free part and cap, open payment requests and purchases, donations and set-asides.
+2. **Balances page** (operators, everywhere): Fund 1, Fund 2, the UNIQ outstanding, members' and retirement accounts, held UNIQ, the period and its tax; the trade fund by currency and in euros, the loss reserve, each holder's holding, reserve and free part (not the cap: only the trade fund reads the trust rating, HF-11), open payment requests and purchases, donations and set-asides.
 3. The admin's front page links to both.
 
 **Tests:** `test_hf16_operator_settings_only_on_staging`; a change is recorded with its reason and refused beyond the bounds; the balances page shows the numbers of a small world and is closed to non-staff.
@@ -365,7 +365,7 @@
 1. **Fake people** are generated from a seed: name, age (18 or older), place (mostly Berlin, some elsewhere, a few abroad), kind (35% workers, 20% buyers, 25% who vanish, 15% ticket people, 5% holders), lazy or not (30% lazy), trade (90% services, 10% products for those who offer something), and a mood that changes (active, busy, away).
 2. **They join through the same forms and services as people:** an account (email at the reserved `.invalid` domain), "about you" (through `AboutYouForm`, so typos meet the same checks), the contract, skills and hours a week. Lazy people leave fields empty, mistype, give a wrong postcode, give up half-way; a few sign up a second time with another email (the duplicate check should find them).
 3. **No mail ever goes to an address at an `.invalid` domain** (an email backend that drops them, on every site).
-4. **One step = 12 hours.** New people arrive (more as Unicorn grows, up to the target size), everyone active takes a turn: duties first (things waiting for them), then what their kind does. Each action runs in its own transaction; what the app refuses is logged in its own words, and unexpected errors are logged too. A step stops starting new turns after 40 seconds. At the end the queued background jobs run.
+4. **One step = 12 hours.** New people arrive (more as Unicorn grows, up to the target size), everyone active takes a turn: duties first (things waiting for them), then what their kind does. Each action runs in its own transaction; what the app refuses is logged in its own words, and unexpected errors are logged too. A step stops starting new turns after 35 seconds. At the end the queued background jobs run.
 5. **The test world page** (staging, operators): start the world (applies the staging settings it needs, each with a reason: new members can be drawn at once), the button "Run one step", the last steps with counts and their log, and the list of fake people. `manage.py testworld_step` does the same from the command line.
 6. **The "test person" mark** next to fake people's names on profiles, comments, units and offers (only on staging).
 
@@ -419,7 +419,7 @@
 
 ---
 
-### - [ ] P15.T17 — The owner's steps for staging
+### - [x] P15.T17 — The owner's steps for staging
 
 **Files:** `deploy/Step-by-Step-setup.md`, `docs/deploy_log.md`
 

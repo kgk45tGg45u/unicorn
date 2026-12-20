@@ -27,7 +27,7 @@ from .models import Person, Step, World
 
 logger = logging.getLogger(__name__)
 
-STEP_SECONDS = 40  # a page may take at most 60 seconds (gunicorn and Apache); the jobs at the end need a few
+STEP_SECONDS = 35  # a page may take at most 60 seconds (gunicorn and Apache); the jobs at the end get up to 10
 STUCK_AFTER = timedelta(minutes=5)  # a step that was cut off by the server counts as finished after this
 FIRST_GROUP = 10  # people who arrive in the first step
 EXPECTED = (ValueError, ValidationError, PermissionDenied)  # the app's own "no", in plain words
@@ -320,7 +320,7 @@ def run_step(started_by="test", seconds=STEP_SECONDS) -> Step:
                 person.save()
         if ctx.time_left() > 0:
             world_actions(ctx)
-        run_due(max_seconds=max(1, min(15, ctx.time_left() + 10)))  # prices, notifications, deadlines
+        run_due(max_seconds=max(2, min(10, ctx.time_left() + 5)))  # prices, notifications, deadlines
     finally:
         step.finished_at = timezone.now()
         step.save()
