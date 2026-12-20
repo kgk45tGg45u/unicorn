@@ -614,18 +614,23 @@ def unit_work(request, slug):
         .prefetch_related("lines")
         .order_by("due_date", "id")
     )
+    from django.db.models import Q
+
+    owners = ("production_order__offer__unit", "job__offer__unit", "slot__offer__unit")
     needs = (
-        InputRequest.objects.filter(production_order__offer__unit=unit)
+        InputRequest.objects.filter(
+            Q(production_order__offer__unit=unit) | Q(job__offer__unit=unit) | Q(slot__offer__unit=unit)
+        )
         .exclude(status__in=["cancelled", "received"])
-        .select_related("item", "production_order__offer__item", "supplier_offer__unit", "provided_by")
+        .select_related("item", "supplier_offer__unit", "provided_by", *owners)
     )
     to_deliver = (
         InputRequest.objects.filter(supplier_offer__unit=unit, source="unicorn", status__in=["open", "confirmed"])
-        .select_related("item", "production_order__offer__unit")
+        .select_related("item", *owners)
         .order_by("due_date")
     )
     to_confirm = InputRequest.objects.filter(provided_by=member, source="own_free", status="open").select_related(
-        "item", "production_order__offer__unit"
+        "item", *owners
     )
     ready = list(
         OrderLine.objects.filter(offer__unit=unit, status__in=[OrderLine.READY, OrderLine.FROM_STOCK])
@@ -738,6 +743,9 @@ def unit_work_action(request, slug, action):
             services.hand_over(get_object_or_404(OrderLine, pk=_int(request), offer__unit=unit), member)
         elif action.startswith("ship_"):
             _shipment_action(request, unit, member, action)
+        elif action == "deliver_service_input":
+            req = get_object_or_404(InputRequest, pk=_int(request), supplier_offer__unit=unit)
+            services.deliver_service_input(req, member, _minutes_from(p))
         elif action in ("confirm_input", "deliver_input", "receive_input"):
             req = get_object_or_404(InputRequest, pk=_int(request))
             if action == "confirm_input":

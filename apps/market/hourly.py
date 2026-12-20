@@ -24,12 +24,16 @@ from apps.rules.services import get_param
 from apps.units import services as unit_services
 
 from .models import Job
-from .services import BERLIN, MarketError, _need_pay_rule, _need_worker, can_buy, today
-
-# Functions called with (job) when a job is agreed: its inputs are asked for (P15.T26).
-JOB_AGREED_HOOKS: list = []
-# Functions called with (job) when an agreed job ends without work: inputs asked for it are given back (P15.T26).
-JOB_ENDED_HOOKS: list = []
+from .services import (
+    BERLIN,
+    MarketError,
+    _need_pay_rule,
+    _need_worker,
+    can_buy,
+    give_back_service_inputs,
+    request_service_inputs,
+    today,
+)
 
 
 def _hm(minutes):
@@ -271,8 +275,7 @@ def pick_free_time(customer, free, starts_at, minutes, note="", acted_by=None) -
             _("%(item)s booked for %(time)s hours on %(when)s.")
             % {**_words(job), "when": f"{starts_at.astimezone(BERLIN):%Y-%m-%d %H:%M}"},
         )
-        for hook in JOB_AGREED_HOOKS:
-            hook(job)
+        request_service_inputs(job=job)  # what the job needs is asked for now (P15.T26)
         return job
 
 
@@ -289,8 +292,7 @@ def accept_job(job, provider, starts_at) -> Job:
         job.provider, job.starts_at, job.status, job.agreed_at = provider, starts_at, "booked", timezone.now()
         job.save(update_fields=["provider", "starts_at", "status", "agreed_at"])
         audit.record(provider.number, "job.accepted", job)
-        for hook in JOB_AGREED_HOOKS:
-            hook(job)
+        request_service_inputs(job=job)  # what the job needs is asked for now (P15.T26)
         _tell_customer(
             job,
             _("%(unit)s will do your %(item)s (%(time)s hours) on %(when)s.")
@@ -349,8 +351,7 @@ def answer_proposal(job, customer, yes) -> Job:
         job.starts_at, job.status, job.agreed_at = job.proposed_starts_at, "booked", timezone.now()
         job.save(update_fields=["minutes", "price_uniq", "hold", "starts_at", "status", "agreed_at"])
         audit.record(customer.number, "job.proposal_accepted", job)
-        for hook in JOB_AGREED_HOOKS:
-            hook(job)
+        request_service_inputs(job=job)  # what the job needs is asked for now (P15.T26)
         _tell_unit(job, _("The customer accepted your proposal for %(item)s.") % _words(job))
         return job
 
@@ -391,8 +392,7 @@ def cancel_job(job, member) -> Job:
             _tell_unit(job, _("The customer cancelled the %(item)s.") % _words(job))
         else:
             _tell_customer(job, _("%(unit)s cancelled your %(item)s. Your UNIQ are free again.") % _words(job))
-        for hook in JOB_ENDED_HOOKS:
-            hook(job)
+        give_back_service_inputs(job=job)
         return job
 
 
@@ -520,8 +520,7 @@ def no_show_job(job, provider) -> Job:
             job.provider = job.provider or provider
             job.hours_entry = _provider_hours(job, job.minutes)
             job.save(update_fields=["provider", "hours_entry"])
-        for hook in JOB_ENDED_HOOKS:
-            hook(job)
+        give_back_service_inputs(job=job)
         return job
 
 

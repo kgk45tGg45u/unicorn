@@ -166,7 +166,8 @@ class PurchaseNeed(models.Model):
 
 
 class InputRequest(models.Model):
-    """One input a production order needs, and where it comes from. No UNIQ move between units (HF-5)."""
+    """One input a production order, a job or a session needs, and where it comes from. No UNIQ move between units
+    (HF-5). A service's inputs are asked for when a job is agreed or a session gets its first booking (P15.T26)."""
 
     SOURCES = [
         ("unicorn", _("made in Unicorn")),
@@ -181,7 +182,15 @@ class InputRequest(models.Model):
         ("cancelled", _("cancelled")),
     ]
 
-    production_order = models.ForeignKey(ProductionOrder, on_delete=models.PROTECT, related_name="input_requests")
+    production_order = models.ForeignKey(
+        ProductionOrder, null=True, blank=True, on_delete=models.PROTECT, related_name="input_requests"
+    )
+    job = models.ForeignKey(
+        "market.Job", null=True, blank=True, on_delete=models.PROTECT, related_name="input_requests"
+    )
+    slot = models.ForeignKey(
+        "market.ServiceSlot", null=True, blank=True, on_delete=models.PROTECT, related_name="input_requests"
+    )
     offer_input = models.ForeignKey(
         "catalogue.OfferInput", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
@@ -211,7 +220,23 @@ class InputRequest(models.Model):
         indexes = [models.Index(fields=["production_order", "status"])]
 
     def __str__(self):
-        return f"{self.quantity} {self.item.name} for production order {self.production_order_id} ({self.status})"
+        return f"{self.quantity} {self.item.name} for {self.consumer_offer} ({self.status})"
+
+    @property
+    def consumer_offer(self):
+        """The offer whose work needs this input: a production order's, a job's or a session's."""
+        owner = self.production_order or self.job or self.slot
+        return owner.offer if owner is not None else None
+
+    @property
+    def consumer_unit(self):
+        offer = self.consumer_offer
+        return offer.unit if offer is not None else None
+
+    @property
+    def for_a_service(self):
+        """An input that a service unit does (some hours of its work), not a product from a batch."""
+        return self.source == "unicorn" and self.supplier_offer_id and self.child_production_order_id is None
 
 
 class StockLot(models.Model):

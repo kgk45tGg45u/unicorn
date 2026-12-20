@@ -192,6 +192,8 @@ When an order for a product cannot be served from stock (`market.services.place_
 
 **Continuous units** run a weekly production order that their council sets. Member orders take places in it until it is full.
 
+**Services (owner, 2026-12-20, P15.T26).** A service has no batches, so its inputs are asked for when the work is agreed: when a **job** is agreed, its hourly rows times the hours plus its once-per-job rows; when a **session** gets its first booking, its rows once. They go the same three ways as above. An input that is **work of another service unit** (a logo for a website) becomes an input request on that unit's Work page, with no UNIQ between the units (HF-5): its worker enters the hours when the work is handed over, and they are counted as ordered work of that unit. When the job is cancelled, or the customer was not there, or the session loses its last booking, the requests not yet handed over are cancelled and the purchase list shrinks.
+
 ## 9. Placeholders
 
 (Idea kept from Unicorn2, owner, 2026-11-21.)

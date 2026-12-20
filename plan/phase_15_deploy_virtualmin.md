@@ -552,7 +552,7 @@ The owner tried staging and found: insurance had to be ticked; units and hours w
 
 ---
 
-### - [ ] P15.T26 — A service's inputs are ordered when a job or a session is agreed
+### - [x] P15.T26 — A service's inputs are ordered when a job or a session is agreed
 
 **Read:** docs/04 section 8; `market.services.explode`, `_request_input`, `PurchaseNeed`.
 **Files:** `apps/market/` (`InputRequest`: `job` and `slot` beside the production order; services; the Work page), tests

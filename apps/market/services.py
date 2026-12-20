@@ -331,15 +331,15 @@ def _pick_supplier(row, consumer):
     return min(pool, key=lambda o: (o.open_batches, o.pk), default=None)
 
 
-def _purchase_need_for(po, row, due):
+def _purchase_need_for(unit, row, due):
     month = catalogue.first_of_month(due - timedelta(days=get_param("market.outside_input_days")))
     need = (
         PurchaseNeed.objects.select_for_update()
-        .filter(unit=po.offer.unit, item=row.item, month=month, status="open", currency=row.currency)
+        .filter(unit=unit, item=row.item, month=month, status="open", currency=row.currency)
         .first()
     )
     if need is None:
-        need = PurchaseNeed.objects.create(unit=po.offer.unit, item=row.item, month=month, currency=row.currency)
+        need = PurchaseNeed.objects.create(unit=unit, item=row.item, month=month, currency=row.currency)
         if month <= catalogue.first_of_month(timezone.localdate()):
             # due sooner than the outside-input days: the trade fund turns it into a request at once (P08.T07)
             from apps.core.jobs import enqueue
@@ -376,38 +376,110 @@ def explode(po, _depth=0):
 
 
 def _request_input(po, row, quantity, depth):
+    return _make_request({"production_order": po}, po.offer, row, quantity, po.due_date, depth)
+
+
+def _make_request(owner, consumer, row, quantity, due, depth):
+    """One input request of a production order, a job or a session (`owner`), for the offer `consumer`."""
     request = InputRequest(
-        production_order=po,
+        **owner,
         offer_input=row,
         item=row.item,
         quantity=quantity,
         source=row.source,
         currency=row.currency,
-        due_date=po.due_date,
+        due_date=due,
     )
     if row.source == "unicorn":
-        supplier = _pick_supplier(row, po.offer)
+        supplier = _pick_supplier(row, consumer)
         if supplier is None:
-            audit.record("system", "input.no_supplier", po, item=row.item_id)
-            request.due_date = po.due_date
+            audit.record("system", "input.no_supplier", consumer, item=row.item_id)
             request.save()
-            return
+            return request
         request.supplier_offer = supplier
-        request.due_date = max(today(), po.due_date - timedelta(days=catalogue.lead_time_days(supplier)))
+        request.due_date = max(today(), due - timedelta(days=catalogue.lead_time_days(supplier)))
         request.save()
-        child = assign_quantity(supplier, quantity, request.due_date, "input_request", depth + 1)
-        request.child_production_order = child
-        request.save(update_fields=["child_production_order"])
+        if supplier.item.kind == "product":
+            child = assign_quantity(supplier, quantity, request.due_date, "input_request", depth + 1)
+            request.child_production_order = child
+            request.save(update_fields=["child_production_order"])
+        else:  # a service unit does some hours of work for this one; it is on that unit's Work page (P15.T26)
+            unit_services.touch(supplier.unit)
     elif row.source == "own_free":
         request.provided_by = row.provided_by
         request.save()
     else:  # buy_outside: it goes onto the unit's purchase list for the month
-        due = max(today(), po.due_date - timedelta(days=get_param("market.outside_input_days")))
-        request.due_date = due
+        request.due_date = max(today(), due - timedelta(days=get_param("market.outside_input_days")))
         request.euro_each = row.euro_price_estimate
-        request.purchase_need = _purchase_need_for(po, row, po.due_date)
+        request.purchase_need = _purchase_need_for(consumer.unit, row, due)
         request.save()
         _refresh_need(request.purchase_need)
+    return request
+
+
+# --- A service's inputs (owner, 2026-12-20, P15.T26) ---
+
+
+def request_service_inputs(job=None, slot=None) -> list:
+    """A job was agreed, or a session got its first booking: ask for what the service needs.
+
+    A job needs its hourly rows times its hours and its once-per-job rows once; a session needs its rows once.
+    """
+    owner = {"job": job} if job is not None else {"slot": slot}
+    thing = job if job is not None else slot
+    if InputRequest.objects.filter(**owner).exclude(status="cancelled").exists():
+        return []  # asked for already
+    offer = thing.offer
+    due = _local(thing.starts_at).date()
+    made = []
+    for row in offer.inputs.select_related("item", "preferred_supplier", "provided_by"):
+        quantity = row.quantity_per_batch
+        if job is not None and not row.per_job:
+            quantity = row.quantity_per_batch * Decimal(job.minutes) / 60
+        quantity = quantity.quantize(Decimal("0.0001"))
+        if quantity > 0:
+            made.append(_make_request(owner, offer, row, quantity, due, 0))
+    return made
+
+
+def give_back_service_inputs(job=None, slot=None) -> int:
+    """A job ended without its work, or a session lost its last booking: cancel what was not handed over yet."""
+    owner = {"job": job} if job is not None else {"slot": slot}
+    count = 0
+    for request in InputRequest.objects.filter(**owner).exclude(status__in=["cancelled", "delivered", "received"]):
+        _cancel_request(request)
+        count += 1
+    return count
+
+
+def deliver_service_input(request, member, minutes):
+    """A worker of a service unit did the hours another unit asked for; their hours are recorded as ordered work."""
+    with transaction.atomic():
+        request = _lock_request(request)
+        if not request.for_a_service:
+            raise MarketError(_("This input is not work of a service unit."))
+        _need_worker(member, request.supplier_offer.unit)
+        if request.status not in ("open", "confirmed"):
+            raise MarketError(_("This input was already handed over or cancelled."))
+        if not isinstance(minutes, int) or not 1 <= minutes <= 24 * 60:
+            raise MarketError(_("Please enter the minutes worked."))
+        request.status, request.delivered_at = "delivered", timezone.now()
+        request.save(update_fields=["status", "delivered_at"])
+        try:
+            unit_services.record_hours(
+                member,
+                request.supplier_offer.unit,
+                today(),
+                minutes,
+                activity="order",
+                ref_type="input_request",
+                ref_id=request.pk,
+                note=request.item.name,
+            )
+        except unit_services.UnitError as e:  # the request stays open: the whole step is undone
+            raise MarketError(str(e)) from None
+        audit.record(member.number, "input.delivered", request, minutes=minutes)
+        return request
 
 
 def _shrink_inputs(po):
@@ -438,7 +510,13 @@ def _cancel_request(request):
 
 
 def _lock_request(request):
-    return InputRequest.objects.select_for_update().select_related("production_order__offer__unit").get(pk=request.pk)
+    return (
+        InputRequest.objects.select_for_update()
+        .select_related(
+            "production_order__offer__unit", "job__offer__unit", "slot__offer__unit", "supplier_offer__unit"
+        )
+        .get(pk=request.pk)
+    )
 
 
 def confirm_input(request, member):
@@ -476,7 +554,7 @@ def mark_received(request, member):
     """The unit that needs the input says it arrived."""
     with transaction.atomic():
         request = _lock_request(request)
-        _need_worker(member, request.production_order.offer.unit)
+        _need_worker(member, request.consumer_unit)
         ready = request.status == "delivered" or (request.source == "own_free" and request.status == "confirmed")
         if not ready:
             raise MarketError(_("This input has not been handed over yet."))
@@ -1127,6 +1205,7 @@ def book(customer, slot) -> Booking:
         if slot.capacity_left == 0:
             slot.status = "full"
         slot.save(update_fields=["capacity_left", "status"])
+        request_service_inputs(slot=slot)  # the first booking asks for the session's inputs (P15.T26)
         audit.record(customer.number, "booking.made", booking, slot=slot.pk, price=str(booking.price_uniq))
         unit_services.touch(offer.unit)
         return booking
@@ -1161,6 +1240,8 @@ def cancel_booking(booking, customer):
         _give_seat_back(booking)
         if booking.hold_id:
             ledger.release_hold(booking.hold, _("Booking cancelled by the customer"))
+        if not booking.slot.bookings.filter(status="booked").exists():
+            give_back_service_inputs(slot=booking.slot)
         audit.record(customer.number, "booking.cancelled", booking)
         return booking
 
@@ -1174,6 +1255,7 @@ def cancel_slot(slot, provider):
             raise MarketError(_("This session can no longer be cancelled."))
         slot.status = "cancelled"
         slot.save(update_fields=["status"])
+        give_back_service_inputs(slot=slot)
         for booking in slot.bookings.select_for_update().filter(status="booked"):
             booking.status = "cancelled"
             booking.save(update_fields=["status"])

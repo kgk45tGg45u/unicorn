@@ -33,12 +33,19 @@
 
 <h2 class="h5 mt-4">{% translate "Inputs" %}</h2>
 {% for r in to_confirm %}
-  <div class="mb-2">{% blocktranslate with q=r.quantity|qty i=r.item.name u=r.production_order.offer.unit.name %}{{ u }} asks you to provide {{ q }} {{ i }}.{% endblocktranslate %}
+  <div class="mb-2">{% blocktranslate with q=r.quantity|qty i=r.item.name u=r.consumer_unit.name %}{{ u }} asks you to provide {{ q }} {{ i }}.{% endblocktranslate %}
     <form class="d-inline" method="post" action="{% url 'market:work_action' unit.slug 'confirm_input' %}">{% csrf_token %}<input type="hidden" name="id" value="{{ r.pk }}"><button class="btn btn-sm btn-primary" type="submit">{% translate "I will bring it" %}</button></form></div>
 {% endfor %}
 {% for r in to_deliver %}
-  <div class="mb-2">{% blocktranslate with q=r.quantity|qty i=r.item.name u=r.production_order.offer.unit.name d=r.due_date|date:"j M" %}Deliver {{ q }} {{ i }} to {{ u }} by {{ d }}.{% endblocktranslate %}
+  {% if r.for_a_service %}
+  <div class="mb-2">{% blocktranslate with q=r.quantity|qty m=r.item.uom_id i=r.item.name u=r.consumer_unit.name d=r.due_date|date:"j M" %}Work for {{ u }}: {{ i }}, {{ q }} {{ m }}, by {{ d }}.{% endblocktranslate %}
+    <form class="d-inline-flex gap-1" method="post" action="{% url 'market:work_action' unit.slug 'deliver_service_input' %}">{% csrf_token %}<input type="hidden" name="id" value="{{ r.pk }}">
+      <label class="visually-hidden" for="sh-{{ r.pk }}">{% translate "Hours worked" %}</label><input class="form-control form-control-sm w-auto" id="sh-{{ r.pk }}" name="hours" type="number" step="0.25" min="0" placeholder="{% translate 'Hours' %}" required>
+      <button class="btn btn-sm btn-primary" type="submit">{% translate "Done" %}</button></form></div>
+  {% else %}
+  <div class="mb-2">{% blocktranslate with q=r.quantity|qty i=r.item.name u=r.consumer_unit.name d=r.due_date|date:"j M" %}Deliver {{ q }} {{ i }} to {{ u }} by {{ d }}.{% endblocktranslate %}
     <form class="d-inline" method="post" action="{% url 'market:work_action' unit.slug 'deliver_input' %}">{% csrf_token %}<input type="hidden" name="id" value="{{ r.pk }}"><button class="btn btn-sm btn-primary" type="submit">{% translate "Handed over" %}</button></form></div>
+  {% endif %}
 {% endfor %}
 {% for r in needs %}
   <div class="mb-2 text-muted">{% blocktranslate with q=r.quantity|qty i=r.item.name d=r.due_date|date:"j M" %}We need {{ q }} {{ i }} by {{ d }}.{% endblocktranslate %} <span class="badge text-bg-secondary">{{ r.get_source_display }} · {{ r.get_status_display }}</span>
