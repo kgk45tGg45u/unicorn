@@ -119,3 +119,13 @@ def test_audit_events_remember_the_request():
     finally:
         unicorn_logging.end_request(token)
     assert AuditEvent.objects.get(verb="test.event").request_id == "req-direct-123456"
+
+
+def test_a_request_for_an_unknown_host_is_refused_but_not_mailed(client, settings, mailoutbox):
+    settings.DEBUG = False
+    settings.ALLOWED_HOSTS = ["staging.example.org"]
+    settings.ADMINS = [("Operator", "ops@example.org")]
+    response = client.get("/", HTTP_HOST="www.staging.example.org")
+    assert response.status_code == 400
+    assert mailoutbox == []
+    assert "mail_admins" not in settings.LOGGING["loggers"]["django.security.DisallowedHost"]["handlers"]

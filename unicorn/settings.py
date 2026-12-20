@@ -297,6 +297,9 @@ LOGGING = {
         "django": {"handlers": ["console"], "level": "INFO", "propagate": False},
         "django.request": {"handlers": ["console", "mail_admins"], "level": "WARNING", "propagate": False},
         "django.security": {"handlers": ["console", "mail_admins"], "level": "WARNING", "propagate": False},
+        # A request for a host name we do not serve (scanners try "www." on every name they find) is refused with
+        # a 400 and logged, but not mailed: it is internet noise, not a fault of ours.
+        "django.security.DisallowedHost": {"handlers": ["console"], "level": "WARNING", "propagate": False},
         "django.db.backends": {"handlers": ["console"], "level": "WARNING", "propagate": False},  # never SQL
     },
 }
