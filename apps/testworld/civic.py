@@ -92,6 +92,8 @@ def answer_seats(ctx, person):
         if person.lazy and chance(ctx, 0.5):
             continue  # another day; the deadline may pass and the seat be given to someone else
         ticket = seat.confirmation.ticket
+        if confirm.seat_state(seat) not in ("check", "vote"):
+            continue  # the round is over (a finding of the test world: such seats are still listed as open)
         ctx.act(person, "open_seat", lambda seat=seat: confirm.open_seat(seat))
         seat.refresh_from_db()
         if not seat.check_passed:

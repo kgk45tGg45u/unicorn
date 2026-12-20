@@ -582,7 +582,7 @@ def make_batches(ctx, person):
                 "start_batch",
                 lambda po=po: market.start_production(po, member),
                 ok=_("%(who)s started a batch of %(qty)s '%(item)s'.")
-                % {"who": who(person), "qty": po.quantity.normalize(), "item": item},
+                % {"who": who(person), "qty": format(po.quantity.normalize(), "f"), "item": item},
                 what=_("start a batch"),
             )
         elif po.started_at and now - po.started_at >= timedelta(days=max(1, po.offer.cycle_days)) - timedelta(hours=2):
@@ -594,7 +594,7 @@ def make_batches(ctx, person):
                 "finish_batch",
                 lambda po=po, made=made: market.complete_production(po, member, made),
                 ok=_("%(who)s finished %(qty)s '%(item)s'.")
-                % {"who": who(person), "qty": made.normalize(), "item": item},
+                % {"who": who(person), "qty": format(made.normalize(), "f"), "item": item},
                 what=_("finish a batch"),
             )
             if done is not None:
@@ -612,7 +612,7 @@ def make_batches(ctx, person):
             ok=_("%(who)s handed over %(qty)s '%(item)s' to %(buyer)s.")
             % {
                 "who": who(person),
-                "qty": line.quantity.normalize(),
+                "qty": format(line.quantity.normalize(), "f"),
                 "item": line.offer.item.name,
                 "buyer": line.order.buyer.display_name,
             },
@@ -666,7 +666,7 @@ def make_ahead(ctx, person, offer):
         "make_ahead",
         lambda: market.start_advance(offer, quantity, person.member, estimate),
         ok=_("%(who)s makes %(qty)s '%(item)s' ahead of orders.")
-        % {"who": who(person), "qty": quantity.normalize(), "item": offer.item.name},
+        % {"who": who(person), "qty": format(quantity.normalize(), "f"), "item": offer.item.name},
         what=_("make products ahead"),
     )
 

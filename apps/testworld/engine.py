@@ -239,7 +239,7 @@ def behaviours(person) -> list:
     """What a member does in a turn: first what waits for them, then what their kind does."""
     from functools import partial
 
-    from . import civic, work
+    from . import civic, euros, work
 
     shop = partial(
         work.shopping, appetite={"worker": 0.25, "buyer": 0.6, "civic": 0.3, "holder": 0.3}.get(person.kind, 0)
@@ -251,11 +251,19 @@ def behaviours(person) -> list:
         "civic": [discuss, shop, work.worker_initiative],
         "holder": [work.worker_initiative, shop, discuss],
     }
-    return [civic.duties, work.duties, *by_kind.get(person.kind, [])]
+    money = []
+    if person.kind == "holder" or (person.offers == "product" and person.number % 5 < 2):
+        money.append(euros.holder_initiative)  # holders, and some makers who want to sell outside
+    if person.offers == "product":
+        money.append(euros.ask_the_fund)  # materials bought outside for the orders
+    return [civic.duties, work.duties, euros.duties, *by_kind.get(person.kind, []), *money]
 
 
 def world_actions(ctx):
-    """What happens around the members: outside customers, for example."""
+    """What happens around the members: outside customers find the outside shop."""
+    from . import euros
+
+    euros.outside_customers(ctx)
 
 
 # --- The step ---

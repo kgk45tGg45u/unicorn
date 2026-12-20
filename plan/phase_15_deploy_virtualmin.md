@@ -404,7 +404,7 @@
 
 ---
 
-### - [ ] P15.T16 — The test world: euros
+### - [x] P15.T16 — The test world: euros
 
 **Read:** P08, P10; `apps/tradefund/services.py`, `payments.py`, `purchases.py`; `apps/outside/services.py`.
 **Files:** `apps/testworld/euros.py`, tests
