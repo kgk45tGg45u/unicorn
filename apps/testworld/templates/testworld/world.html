@@ -1,0 +1,65 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block nav-breadcrumbs %}
+<nav aria-label="{% translate 'Breadcrumbs' %}">
+  <div class="breadcrumbs"><a href="{% url 'admin:index' %}">{% translate "Home" %}</a> &rsaquo; <a href="{% url 'operators:staging' %}">{% translate "Staging operator" %}</a> &rsaquo; {% translate "Test world" %}</div>
+</nav>
+{% endblock %}
+{% block content %}
+<div id="content-main">
+  {% include "operators/_staging_links.html" %}
+  <p>{% blocktranslate %}Fake people live here and use Unicorn as people do: they join, work, buy, discuss and decide, and some of them are lazy or get things wrong. Each step stands for about 12 hours of life. The clock is not changed: a session booked for tomorrow happens tomorrow, and the monthly close comes at the end of the real month. A step takes up to about a minute.{% endblocktranslate %}</p>
+
+  <div class="module">
+    <h2>{% translate "Run" %}</h2>
+    <form method="post">{% csrf_token %}
+      <input type="hidden" name="action" value="step">
+      <button type="submit" class="button default">{% blocktranslate with n=world.steps_done|add:1 %}Run step {{ n }}{% endblocktranslate %}</button>
+    </form>
+    {% if not world.started_at %}<p>{% translate "The first step also sets what the test world needs: new members can be drawn as confirmers at once (there are no founders). You see it on the settings page." %}</p>{% endif %}
+  </div>
+
+  <div class="module">
+    <h2>{% translate "Who is here" %}</h2>
+    <table><tbody>
+      <tr><th scope="row">{% translate "Fake people so far" %}</th><td>{% blocktranslate with n=summary.total size=world.target_size %}{{ n }} of at most {{ size }}{% endblocktranslate %}</td></tr>
+      <tr><th scope="row">{% translate "Verified members among them" %}</th><td>{{ summary.members }}</td></tr>
+      <tr><th scope="row">{% translate "Stopped or gave up joining" %}</th><td>{{ summary.gone }} + {{ summary.by_stage.gave_up|default:0 }}</td></tr>
+      <tr><th scope="row">{% translate "Lazy or careless" %}</th><td>{{ summary.lazy }}</td></tr>
+      <tr><th scope="row">{% translate "Signed up a second time" %}</th><td>{{ summary.twins }}</td></tr>
+      {% for k in kinds %}<tr><th scope="row">{{ k.label|capfirst }}</th><td>{{ k.count }}</td></tr>{% endfor %}
+    </tbody></table>
+  </div>
+
+  <div class="module">
+    <h2>{% translate "The last steps" %}</h2>
+    <table>
+      <thead><tr><th scope="col">{% translate "Step" %}</th><th scope="col">{% translate "Started" %}</th><th scope="col">{% translate "Done" %}</th><th scope="col">{% translate "Refused by the app" %}</th><th scope="col">{% translate "Errors" %}</th></tr></thead>
+      <tbody>
+      {% for row in steps %}
+        <tr><td><a href="{% url 'testworld:step' row.step.number %}">{{ row.step.number }}</a>{% if row.step.cut_short %} ({% translate "cut short" %}){% endif %}</td><td>{{ row.step.started_at|date:"Y-m-d H:i" }}</td><td>{{ row.ok }}</td><td>{{ row.refused }}</td><td>{{ row.error }}</td></tr>
+      {% empty %}
+        <tr><td colspan="5">{% translate "No step yet." %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="module">
+    <h2>{% translate "Settings of the test world" %}</h2>
+    <form method="post">{% csrf_token %}
+      <input type="hidden" name="action" value="change">
+      <table><tbody>
+        <tr><th scope="row"><label for="target_size">{% translate "Grows to at most this many people" %}</label></th><td><input id="target_size" name="target_size" value="{{ world.target_size }}" size="6" inputmode="numeric"></td></tr>
+        <tr><th scope="row"><label for="lazy_share">{% translate "Share of lazy or careless people (0 to 1)" %}</label></th><td><input id="lazy_share" name="lazy_share" value="{{ world.lazy_share }}" size="6" inputmode="decimal"></td></tr>
+        <tr><th scope="row"><label for="service_share">{% translate "Of those who offer something, share offering a service (0 to 1)" %}</label></th><td><input id="service_share" name="service_share" value="{{ world.service_share }}" size="6" inputmode="decimal"></td></tr>
+        {% for k in kinds %}
+        <tr><th scope="row"><label for="share_{{ k.key }}">{% blocktranslate with label=k.label|capfirst %}{{ label }} (share, 0 to 1){% endblocktranslate %}</label></th><td><input id="share_{{ k.key }}" name="share_{{ k.key }}" value="{{ k.share }}" size="6" inputmode="decimal"></td></tr>
+        {% endfor %}
+      </tbody></table>
+      <p>{% translate "New people follow these settings; people who are already here stay as they are." %}</p>
+      <button type="submit" class="button">{% translate "Save" %}</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

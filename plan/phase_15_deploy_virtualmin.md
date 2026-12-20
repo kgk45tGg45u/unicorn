@@ -356,7 +356,7 @@
 
 ---
 
-### - [ ] P15.T13 — The test world: people, joining, the button and the log
+### - [x] P15.T13 — The test world: people, joining, the button and the log
 
 **Read:** docs/11 (2026-12-20); P01 (joining); `apps/members/forms.py`.
 **Files:** `apps/testworld/` (new: `World`, `Person`, `Step`; `people.py`, `texts.py`, `engine.py`, `joining.py`, views, templates, `testworld_step` command), `apps/core/mail.py`, settings, tests

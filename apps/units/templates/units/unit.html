@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% load i18n reputation_tags %}
+{% load i18n reputation_tags testworld_tags %}
 {% block title %}{{ unit.name }} · Unicorn{% endblock %}
 {% block content %}
-<h1>{{ unit.name }}</h1>
+<h1>{{ unit.name }}{% test_mark unit.created_by_id %}</h1>
 <p class="text-muted">{{ unit.get_kind_display }} · {{ unit.get_status_display }}</p>
 {% if unit.status_note %}<p class="alert alert-warning">{{ unit.status_note|capfirst }}</p>{% endif %}
 {% if unit.status == "dormant" and is_worker %}<form method="post" action="{% url 'units:reopen' unit.slug %}">{% csrf_token %}<button class="btn btn-primary mb-2" type="submit">{% translate "Reopen this unit" %}</button></form>{% endif %}
@@ -16,7 +16,7 @@
 <ul>{% for m, minutes in monthly %}<li>{{ m }}: {{ minutes }} min</li>{% empty %}<li>{% translate "No approved hours yet." %}</li>{% endfor %}</ul>
 <p>{% blocktranslate count n=worker_count %}{{ n }} worker{% plural %}{{ n }} workers{% endblocktranslate %}</p>
 <h2 class="h5">{% translate "Workers" %}</h2>
-<ul>{% for w in workers %}<li>{{ w.display_name }}</li>{% empty %}<li>{% translate "Nobody works here yet." %}</li>{% endfor %}</ul>
+<ul>{% for w in workers %}<li>{{ w.display_name }}{% test_mark w %}</li>{% empty %}<li>{% translate "Nobody works here yet." %}</li>{% endfor %}</ul>
 {% if is_worker %}
   <p><a href="{% url 'market:work' unit.slug %}">{% translate "Work" %}</a> · <a href="{% url 'units:rules' unit.slug %}">{% translate "Council rules" %}</a> · <a href="{% url 'units:decisions' unit.slug %}">{% translate "Council decisions" %}</a> · <a href="{% url 'units:unit_hours' unit.slug %}">{% translate "Hours" %}</a> · <a href="{% url 'units:approve' unit.slug %}">{% translate "Approve hours" %}</a> · <a href="{% url 'units:report' unit.slug %}">{% translate "Monthly report" %}</a> · <a href="{% url 'catalogue:join_forces' unit.slug %}">{% translate "Join-forces suggestions" %}</a></p>
   <form method="post" action="{% url 'units:leave' unit.slug %}">{% csrf_token %}<button class="btn btn-outline-secondary" type="submit">{% translate "Leave this unit" %}</button></form>

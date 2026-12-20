@@ -103,6 +103,7 @@ MATRIX = {
     # --- the operators' pages (staging only, apart from the balances)
     "operators:staging": OPERATOR,
     "operators:settings": OPERATOR,
+    "testworld:world": OPERATOR,
     # --- the trade fund
     "tradefund:become_holder": MEMBER,
     "tradefund:mine": MEMBER,

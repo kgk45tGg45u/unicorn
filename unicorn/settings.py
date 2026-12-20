@@ -52,6 +52,9 @@ UNICORN_OLD_MASTER_KEYS = env("UNICORN_OLD_MASTER_KEYS", default="")  # only whi
 UNICORN_BACKUP_NOTE = env("UNICORN_BACKUP_NOTE", default="")
 EMAIL_CONFIG = env.email("EMAIL_URL", default="consolemail://")
 vars().update(EMAIL_CONFIG)
+# Mail goes through the backend of EMAIL_URL, but never to an address at an `.invalid` domain (apps/core/mail.py).
+UNICORN_EMAIL_BACKEND = EMAIL_CONFIG["EMAIL_BACKEND"]
+EMAIL_BACKEND = "apps.core.mail.SkipInvalidAddresses"
 SITE_URL = env("SITE_URL", default="http://127.0.0.1:8000")
 # The AGPL asks that people who use the app over the network can get its source (HF-19).
 SOURCE_URL = env("SOURCE_URL", default="") or "/third-party/"  # set the real address of the repository in .env
@@ -119,6 +122,7 @@ INSTALLED_APPS = [
     "apps.reputation",
     "apps.privacy",
     "apps.operators",
+    "apps.testworld",
 ]
 
 MIDDLEWARE = [

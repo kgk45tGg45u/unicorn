@@ -1,0 +1,33 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block nav-breadcrumbs %}
+<nav aria-label="{% translate 'Breadcrumbs' %}">
+  <div class="breadcrumbs"><a href="{% url 'admin:index' %}">{% translate "Home" %}</a> &rsaquo; <a href="{% url 'testworld:world' %}">{% translate "Test world" %}</a> &rsaquo; {% translate "Test people" %}</div>
+</nav>
+{% endblock %}
+{% block content %}
+<div id="content-main">
+  {% include "operators/_staging_links.html" %}
+  <p>{% translate "Every fake person, in the order they arrived. On the normal pages they carry a small 'test person' mark." %}</p>
+  <p>{% translate "Show:" %} <a href="?">{% translate "everyone" %}</a>{% for key, label in kinds %} · <a href="?kind={{ key }}">{{ label }}</a>{% endfor %}</p>
+  <table>
+    <thead><tr><th scope="col">#</th><th scope="col">{% translate "Member" %}</th><th scope="col">{% translate "Kind" %}</th><th scope="col">{% translate "Lazy" %}</th><th scope="col">{% translate "Offers" %}</th><th scope="col">{% translate "Joining" %}</th><th scope="col">{% translate "Mood" %}</th></tr></thead>
+    <tbody>
+    {% for p in page %}
+      <tr>
+        <td>{{ p.number }}</td>
+        <td>{% if p.member %}<a href="{% url 'members:public_profile' p.member.number %}">{{ p.member.number }}</a> {{ p.member.display_name }} ({{ p.member.get_status_display }}){% else %}—{% endif %}{% if p.twin_of %}<br><small>{% blocktranslate with n=p.twin_of.number %}signed up again; first as person {{ n }}{% endblocktranslate %}</small>{% endif %}</td>
+        <td>{{ p.get_kind_display }}</td>
+        <td>{% if p.lazy %}{% translate "yes" %}{% endif %}</td>
+        <td>{{ p.get_offers_display }}{% if p.trade %} ({{ p.trade }}){% endif %}</td>
+        <td>{{ p.get_stage_display }}{% if p.notes.gone and p.stage != "gave_up" %}, {% translate "then vanished" %}{% endif %}</td>
+        <td>{{ p.get_mood_display }}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7">{% translate "No test people yet: run the first step." %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if page.has_other_pages %}<p>{% if page.has_previous %}<a href="?kind={{ kind }}&amp;page={{ page.previous_page_number }}">{% translate "earlier" %}</a> {% endif %}{% blocktranslate with n=page.number of=page.paginator.num_pages %}page {{ n }} of {{ of }}{% endblocktranslate %}{% if page.has_next %} <a href="?kind={{ kind }}&amp;page={{ page.next_page_number }}">{% translate "later" %}</a>{% endif %}</p>{% endif %}
+</div>
+{% endblock %}

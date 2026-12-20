@@ -1,9 +1,9 @@
-{% load i18n %}
+{% load i18n testworld_tags %}
 <div class="col">
   <div class="card h-100">
     <div class="card-body">
       <h2 class="h5 card-title"><a href="{% url 'catalogue:offer' c.offer.pk %}">{{ c.offer.item.name }}</a></h2>
-      <p class="card-subtitle text-muted mb-2">{{ c.offer.unit.name }}{% if c.offer.unit.town %} · {{ c.offer.unit.town }}{% endif %}</p>
+      <p class="card-subtitle text-muted mb-2">{{ c.offer.unit.name }}{% test_mark c.offer.unit.created_by_id %}{% if c.offer.unit.town %} · {{ c.offer.unit.town }}{% endif %}</p>
       <p class="mb-1"><strong>{{ c.offer.value_total|floatformat:2 }} UNIQ</strong> <span class="text-muted small">{% blocktranslate with u=c.offer.item.uom.name %}per {{ u }}{% endblocktranslate %}</span></p>
       <p class="small mb-1">{% blocktranslate with d=c.offer.value_direct|floatformat:2 i=c.offer.value_indirect|floatformat:2 %}Direct {{ d }} h + indirect {{ i }} h{% endblocktranslate %}</p>
       <p class="small mb-1">{% blocktranslate with e=c.offer.euro_content|floatformat:2 %}€{{ e }} bought from outside{% endblocktranslate %}</p>

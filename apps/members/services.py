@@ -491,6 +491,39 @@ def record_launch_click(member):
 # --- Work portfolio and licences (docs/06 section 3, HF-17) ---
 
 
+def add_skill(member, trade_name, level="able", trade_code="", description=""):
+    """A trade the member can do, shown in the portfolio. Never used to rank or assign work (HF-10)."""
+    from .models import Skill
+
+    trade_name = (trade_name or "").strip()[:80]
+    if not trade_name:
+        raise IdentityError(_("Please name the trade."))
+    return Skill.objects.create(
+        member=member,
+        trade_name=trade_name,
+        trade_code=(trade_code or "").strip()[:16],
+        description=description or "",
+        level=level if level in dict(Skill.LEVELS) else "able",
+    )
+
+
+def set_availability(member, hours_per_week, note=""):
+    """How many hours a week the member could give to Unicorn (0 to 168)."""
+    from decimal import Decimal, InvalidOperation
+
+    from .models import Availability
+
+    try:
+        hours = Decimal(str(hours_per_week or "0"))
+    except InvalidOperation:
+        hours = None
+    if hours is None or not (0 <= hours <= 168):
+        raise IdentityError(_("Please enter hours per week as a number between 0 and 168."))
+    return Availability.objects.update_or_create(
+        member=member, defaults={"hours_per_week": hours, "note": (note or "")[:200]}
+    )[0]
+
+
 def has_verified_licence(member, kind, today=None) -> bool:
     from django.db.models import Q
     from django.utils import timezone

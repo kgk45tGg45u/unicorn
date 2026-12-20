@@ -25,6 +25,7 @@ admin.autodiscover()
 lock_admin()
 
 urlpatterns = [
+    path(f"{settings.ADMIN_PATH}/staging/world/", include("apps.testworld.urls")),  # staging only
     path(f"{settings.ADMIN_PATH}/", include("apps.operators.urls")),  # the operators' pages, behind the same gate
     path(f"{settings.ADMIN_PATH}/", admin.site.urls),
     path("accounts/", include("allauth.urls")),

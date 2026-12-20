@@ -1,5 +1,4 @@
 import io
-from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
 from django.contrib.auth import logout as auth_logout
@@ -254,27 +253,20 @@ def portfolio(request):
     if request.method == "POST":
         action = request.POST.get("action")
         if action == "skill" and request.POST.get("trade_name", "").strip():
-            level = request.POST.get("level", "able")
-            Skill.objects.create(
-                member=member,
-                trade_name=request.POST["trade_name"].strip()[:80],
-                trade_code=request.POST.get("trade_code", "").strip()[:16],
-                description=request.POST.get("description", ""),
-                level=level if level in dict(Skill.LEVELS) else "able",
+            services.add_skill(
+                member,
+                request.POST["trade_name"],
+                request.POST.get("level", "able"),
+                request.POST.get("trade_code", ""),
+                request.POST.get("description", ""),
             )
         elif action == "delete_skill":
             Skill.objects.filter(member=member, pk=request.POST.get("id") or 0).delete()
         elif action == "availability":
             try:
-                hours = Decimal(request.POST.get("hours_per_week") or "0")
-            except InvalidOperation:
-                hours = None
-            if hours is None or not (0 <= hours <= 168):
-                error = _("Please enter hours per week as a number between 0 and 168.")
-            else:
-                Availability.objects.update_or_create(
-                    member=member, defaults={"hours_per_week": hours, "note": request.POST.get("note", "")[:200]}
-                )
+                services.set_availability(member, request.POST.get("hours_per_week"), request.POST.get("note", ""))
+            except services.IdentityError as e:
+                error = str(e)
         elif action == "public":
             member.public_profile = bool(request.POST.get("public_profile"))
             member.save(update_fields=["public_profile"])

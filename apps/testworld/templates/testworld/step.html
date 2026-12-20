@@ -1,0 +1,45 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block nav-breadcrumbs %}
+<nav aria-label="{% translate 'Breadcrumbs' %}">
+  <div class="breadcrumbs"><a href="{% url 'admin:index' %}">{% translate "Home" %}</a> &rsaquo; <a href="{% url 'testworld:world' %}">{% translate "Test world" %}</a> &rsaquo; {{ title }}</div>
+</nav>
+{% endblock %}
+{% block content %}
+<div id="content-main">
+  {% include "operators/_staging_links.html" %}
+  <p>{% blocktranslate with start=step.started_at|date:"Y-m-d H:i" end=step.finished_at|date:"H:i" who=step.started_by %}Started {{ start }}, finished {{ end }}, by {{ who }}.{% endblocktranslate %}
+    {% if step.cut_short %}{% translate "It was cut short to stay within the time a page may take; the people who did not get a turn act in the next step." %}{% endif %}</p>
+  <form method="post" action="{% url 'testworld:world' %}">{% csrf_token %}
+    <input type="hidden" name="action" value="step">
+    <button type="submit" class="button default">{% translate "Run the next step" %}</button>
+  </form>
+
+  <div class="module">
+    <h2>{% translate "What happened" %}</h2>
+    <table>
+      <thead><tr><th scope="col">{% translate "Action" %}</th><th scope="col">{% translate "Done" %}</th><th scope="col">{% translate "Refused by the app" %}</th><th scope="col">{% translate "Errors" %}</th></tr></thead>
+      <tbody>{% for action, c in counts %}<tr><td>{{ action }}</td><td>{{ c.ok }}</td><td>{{ c.refused }}</td><td>{{ c.error }}</td></tr>{% empty %}<tr><td colspan="4">{% translate "Nothing happened." %}</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+
+  <div class="module">
+    <h2>{% translate "The log" %}</h2>
+    <p>
+      <a href="?show=all">{% translate "everything" %}</a> ·
+      <a href="?show=refused">{% translate "only what the app refused" %}</a> ·
+      <a href="?show=error">{% translate "only errors" %}</a>
+    </p>
+    <table>
+      <thead><tr><th scope="col">{% translate "Person" %}</th><th scope="col">{% translate "Action" %}</th><th scope="col">{% translate "Result" %}</th><th scope="col">{% translate "What happened" %}</th></tr></thead>
+      <tbody>
+      {% for line in lines %}
+        <tr><td>{% if line.p %}{{ line.p }}{% endif %}</td><td>{{ line.a }}</td><td>{% if line.r == "ok" %}{% translate "done" %}{% elif line.r == "refused" %}<strong>{% translate "refused" %}</strong>{% else %}<strong>{% translate "error" %}</strong>{% endif %}</td><td>{{ line.t }}</td></tr>
+      {% empty %}
+        <tr><td colspan="4">{% translate "Nothing to show." %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
