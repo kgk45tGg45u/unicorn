@@ -102,6 +102,7 @@ MATRIX = {
     "tasks:mandate_action": MEMBER,
     # --- the operators' pages (staging only, apart from the balances)
     "operators:staging": OPERATOR,
+    "operators:settings": OPERATOR,
     # --- the trade fund
     "tradefund:become_holder": MEMBER,
     "tradefund:mine": MEMBER,

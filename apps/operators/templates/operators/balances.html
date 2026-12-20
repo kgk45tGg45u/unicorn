@@ -1,0 +1,68 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block nav-breadcrumbs %}
+<nav aria-label="{% translate 'Breadcrumbs' %}">
+  <div class="breadcrumbs"><a href="{% url 'admin:index' %}">{% translate "Home" %}</a> &rsaquo; {% translate "Balances" %}</div>
+</nav>
+{% endblock %}
+{% block content %}
+<div id="content-main">
+  {% if ON_STAGING %}{% include "operators/_staging_links.html" %}{% endif %}
+  <p>{% translate "Every fund's balance as the books show it now. This page only reads; the totals are also on the open books page." %}</p>
+
+  <div class="module">
+    <h2>{% translate "UNIQ" %}</h2>
+    <table>
+      <tbody>
+        <tr><th scope="row">{% translate "Fund 1 (receives every UNIQ spent; emptied at each month's close)" %}</th><td>{{ uniq.fund1 }}</td></tr>
+        <tr><th scope="row">{% translate "Fund 2 (pays for hours and transfers)" %}</th><td>{{ uniq.fund2 }}</td></tr>
+        <tr><th scope="row">{% translate "UNIQ outstanding (paid out, not spent yet)" %}</th><td>{{ uniq.outstanding }}</td></tr>
+        <tr><th scope="row">{% translate "In members' accounts" %}</th><td>{{ uniq.members }}</td></tr>
+        <tr><th scope="row">{% translate "In retirement accounts" %}</th><td>{{ uniq.retirement }}</td></tr>
+        <tr><th scope="row">{% translate "Held for orders and bookings" %}</th><td>{% blocktranslate with amount=uniq.held count n=uniq.holds %}{{ amount }} in {{ n }} hold{% plural %}{{ amount }} in {{ n }} holds{% endblocktranslate %}</td></tr>
+        <tr><th scope="row">{% translate "Members with UNIQ" %}</th><td>{{ uniq.accounts_with_uniq }}</td></tr>
+        <tr><th scope="row">{% translate "This month" %}</th><td>{{ uniq.period }} ({{ uniq.period.get_status_display }}), {% translate "flat tax" %} {{ uniq.period.tax_rate }}</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  {% if uniq.largest %}
+  <div class="module">
+    <h2>{% translate "The largest members' balances" %}</h2>
+    <table>
+      <thead><tr><th scope="col">{% translate "Member" %}</th><th scope="col">{% translate "UNIQ" %}</th></tr></thead>
+      <tbody>{% for row in uniq.largest %}<tr><td>{{ row.member.number }} {{ row.member.display_name }}</td><td>{{ row.balance }}</td></tr>{% endfor %}</tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  <div class="module">
+    <h2>{% translate "The trade fund (euros held by members for the group)" %}</h2>
+    <table>
+      <tbody>
+        <tr><th scope="row">{% translate "In all, in euros at today's rates" %}</th><td>€ {{ fund.total_eur }}</td></tr>
+        {% for row in fund.by_currency %}<tr><th scope="row">{% translate "Held in" %} {{ row.currency }}</th><td>{{ row.amount }} {{ row.currency }}</td></tr>{% endfor %}
+        <tr><th scope="row">{% translate "Of which loss reserve" %}</th><td>{{ fund.reserve }}</td></tr>
+        <tr><th scope="row">{% translate "Open payment requests" %}</th><td>{% for row in fund.open_payments_by_currency %}{{ row.n }} × {{ row.t }} {{ row.currency }}{% if not forloop.last %}, {% endif %}{% empty %}{% translate "none" %}{% endfor %}</td></tr>
+        <tr><th scope="row">{% translate "Set-asides from outside sales" %}</th><td>{% for row in fund.setasides %}{{ row.n }} × {{ row.t }} {{ row.currency }}{% if not forloop.last %}, {% endif %}{% empty %}{% translate "none" %}{% endfor %}</td></tr>
+        <tr><th scope="row">{% translate "Donations received" %}</th><td>{% for row in fund.donations %}{{ row.n }} × {{ row.t }} {{ row.currency }}{% if not forloop.last %}, {% endif %}{% empty %}{% translate "none" %}{% endfor %}</td></tr>
+        <tr><th scope="row">{% translate "Purchases from outside" %}</th><td>{% for row in fund.purchases %}{{ row.status }}: {{ row.n }}{% if not forloop.last %}, {% endif %}{% empty %}{% translate "none" %}{% endfor %}</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="module">
+    <h2>{% translate "Holders" %}</h2>
+    <table>
+      <thead><tr><th scope="col">{% translate "Holder" %}</th><th scope="col">{% translate "Status" %}</th><th scope="col">{% translate "Holds" %}</th><th scope="col">{% translate "Loss reserve" %}</th><th scope="col">{% translate "Free" %}</th><th scope="col">{% translate "Cap in euros" %}</th></tr></thead>
+      <tbody>
+      {% for row in fund.holders %}
+        <tr><td>{{ row.holder.member.number }} {{ row.holder.member.display_name }}</td><td>{{ row.holder.get_status_display }}</td><td>{{ row.holding }} {{ row.holder.currency }}</td><td>{{ row.reserve }}</td><td>{{ row.free }}</td><td>{{ row.cap_eur }}</td></tr>
+      {% empty %}
+        <tr><td colspan="6">{% translate "Nobody holds euros for the group yet." %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

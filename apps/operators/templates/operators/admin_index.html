@@ -5,6 +5,8 @@
   <div class="module">
     <h2>{% translate "For operators" %}</h2>
     <table>
+      <tr><th scope="row"><a href="{% url 'operators:balances' %}">{% translate "Balances" %}</a></th>
+        <td>{% translate "Fund 1, Fund 2, members' UNIQ and the trade fund, with each holder." %}</td></tr>
       {% if ON_STAGING %}
       <tr><th scope="row"><a href="{% url 'operators:staging' %}">{% translate "Staging operator" %}</a></th>
         <td>{% translate "New members' verification, settings and the test world (staging only)." %}</td></tr>

@@ -106,6 +106,64 @@ def verify_by_hand(user, member):
         return member_services.make_verified(member, actor_ref(user), how="by hand on staging")
 
 
+# --- The democratic defaults, changed directly (staging only) ---
+
+
+def parse_setting(parameter, raw):
+    """Turn what the form sent into a value of the parameter's type. Bounds are checked by `set_param`."""
+    from decimal import Decimal, InvalidOperation
+
+    raw = raw if isinstance(raw, str) else str(raw)
+    text = raw.strip()
+    if parameter.type == "bool":
+        if text not in ("true", "false"):
+            raise OperatorError(_("Please choose yes or no."))
+        return text == "true"
+    if parameter.type == "int":
+        try:
+            return int(text)
+        except ValueError:
+            raise OperatorError(_("Please enter a whole number.")) from None
+    if parameter.type == "decimal":
+        try:
+            return Decimal(text.replace(",", "."))
+        except InvalidOperation:
+            raise OperatorError(_("Please enter a number, for example 0.25.")) from None
+    if parameter.type == "list":
+        return [line.strip() for line in raw.splitlines() if line.strip()]
+    return text
+
+
+def change_setting(user, key, raw, reason):
+    """Change a default directly on staging. The hard bounds still hold; the history names the operator."""
+    from django.core.exceptions import ValidationError
+
+    from apps.rules import services as rules
+    from apps.rules.models import Parameter
+
+    need_operator(user)
+    parameter = Parameter.objects.filter(key=key).first()
+    if parameter is None:
+        raise OperatorError(_("There is no such setting."))
+    if not (reason or "").strip():
+        raise OperatorError(_("Please write why you change it."))
+    value = parse_setting(parameter, raw)
+    who = actor_ref(user)
+    try:
+        with transaction.atomic():
+            changed = rules.set_param(
+                key,
+                value,
+                decided_by=f"staging operator {who}"[:32],
+                decided_tier="hard",  # the operator stands above every tier, on staging only
+                reason=f"Changed directly on staging: {reason.strip()}",
+            )
+            audit.record(who, "staging.setting_changed", changed, key=key)
+    except ValidationError as e:
+        raise OperatorError(" ".join(e.messages)) from None
+    return changed
+
+
 def make_operator(email):
     """Give an existing account the operator's rights on staging (the admin pages, read-only, and these powers)."""
     from apps.members.models import User

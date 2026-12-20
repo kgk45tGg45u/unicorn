@@ -342,7 +342,7 @@
 
 ---
 
-### - [ ] P15.T12 — Settings on staging; every fund's balance for operators
+### - [x] P15.T12 — Settings on staging; every fund's balance for operators
 
 **Read:** docs/01 section 2; `apps/rules/services.py`; `apps/ledger/services.py`; `apps/tradefund/books.py`, `public.py`.
 **Files:** `apps/operators/` (settings page, balances page), `templates/admin/index.html`, tests
