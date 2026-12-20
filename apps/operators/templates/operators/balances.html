@@ -54,12 +54,12 @@
   <div class="module">
     <h2>{% translate "Holders" %}</h2>
     <table>
-      <thead><tr><th scope="col">{% translate "Holder" %}</th><th scope="col">{% translate "Status" %}</th><th scope="col">{% translate "Holds" %}</th><th scope="col">{% translate "Loss reserve" %}</th><th scope="col">{% translate "Free" %}</th><th scope="col">{% translate "Cap in euros" %}</th></tr></thead>
+      <thead><tr><th scope="col">{% translate "Holder" %}</th><th scope="col">{% translate "Status" %}</th><th scope="col">{% translate "Holds" %}</th><th scope="col">{% translate "Loss reserve" %}</th><th scope="col">{% translate "Free" %}</th></tr></thead>
       <tbody>
       {% for row in fund.holders %}
-        <tr><td>{{ row.holder.member.number }} {{ row.holder.member.display_name }}</td><td>{{ row.holder.get_status_display }}</td><td>{{ row.holding }} {{ row.holder.currency }}</td><td>{{ row.reserve }}</td><td>{{ row.free }}</td><td>{{ row.cap_eur }}</td></tr>
+        <tr><td>{{ row.holder.member.number }} {{ row.holder.member.display_name }}</td><td>{{ row.holder.get_status_display }}</td><td>{{ row.holding }} {{ row.holder.currency }}</td><td>{{ row.reserve }}</td><td>{{ row.free }}</td></tr>
       {% empty %}
-        <tr><td colspan="6">{% translate "Nobody holds euros for the group yet." %}</td></tr>
+        <tr><td colspan="5">{% translate "Nobody holds euros for the group yet." %}</td></tr>
       {% endfor %}
       </tbody>
     </table>

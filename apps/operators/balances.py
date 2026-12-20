@@ -1,5 +1,7 @@
 """Every fund's balance on one page, for operators (P15.T12). It only reads.
 
+It never reads the trust rating: only the trade fund itself may (HF-11), so holders' caps are not shown here.
+
 The admin already shows each account's balance and each fund entry; this page adds them up. The totals are public
 anyway (HF-7: open books).
 """
@@ -44,7 +46,7 @@ def uniq_numbers() -> dict:
 
 
 def trade_fund_numbers() -> dict:
-    from apps.tradefund import books, public, trust
+    from apps.tradefund import books, public
     from apps.tradefund.models import Donation, FundEntry, Holder, PaymentRequest, PurchaseRequest
 
     holders = []
@@ -58,7 +60,6 @@ def trade_fund_numbers() -> dict:
                 "holding": books.holding(holder),
                 "reserve": reserve,
                 "free": books.free(holder),
-                "cap_eur": trust.cap_eur(holder),
             }
         )
     open_payments = PaymentRequest.objects.filter(status__in=PaymentRequest.OPEN)

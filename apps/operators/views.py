@@ -63,10 +63,9 @@ def staging_home(request):
 
 def staging_settings(request):
     """Staging: every democratic default, changed directly inside its hard bounds."""
-    from urllib.parse import urlencode
-
     from django.db.models import Q
     from django.urls import reverse
+    from django.utils.http import urlencode
 
     from apps.rules.models import Parameter, ParameterChange
 
