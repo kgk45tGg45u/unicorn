@@ -16,7 +16,9 @@ select = ["E", "F", "I", "B", "UP", "DJ"]
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "unicorn.settings"
 python_files = ["test_*.py"]
-addopts = "-q"
+# --reuse-db keeps the test database between runs (about 50 s saved on this Mac); migrations still run if new.
+# After editing an old migration, run `pytest --create-db` once.
+addopts = "-q --reuse-db"
 
 [tool.ruff.lint.per-file-ignores]
 "apps/rules/hard_frame.py" = ["E501"]  # long rule texts, copied from docs/01

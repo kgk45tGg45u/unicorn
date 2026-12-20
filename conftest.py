@@ -2,6 +2,15 @@ import pytest
 from cryptography.fernet import Fernet
 
 
+@pytest.fixture(autouse=True, scope="session")
+def berlin_time_table_built_first():
+    """The table of Berlin time changes is built once and kept. A test that freezes the clock must not be the one
+    that builds it: the table would come out wrong for the rest of the run."""
+    from apps.core.dbbackend import base
+
+    base.utc_offsets("Europe/Berlin")
+
+
 @pytest.fixture(autouse=True)
 def plain_http_in_tests(settings):
     """The test client speaks plain HTTP; the redirect to HTTPS is tested on its own (P14.T06)."""

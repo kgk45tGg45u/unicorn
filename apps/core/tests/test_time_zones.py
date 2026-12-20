@@ -20,7 +20,9 @@ def in_database(tzname, instant):
     sql, params = connection.ops._convert_sql_to_tz("%s", [instant.strftime("%Y-%m-%d %H:%M:%S")], tzname)
     with connection.cursor() as cursor:
         cursor.execute(f"SELECT {sql}", params)
-        return cursor.fetchone()[0]
+        answer = cursor.fetchone()[0]
+    # Some servers answer with a date and time, others with text; the test compares dates and times.
+    return datetime.strptime(answer, "%Y-%m-%d %H:%M:%S") if isinstance(answer, str) else answer
 
 
 def local_naive(instant, zone=BERLIN):
@@ -94,7 +96,7 @@ def test_parameters_are_repeated_with_each_copy_of_the_expression():
     with connection.cursor() as cursor:
         cursor.execute(f"SELECT {sql}", params)
         # 28 March 22:30 UTC + 1 day = 29 March 22:30 UTC = 00:30 on 30 March in Berlin (summer time from 29 March)
-        assert cursor.fetchone()[0] == datetime(2026, 3, 30, 0, 30)
+        assert str(cursor.fetchone()[0]) == "2026-03-30 00:30:00"
 
 
 @pytest.mark.django_db
