@@ -9,13 +9,27 @@ from .models import Unit
 class OpenUnitForm(forms.Form):
     name = forms.CharField(max_length=80, label=_("Name of the unit"))
     kind = forms.ChoiceField(
-        choices=[c for c in Unit.KINDS if c[0] != "coordination"],
+        choices=[
+            ("service", _("Service: work for people who book or order it (repairs, IT help, cleaning, lessons)")),
+            ("production", _("Production: makes things (bread, furniture, clothes)")),
+            ("social", _("Social: free services for everyone, paid from the flat tax (care, teaching, culture)")),
+            ("courier", _("Courier: delivers orders")),
+        ],
+        widget=forms.RadioSelect,
         label=_("What kind of unit is it?"),
-        help_text=_(
-            "Production makes things. A service does work for people. Social units look after people or places."
-        ),
+        initial="service",
     )
-    mode = forms.ChoiceField(choices=Unit.MODES, label=_("How does it work?"), initial="continuous")
+    mode = forms.ChoiceField(
+        choices=[
+            ("on_order", _("When someone orders or books (most services, a carpenter, a tailor)")),
+            ("continuous", _("All the time, at a steady rate (a bakery, a kitchen)")),
+            ("seasonal", _("In seasons (a farm, preserves)")),
+            ("project", _("One project with an end (building a workshop)")),
+        ],
+        label=_("When does it work?"),
+        initial="on_order",
+    )
+    item = forms.IntegerField(required=False, widget=forms.HiddenInput)  # "I can make this" on the needs board
     description = forms.CharField(
         widget=forms.Textarea(attrs={"rows": 3}), label=_("What will you do?"), required=False
     )

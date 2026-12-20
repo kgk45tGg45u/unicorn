@@ -24,6 +24,10 @@ def unit_page(request, slug):
     is_worker = bool(member) and services.is_worker(member, unit)
     can_decide = bool(member) and services.can_decide_joins(member, unit)
     monthly, worker_count = services.public_numbers(unit)
+    offers = unit.offers.select_related("item", "item__uom").exclude(status="retired").order_by("item__name")
+    if not is_worker:
+        offers = offers.filter(status="active")  # drafts are the unit's own business
+    offers = list(offers)
     return render(
         request,
         "units/unit.html",
@@ -39,6 +43,8 @@ def unit_page(request, slug):
             and services.responsible(unit).member_id == member.pk,
             "can_join": bool(member) and not is_worker,
             "can_edit": bool(member) and services.can_edit_unit(member, unit),
+            "offers": offers,
+            "in_market": any(o.status == "active" for o in offers),
             "requests": unit.join_requests.filter(status="open").select_related("member") if can_decide else [],
         },
     )
@@ -169,9 +175,14 @@ def decline_turn(request, slug):
 
 @login_required
 def open_unit(request):
+    from django.urls import reverse
+
+    from apps.catalogue.models import Item
+
     from .forms import OpenUnitForm
 
-    form = OpenUnitForm(request.POST or None)
+    initial = {"item": request.GET.get("item")} if (request.GET.get("item") or "").isdigit() else {}
+    form = OpenUnitForm(request.POST or None, initial=initial)
     if request.method == "POST" and form.is_valid():
         try:
             unit = services.open_unit(request.member, form.cleaned_data)
@@ -180,8 +191,12 @@ def open_unit(request):
         else:
             if unit.status == "paused":
                 messages.info(request, _("Your unit is waiting for random confirmers to look at it."))
+            item = Item.objects.filter(pk=form.cleaned_data.get("item") or 0).exclude(status="retired").first()
+            if item is not None:  # "I can make this": go on to the offer of that item (P15.T20)
+                return redirect(reverse("catalogue:offer_new", args=[unit.slug]) + f"?item={item.pk}")
             return redirect("units:unit", slug=unit.slug)
-    return render(request, "units/open.html", {"form": form})
+    item = Item.objects.filter(pk=initial.get("item") or 0).first()
+    return render(request, "units/open.html", {"form": form, "item": item})
 
 
 @login_required

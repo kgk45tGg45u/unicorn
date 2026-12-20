@@ -2,9 +2,12 @@
 {% load i18n %}
 {% block title %}{% translate "New offer" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% blocktranslate with item=item.name unit=unit.name %}{{ unit }} makes {{ item }}{% endblocktranslate %}</h1>
+<h1>{% blocktranslate with item=item.name unit=unit.name %}{{ unit }} offers {{ item }}{% endblocktranslate %}</h1>
+<p><a href="{% url 'units:unit' unit.slug %}">{% translate "Back to the unit" %}</a></p>
+{% include "catalogue/_steps.html" with step=2 %}
+<p>{% if item.kind == "service" %}{% translate "How long does one session take, and how many people do you serve at once? Your price is the hours you work, plus the hours inside what the work needs (next step)." %}{% else %}{% translate "How many do you make at once, and how long does it take? Your price is the hours you work, plus the hours inside what the work needs (next step)." %}{% endif %}</p>
 {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
-<form method="post">{% csrf_token %}
+<form method="post" data-bootstrap-fields>{% csrf_token %}
   <input type="hidden" name="item" value="{{ item.pk }}">
   {% if templates %}
   <div class="mb-3"><label class="form-label" for="template">{% translate "Start from a union template" %}</label>
@@ -15,6 +18,6 @@
     <div class="form-text">{% translate "A template only suggests inputs and tools. It sets no price, and you change anything you like." %}</div></div>
   {% endif %}
   {% for field in form %}<div class="mb-3"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}
-  <button class="btn btn-primary" type="submit">{% translate "Next: the recipe" %}</button>
+  <button class="btn btn-primary" type="submit">{% translate "Next: what it needs" %}</button>
 </form>
 {% endblock %}

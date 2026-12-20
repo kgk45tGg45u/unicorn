@@ -459,7 +459,7 @@ The owner tried staging and found: insurance had to be ticked; units and hours w
 
 ---
 
-### - [ ] P15.T20 — A unit shows what it offers; adding a service or product from the unit page
+### - [x] P15.T20 — A unit shows what it offers; adding a service or product from the unit page
 
 **Read:** docs/04 sections 2–5; docs/06 sections 2 and 6; `catalogue.views.offer_new`, the recipe editor.
 **Files:** `apps/units/templates/units/unit.html`, `apps/catalogue/` (views, forms, templates), `apps/units/views.py` (open unit, `?item=`), tests

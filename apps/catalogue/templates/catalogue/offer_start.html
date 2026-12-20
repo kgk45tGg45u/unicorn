@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Add a service or product" %} · {{ unit.name }}{% endblock %}
+{% block content %}
+<h1>{% blocktranslate with unit=unit.name %}{{ unit }}: add a service or product{% endblocktranslate %}</h1>
+<p><a href="{% url 'units:unit' unit.slug %}">{% translate "Back to the unit" %}</a></p>
+{% include "catalogue/_steps.html" with step=1 %}
+<p>{% translate "The market lists what units offer. Each service or product of your unit becomes one offer, with its price in hours." %}</p>
+{% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+<form method="post" data-bootstrap-fields>{% csrf_token %}
+  <div class="mb-3">
+    <label class="form-label" for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>
+    <input class="form-control" type="text" name="name" id="{{ form.name.id_for_label }}" maxlength="120" required value="{{ form.name.value|default:'' }}"
+           hx-get="{% url 'catalogue:item_search' %}?for_unit={{ unit.slug }}" hx-trigger="keyup changed delay:300ms" hx-target="#name-choices" autocomplete="off" aria-describedby="name-help name-choices">
+    <div class="form-text" id="name-help">{{ form.name.help_text }}</div>
+    <div id="name-choices" class="small mt-1" aria-live="polite"></div>
+    {{ form.name.errors }}
+  </div>
+  <fieldset class="mb-3">
+    <legend class="form-label fs-6">{{ form.kind.label }}</legend>
+    {% for choice in form.kind %}<div class="form-check">{{ choice.tag }} <label class="form-check-label" for="{{ choice.id_for_label }}">{{ choice.choice_label }}</label></div>{% endfor %}
+    {{ form.kind.errors }}
+  </fieldset>
+  {% for field in form %}{% if field.name != "name" and field.name != "kind" %}
+    <div class="mb-3">
+      <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+      {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+      {{ field.errors }}
+    </div>
+  {% endif %}{% endfor %}
+  <button class="btn btn-primary" type="submit">{% translate "Next: how it is done" %}</button>
+</form>
+{% endblock %}

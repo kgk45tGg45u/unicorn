@@ -6,10 +6,16 @@
 <p>{% translate "A unit is a group that makes things or does work for others. You can start at once. The unit is on trial for a few months." %}</p>
 {% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}
 {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
-<form method="post">{% csrf_token %}
-  {% for field in form %}
+{% if item %}<p class="alert alert-info">{% blocktranslate with name=item.name %}After opening the unit, you describe how it makes {{ name }}.{% endblocktranslate %}</p>{% endif %}
+<form method="post" data-bootstrap-fields>{% csrf_token %}
+  {% for field in form.hidden_fields %}{{ field }}{% endfor %}
+  {% for field in form.visible_fields %}
     <div class="mb-3">
-      {% if field.field.widget.input_type == "checkbox" %}
+      {% if field.field.widget.input_type == "radio" %}
+        <fieldset><legend class="form-label fs-6">{{ field.label }}</legend>
+        {% for choice in field %}<div class="form-check">{{ choice.tag }} <label class="form-check-label" for="{{ choice.id_for_label }}">{{ choice.choice_label }}</label></div>{% endfor %}
+        </fieldset>
+      {% elif field.field.widget.input_type == "checkbox" %}
         <div class="form-check">{{ field }} <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label></div>
       {% else %}
         <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}

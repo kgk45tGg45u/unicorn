@@ -60,6 +60,35 @@ def get_or_create_placeholder(name, uom, unit):
         return Item.objects.get(name__iexact=name, uom_id=uom_code)
 
 
+def item_for_offer(member, unit, name, kind, uom="", description="", shelf_life_days=None):
+    """Step 1 of "Add a service or product" (P15.T20): the item the unit will offer.
+
+    An item with the same name and unit of measure is used again (each unit then makes its own offer of it);
+    otherwise a new item is made. Services are counted per service for now.
+    """
+    if not unit_services.can_edit_unit(member, unit):
+        raise CatalogueError(_("Only the unit's responsible or council can change its offers."))
+    name = (name or "").strip()
+    if not name:
+        raise CatalogueError(_("Please say what the unit offers."))
+    if kind not in ("product", "service"):
+        raise CatalogueError(_("Please choose a product or a service."))
+    uom = "service" if kind == "service" else (uom or "pc")
+    existing = Item.objects.filter(name__iexact=name, uom_id=uom).exclude(status="retired").first()
+    if existing is not None:
+        if existing.kind != kind:
+            raise CatalogueError(_("There is already an item with this name and another kind. Please choose a name."))
+        return existing
+    extra = {}
+    if description:
+        extra["description"] = description.strip()
+    if kind == "product" and shelf_life_days:
+        extra["shelf_life_days"] = shelf_life_days
+    item = create_item(name, kind, uom, unit=unit, **extra)
+    audit.record(member.number, "item.created", item, unit=unit.pk)
+    return item
+
+
 # --- Offers ---
 
 

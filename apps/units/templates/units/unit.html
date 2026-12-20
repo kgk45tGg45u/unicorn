@@ -13,6 +13,23 @@
 {% if i_am_responsible and workers|length > 1 %}
   <form method="post" action="{% url 'units:decline_turn' unit.slug %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Pass my turn on" %}</button></form>
 {% endif %}
+<h2 class="h5">{% translate "What this unit offers" %}</h2>
+{% if offers %}
+<ul class="list-group mb-2">
+{% for o in offers %}
+  <li class="list-group-item">
+    <a href="{% url 'catalogue:offer' o.pk %}">{{ o.item.name }}</a>
+    {% if o.status == "active" %}<span class="text-muted small">· {{ o.value_total|floatformat:2 }} UNIQ {% blocktranslate with u=o.item.uom.name %}per {{ u }}{% endblocktranslate %}</span>
+    {% else %}<span class="badge text-bg-warning">{{ o.get_status_display }}</span>{% endif %}
+    {% if o.status == "draft" %}<div class="small text-danger">{% if o.status_note %}{{ o.status_note|capfirst }}{% else %}{% translate "Not in the market yet: finish what it needs and publish it." %}{% endif %}
+      {% if can_edit %}<a href="{% url 'catalogue:recipe' o.pk %}">{% translate "Go on" %}</a>{% endif %}</div>
+    {% elif can_edit %}<a class="small ms-2" href="{% url 'catalogue:recipe' o.pk %}">{% translate "What it needs" %}</a>{% endif %}
+  </li>
+{% endfor %}
+</ul>
+{% else %}<p class="text-muted">{% translate "Nothing yet." %}</p>{% endif %}
+{% if is_worker and not in_market %}<div class="alert alert-info">{% translate "This unit is not in the market yet. The market lists what units offer, not the units themselves: add a service or product and publish it." %}</div>{% endif %}
+{% if can_edit %}<p><a class="btn btn-primary" href="{% url 'catalogue:offer_start' unit.slug %}">{% translate "Add a service or product" %}</a></p>{% endif %}
 <h2 class="h5">{% translate "Approved hours per month" %}</h2>
 <ul>{% for m, minutes in monthly %}<li>{{ m }}: {{ minutes }} min</li>{% empty %}<li>{% translate "No approved hours yet." %}</li>{% endfor %}</ul>
 <p>{% blocktranslate count n=worker_count %}{{ n }} worker{% plural %}{{ n }} workers{% endblocktranslate %}</p>

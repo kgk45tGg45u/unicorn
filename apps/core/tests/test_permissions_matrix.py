@@ -67,6 +67,7 @@ MATRIX = {
     "units:edit": MEMBER,
     # --- the catalogue and the market
     "catalogue:join_forces": MEMBER,
+    "catalogue:offer_start": MEMBER,
     "catalogue:offer_new": MEMBER,
     "catalogue:add_input": MEMBER,
     "catalogue:add_tool": MEMBER,

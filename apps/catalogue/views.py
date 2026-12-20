@@ -19,8 +19,15 @@ def item_page(request, pk):
 
 
 def item_search(request):
-    """HTMX endpoint: a list of items matching `q`, used by the recipe editor."""
+    """HTMX endpoint: a list of items matching `q`, used by the recipe editor and by "Add a service or product"."""
     text = request.GET.get("q") or request.GET.get("name", "")
+    unit_slug = request.GET.get("for_unit", "")
+    if unit_slug:  # choosing what a unit offers: each existing item is a link to its next step
+        return render(
+            request,
+            "catalogue/_item_choices.html",
+            {"items": services.find_items(text), "unit_slug": unit_slug},
+        )
     return render(request, "catalogue/_item_results.html", {"items": services.find_items(text)})
 
 
@@ -54,6 +61,40 @@ def _union_template(request, item):
     if not chosen:
         return None
     return RecipeTemplate.objects.filter(pk=chosen, item=item, union__status="active").first()
+
+
+@login_required
+def offer_start(request, slug):
+    """Add a service or product, step 1: what is it? Then the offer's cycle, then what it needs (P15.T20)."""
+    from django.urls import reverse
+
+    from apps.units import services as unit_services
+    from apps.units.models import Unit
+
+    from .forms import OfferStartForm
+
+    unit = get_object_or_404(Unit, slug=slug)
+    if not unit_services.can_edit_unit(request.member, unit):
+        messages.error(request, _("Only the unit's responsible or council can add what the unit offers."))
+        return redirect("units:unit", slug=slug)
+    form = OfferStartForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        data = form.cleaned_data
+        try:
+            item = services.item_for_offer(
+                request.member,
+                unit,
+                data["name"],
+                data["kind"],
+                data.get("uom") or "",
+                data.get("description") or "",
+                data.get("shelf_life_days"),
+            )
+        except services.CatalogueError as e:
+            form.add_error(None, str(e))
+        else:
+            return redirect(reverse("catalogue:offer_new", args=[unit.slug]) + f"?item={item.pk}")
+    return render(request, "catalogue/offer_start.html", {"unit": unit, "form": form})
 
 
 @login_required
