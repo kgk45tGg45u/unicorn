@@ -8,24 +8,88 @@
     </button>
     <div class="collapse navbar-collapse" id="mainnav">
       <ul class="navbar-nav me-auto">
-        <li class="nav-item"><a class="nav-link" href="{% url 'market:index' %}">{% translate "Market" %}</a></li>
-        <li class="nav-item"><a class="nav-link" href="{% url 'market:my_orders' %}">{% translate "My orders" %}</a></li>
-        <li class="nav-item"><a class="nav-link" href="{% url 'market:needs' %}">{% translate "Needs" %}</a></li>
-        <li class="nav-item"><a class="nav-link" href="{% url 'tickets:list' %}">{% translate "Tickets" %}</a></li>
-        <li class="nav-item"><a class="nav-link" href="{% url 'votes:list' %}">{% translate "Votes" %}</a></li>
-        <li class="nav-item"><a class="nav-link" href="{% url 'tasks:list' %}">{% translate "Tasks" %}</a></li>
-        <li class="nav-item"><a class="nav-link" href="{% url 'bodies:index' %}">{% translate "Unions and councils" %}</a></li>
-        <li class="nav-item"><a class="nav-link" href="{% url 'plan:home' %}">{% translate "Plan" %}</a></li>
-        <li class="nav-item"><a class="nav-link" href="{% url 'members:my_account' %}">{% translate "My account" %}</a></li>
-        {% if request.real_member %}<li class="nav-item"><a class="nav-link" href="{% url 'members:assist' %}">{% translate "Helping" %}</a></li>{% endif %}
-        <li class="nav-item"><a class="nav-link" href="{% url 'ledger:open_books' %}">{% translate "Open books" %}</a></li>
-        <li class="nav-item"><a class="nav-link" href="{% url 'rules:index' %}">{% translate "Rules" %}</a></li>
+        <li class="nav-item dropdown">
+          <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">{% translate "Market" %}</button>
+          <ul class="dropdown-menu">
+            <li><a class="dropdown-item" href="{% url 'market:index' %}">{% translate "Browse the market" %}</a></li>
+            <li><a class="dropdown-item" href="{% url 'market:needs' %}">{% translate "Needs: what others are missing" %}</a></li>
+            {% if user.is_authenticated %}
+            <li><a class="dropdown-item" href="{% url 'market:my_orders' %}">{% translate "My orders and bookings" %}</a></li>
+            <li><a class="dropdown-item" href="{% url 'market:sell' %}">{% translate "Sell in person" %}</a></li>
+            {% endif %}
+          </ul>
+        </li>
+        {% if user.is_authenticated %}
+        <li class="nav-item dropdown">
+          <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">{% translate "Work" %}</button>
+          <ul class="dropdown-menu">
+            <li><a class="dropdown-item" href="{% url 'units:list' %}">{% translate "My units" %}</a></li>
+            <li><a class="dropdown-item" href="{% url 'units:open' %}">{% translate "Open a unit" %}</a></li>
+            <li><a class="dropdown-item" href="{% url 'units:my_hours' %}">{% translate "My hours" %}</a></li>
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item" href="{% url 'tasks:list' %}">{% translate "Tasks anyone can take" %}</a></li>
+            <li><a class="dropdown-item" href="{% url 'members:portfolio' %}">{% translate "My work portfolio" %}</a></li>
+            <li><a class="dropdown-item" href="{% url 'outside:seller' %}">{% translate "Selling to outside customers" %}</a></li>
+          </ul>
+        </li>
+        {% else %}
+        <li class="nav-item"><a class="nav-link" href="{% url 'units:list' %}">{% translate "Units" %}</a></li>
+        {% endif %}
+        <li class="nav-item dropdown">
+          <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">{% translate "Decide" %}</button>
+          <ul class="dropdown-menu">
+            <li><a class="dropdown-item" href="{% url 'tickets:list' %}">{% translate "Tickets" %}</a></li>
+            <li><a class="dropdown-item" href="{% url 'votes:list' %}">{% translate "Votes of all members" %}</a></li>
+            <li><a class="dropdown-item" href="{% url 'plan:home' %}">{% translate "The yearly plan" %}</a></li>
+            <li><a class="dropdown-item" href="{% url 'bodies:index' %}">{% translate "Unions and councils" %}</a></li>
+          </ul>
+        </li>
+        <li class="nav-item dropdown">
+          <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">{% translate "Euros" %}</button>
+          <ul class="dropdown-menu">
+            <li><a class="dropdown-item" href="{% url 'tradefund:public' %}">{% translate "The trade fund" %}</a></li>
+            {% if user.is_authenticated %}
+            <li><a class="dropdown-item" href="{% url 'tradefund:become_holder' %}">{% translate "My holding" %}</a></li>
+            <li><a class="dropdown-item" href="{% url 'tradefund:pay_list' %}">{% translate "Payments of the trade fund" %}</a></li>
+            <li><a class="dropdown-item" href="{% url 'tradefund:purchase_list' %}">{% translate "Buying from outside" %}</a></li>
+            <li><a class="dropdown-item" href="{% url 'tradefund:benefits' %}">{% translate "Help with my basic bills" %}</a></li>
+            {% endif %}
+            <li><a class="dropdown-item" href="{% url 'tradefund:donate' %}">{% translate "Donate" %}</a></li>
+          </ul>
+        </li>
+        <li class="nav-item dropdown">
+          <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">{% translate "Open books" %}</button>
+          <ul class="dropdown-menu">
+            <li><a class="dropdown-item" href="{% url 'ledger:open_books' %}">{% translate "Open books" %}</a></li>
+            <li><a class="dropdown-item" href="{% url 'macro:on_track' %}">{% translate "Are we on track?" %}</a></li>
+            <li><a class="dropdown-item" href="{% url 'catalogue:io_table' %}">{% translate "The input-output table" %}</a></li>
+            <li><a class="dropdown-item" href="{% url 'rules:index' %}">{% translate "Rules" %}</a></li>
+          </ul>
+        </li>
+        {% if user.is_authenticated %}
+        <li class="nav-item dropdown">
+          <button class="nav-link dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">{% translate "Me" %}</button>
+          <ul class="dropdown-menu">
+            <li><a class="dropdown-item" href="{% url 'members:my_account' %}">{% translate "My account" %}</a></li>
+            <li><a class="dropdown-item" href="{% url 'ledger:my_uniq' %}">{% translate "My UNIQ account" %}</a></li>
+            <li><a class="dropdown-item" href="{% url 'tickets:notifications' %}">{% translate "Notifications" %}</a></li>
+            {% if request.real_member %}<li><a class="dropdown-item" href="{% url 'members:assist' %}">{% translate "Helping a member" %}</a></li>{% endif %}
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item" href="{% url 'account_logout' %}">{% translate "Log out" %}</a></li>
+          </ul>
+        </li>
+        {% endif %}
         {% if ON_STAGING and user.is_staff %}<li class="nav-item"><a class="nav-link" href="{% url 'operators:staging' %}">{% translate "Staging operator" %}</a></li>{% endif %}
       </ul>
       {% if request.member %}
       {% unread_notifications as unread %}
       <a class="nav-link position-relative" href="{% url 'tickets:notifications' %}" aria-label="{% translate 'Notifications' %}">&#128276;
         {% if unread %}<span class="badge text-bg-danger">{{ unread }}</span>{% endif %}</a>
+      {% elif not user.is_authenticated %}
+      <div class="d-flex gap-2">
+        <a class="btn btn-outline-primary btn-sm" href="{% url 'account_login' %}">{% translate "Log in" %}</a>
+        <a class="btn btn-primary btn-sm" href="{% url 'account_signup' %}">{% translate "Join" %}</a>
+      </div>
       {% endif %}
     </div>
   </div>

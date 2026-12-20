@@ -12,8 +12,10 @@ from .models import JoinRequest, Unit
 
 
 def unit_list(request):
+    """All units; a member's own units come first, each with its Work page and what it has in the market."""
     units = Unit.objects.exclude(status__in=["closed", "merged"]).exclude(kind="coordination")
-    return render(request, "units/list.html", {"units": units})
+    mine = services.my_units_overview(request.member) if request.user.is_authenticated else []
+    return render(request, "units/list.html", {"units": units, "mine": mine})
 
 
 def unit_page(request, slug):

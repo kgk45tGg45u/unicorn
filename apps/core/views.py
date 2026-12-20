@@ -15,7 +15,7 @@ def home(request):
         from apps.ledger.services import current_period
         from apps.market.models import OrderLine
         from apps.tickets.services import my_open_seats
-        from apps.units.services import my_hours_totals
+        from apps.units.services import my_hours_totals, my_units_overview
 
         by_month, _by_unit = my_hours_totals(member)
         key = f"{current_period().year}-{current_period().month:02d}"
@@ -27,6 +27,7 @@ def home(request):
             )[:5],
             "seats": my_open_seats(member),
             "my_bodies": _my_bodies(member),
+            "my_units": my_units_overview(member),
         }
     return render(request, "core/home.html", context)
 

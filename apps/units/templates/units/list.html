@@ -3,10 +3,16 @@
 {% block title %}{% translate "Units" %} · Unicorn{% endblock %}
 {% block content %}
 <h1>{% translate "Units" %}</h1>
+<p>{% translate "A unit is a group, or one person, that makes products or does services for others." %}</p>
+{% if user.is_authenticated %}
+<h2 class="h5">{% translate "My units" %}</h2>
+{% include "units/_my_units.html" with mine=mine %}
 <p><a class="btn btn-primary" href="{% url 'units:open' %}">{% translate "Open a unit" %}</a></p>
+{% endif %}
+<h2 class="h5">{% translate "All units" %}</h2>
 <ul class="list-group">
 {% for u in units %}
-  <li class="list-group-item"><a href="{% url 'units:unit' u.slug %}">{{ u.name }}</a> <span class="text-muted">{{ u.get_kind_display }} · {{ u.get_status_display }}</span></li>
+  <li class="list-group-item"><a href="{% url 'units:unit' u.slug %}">{{ u.name }}</a> <span class="text-muted">{{ u.get_kind_display }} · {{ u.get_status_display }}{% if u.town %} · {{ u.town }}{% endif %}</span></li>
 {% empty %}
   <li class="list-group-item">{% translate "There are no units yet." %}</li>
 {% endfor %}

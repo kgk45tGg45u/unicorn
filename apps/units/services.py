@@ -307,6 +307,27 @@ def responsible(unit):
     return Responsibility.objects.filter(unit=unit, ends_at__isnull=True).select_related("member").first()
 
 
+def my_units_overview(member):
+    """The units a member works in, each with its number of offers in the market and of drafts (P15.T19).
+
+    A unit is in the market only through its published offers: the market lists offers, not units.
+    """
+    from django.db.models import Count, Q
+
+    if member is None:
+        return []
+    ids = member.unit_memberships.filter(left_at__isnull=True).values("unit_id")
+    return list(
+        Unit.objects.filter(pk__in=ids)
+        .exclude(kind="coordination")
+        .annotate(
+            in_market=Count("offers", filter=Q(offers__status="active")),
+            drafts=Count("offers", filter=Q(offers__status="draft")),
+        )
+        .order_by("name")
+    )
+
+
 def can_edit_unit(member, unit) -> bool:
     """The unit's profile, offers and recipes: the responsible, or any council member (the default)."""
     current = responsible(unit)

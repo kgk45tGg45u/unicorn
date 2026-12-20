@@ -445,7 +445,7 @@ The owner tried staging and found: insurance had to be ticked; units and hours w
 
 ---
 
-### - [ ] P15.T19 — The menu in groups, with Units and My hours
+### - [x] P15.T19 — The menu in groups, with Units and My hours
 
 **Read:** `templates/partials/nav.html`; every page without parameters in the apps' `urls.py`.
 **Files:** `templates/partials/nav.html`, `apps/units/views.py` and `list.html`, `templates/core/home.html`, `apps/core/views.py`, tests
