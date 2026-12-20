@@ -427,6 +427,145 @@
 
 ---
 
+## Units, offers, services by the hour, hours by hand (owner's request, 2026-12-20)
+
+The owner tried staging and found: insurance had to be ticked; units and hours were missing from the menu; his IT unit never reached the market (no page let a unit add an offer); a service's inputs were hard to find; a service could not take a chosen number of hours; and anyone could type in hours that nobody ordered. His decisions are in docs/11 (2026-12-20). Do the tasks in this order.
+
+### - [ ] P15.T18 — Insurance is asked, never required (HF-17 changed by the owner)
+
+**Read:** docs/01 HF-17; docs/11 (2026-12-20); `units.services.open_unit`, `catalogue.services.publish_offer`.
+**Files:** `docs/01_hard_frame_and_defaults.md`, `apps/rules/hard_frame.py`, `apps/units/` (form, services, a profile page), `apps/catalogue/services.py`, the offer page and card, `apps/testworld/work.py`, docs/05, docs/06, docs/07, tests
+
+**Do:**
+1. HF-17 loses "services need insurance". Opening a unit and publishing an offer never ask for it.
+2. The forms ask "Is the work insured?" as an optional box. Every offer (its page and its card in the market) shows "insured" or "not insured", from its unit.
+3. **The unit's profile page** (`/units/<slug>/edit/`): the responsible or a council member changes the name, description, town, postcode, country and the insurance answer. Recorded as an `AuditEvent`.
+
+**Tests:** `test_hf17_insurance_is_optional_and_shown` (a service unit opens and its offer publishes without insurance; the offer shows "not insured"); the licence tests still pass; only the responsible or the council edits the profile.
+
+---
+
+### - [ ] P15.T19 — The menu in groups, with Units and My hours
+
+**Read:** `templates/partials/nav.html`; every page without parameters in the apps' `urls.py`.
+**Files:** `templates/partials/nav.html`, `apps/units/views.py` and `list.html`, `templates/core/home.html`, `apps/core/views.py`, tests
+
+**Do:**
+1. A few drop-down menus instead of one long row: **Market** (browse, needs board, my orders and bookings, sell in person), **Work** (my units, open a unit, my hours, tasks, my work portfolio, selling to outside customers), **Decide** (tickets, votes, the plan, unions and councils), **Euros** (the trade fund and its pages), **Open books** (open books, are we on track, the input-output table, rules), **Me** (my account, my UNIQ, notifications, helping, log out). It folds into one button at phone width.
+2. The units page shows "My units" first, each with its Work page.
+3. The home page gets a "My units" card that says when a unit has nothing in the market yet.
+
+**Tests:** the menu links to the units page and to my hours; logged-out visitors see no member links; the units page lists my units first.
+
+---
+
+### - [ ] P15.T20 — A unit shows what it offers; adding a service or product from the unit page
+
+**Read:** docs/04 sections 2–5; docs/06 sections 2 and 6; `catalogue.views.offer_new`, the recipe editor.
+**Files:** `apps/units/templates/units/unit.html`, `apps/catalogue/` (views, forms, templates), `apps/units/views.py` (open unit, `?item=`), tests
+
+**Do:**
+1. The unit page lists its offers with their status. A draft says "Not in the market yet: finish what it needs and publish it". Workers who may edit get **"Add a service or product"**. A unit without a published offer says why it is not in the market.
+2. **"Add a service or product"** works without an item from the needs board: the member names what the unit offers (choosing an existing item if one matches), says product or service, how it is counted, and describes it; then the cycle form; then the recipe.
+3. **The recipe page becomes "What does it need?":** it explains the three sources in plain words ("made by another unit", "I provide it free", "buy it from outside") and the tools, then shows the price and the button to publish.
+4. "I can make this" on the needs board, for a member without a unit, opens the unit form; after opening, it goes on to "Add a service or product" with the item filled in (docs/12, P05.T11/T12).
+
+**Tests:** a worker adds a new service from the unit page, adds an input bought outside and one made by another unit, publishes it, and finds it in the market search; a draft is listed as not in the market; non-workers see no button and are refused; the unit form's `?item=` carries through.
+
+---
+
+### - [ ] P15.T21 — Hours typed in by hand: social units and plan projects only; who confirms them
+
+**Read:** docs/06 section 3; docs/11 (2026-11-22 and 2026-12-20); `units.services` (hours), `tickets.draw`, `tickets.briefs.one_person_check`.
+**Files:** `apps/units/` (services, views, `hours.html`, models: the activity `social`, the member served), `apps/tickets/` (type `hours_check`, brief, actions, draw by area), `apps/testworld/work.py`, docs/06, tests
+
+**Do:**
+1. **`units.services.record_hours_by_hand()`** (and the timer) accept hours only:
+   - in a `social` unit (activity "public service work");
+   - in a **plan project**: a unit that the running plan's investments name, with activity `project`, up to the hours the plan gives it.
+
+   Elsewhere a plain message says where the unit's hours come from: booked services, ordered products, inputs asked for, deliveries, governance work. The hours created by those flows do not change.
+2. "My hours" shows the hand form only for those units; for the others it explains where their hours come from and links to the unit's Work page.
+3. **One person working alone** (one-person unit): the worker may name the member who was served. That member is asked to confirm; a yes approves and pays the hours. If nobody was named, the hours are over the weekly limit, or there is no answer within `economy.services.customer_confirm_hours`, an `hours_check` ticket draws **2 random members** whose postcode starts like the unit's (the area); with fewer than 2 there, or when a seat times out, from anywhere. Their yes approves (two approvals with reasons) and pays; a no goes to a panel as usual, and a final no rejects the hours with the reasons. Each checker is paid `governance.one_person_units.check_minutes`.
+4. With two or more workers, the council approves as before (HF-20).
+
+**Tests:** `test_hf20_hand_hours_refused_outside_social_and_projects`; hand hours in a social unit; a plan project beyond its hours is refused; the person served confirms and the hours are paid; no answer → an `hours_check` with 2 seats from the area; nobody in the area → from anywhere; a timed-out seat is replaced from anywhere; two yes pay, a final no rejects; the test world records hand hours only where allowed.
+
+---
+
+### - [ ] P15.T22 — Services by the hour: job offers with fixed or minimum–maximum hours
+
+**Read:** docs/04 sections 3 and 6; docs/06 section 4; docs/11 (2026-12-20); `catalogue.engine`, `catalogue.services.recompute_values`.
+**Files:** `apps/catalogue/` (Offer: `booking_mode`, `job_min_minutes`, `job_max_minutes`, `value_per_job`, `euro_per_job`; OfferInput: `per_job`; engine, forms, templates), `apps/market/templates/market/_offer_card.html`, docs/04, tests
+
+**Do:**
+1. A service offer is booked in one of three ways (`booking_mode`): `sessions` (as before), `ask` (the customer asks for a job), `free_time` (the customer picks a start in the provider's free times).
+2. A job offer is counted **per hour**: one hour of work for one customer (`duration_minutes` 60, `capacity` 1). It takes a fixed number of hours (minimum = maximum) or between a minimum and a maximum.
+3. Its recipe rows are "for each hour of work" or "once per job" (`per_job`). The engine puts the hourly rows into the table as usual; after solving it computes **`value_per_job`** = travel hours (at the customer's place) + the hours inside the once-per-job inputs, and `euro_per_job` likewise. A job of h hours costs `h × value_total + value_per_job` (HF-3: computed, never set by hand).
+4. The market card and the offer page say "1.00 UNIQ an hour · 2 to 4 hours a job · plus 0.25 UNIQ per job".
+
+**Tests:** the price of a job of 3 hours with hourly and once-per-job inputs; minimum above maximum is refused; travel only at the customer's place; a once-per-job input bought outside adds euros, not hours; the session offers are unchanged.
+
+---
+
+### - [ ] P15.T23 — Jobs: asking, accepting, doing, confirming
+
+**Read:** docs/06 section 4; docs/11 (2026-12-20, real hours); `market.services` (bookings), `ledger.services` (holds).
+**Files:** `apps/market/` (model `Job`; services; views; the order box; my orders; the unit's Work page; jobs), `apps/ledger/services.py` (`capture_hold` with an amount), reviews, privacy export, admin, the permission matrix, tests
+
+**Do:**
+1. **Asking** (`ask` offers): the customer chooses the hours (within the offer's), a wished day and time of day, and may write a message. The price per hour and per job is fixed now (HF-3), and the UNIQ are held (not for social units, whose services are free).
+2. **The provider** (a worker of the unit) accepts with a start time, proposes other hours or another start (the customer accepts or declines; the hold follows the hours), or declines. The customer may cancel for free before the start.
+3. **Done:** after the start, the provider reports the real hours. Fewer than agreed: the customer confirms and pays only those; the rest is released. More: the customer accepts the extra (if they have the UNIQ) or refuses, and then the agreed hours are paid. No answer within `economy.services.customer_confirm_hours`: confirmed, without the extra. The customer may dispute instead, as for bookings. The provider may report that the customer did not come.
+4. On confirmation the held UNIQ go to Fund 1 and the provider's hours (the hours paid + travel) are created as `booking` hours, approved as for bookings.
+5. Pages: the order box of an `ask` offer; jobs in "My orders and bookings" with their actions; jobs on the unit's Work page with accept, propose, decline, done; reviews of jobs.
+
+**Tests:** the whole path pays Fund 1 the real hours' price and the provider the hours; fewer hours release the rest; extra accepted and refused; silence pays the agreed hours; proposals change the hold; cancel and decline release it; a social job holds nothing; `test_hf05_job_moves_no_uniq_between_members`.
+
+---
+
+### - [ ] P15.T24 — Jobs in free times
+
+**Read:** P15.T23; `market.services.create_slot`.
+**Files:** `apps/market/` (model `FreeTime`; services; the Work page; the order box), tests
+
+**Do:**
+1. The provider marks free times for a `free_time` offer (a day, from, to; every week for some weeks).
+2. The customer picks a start and the hours inside a free time; the job is agreed at once and the UNIQ are held. Jobs of the same provider never overlap, and never overlap the provider's sessions.
+3. From there the job goes on as in P15.T23.
+
+**Tests:** a booking inside a free time; outside it, overlapping another job, or longer than the free time is refused; the rest of the path as in T23.
+
+---
+
+### - [ ] P15.T25 — Messages between a customer and a unit; a contact on offers
+
+**Read:** docs/08 (privacy); docs/11 (2026-12-20, contact); `members.MemberPrivate`, `privacy` (export, deletion).
+**Files:** `apps/market/` (`Conversation`, `Message`; views; templates), `apps/members/` (the contact to show, inside the encrypted private data; the switch on the member), `apps/privacy/`, the menu, the permission matrix, tests
+
+**Do:**
+1. **"Ask the provider"** on every offer page starts or continues a conversation between the member and the unit. The unit's workers answer from the Work page; members see their conversations under Me. Only the member and the unit's workers can read it. Each new message is a notification.
+2. **A contact on offers:** in My account, a member may write a phone number or email "to show on my offers" (stored encrypted with the other personal data, HF-14) and switch it on. Offer pages show it, to logged-in members only, for the workers who switched it on.
+3. Messages are in the data export; deleting the account removes their text.
+
+**Tests:** only the two sides read a conversation; others get "not found"; the contact is shown only when switched on and only to members; the export contains the messages and the contact; deletion removes them.
+
+---
+
+### - [ ] P15.T26 — A service's inputs are ordered when a job or a session is agreed
+
+**Read:** docs/04 section 8; `market.services.explode`, `_request_input`, `PurchaseNeed`.
+**Files:** `apps/market/` (`InputRequest`: `job` and `slot` beside the production order; services; the Work page), tests
+
+**Do:**
+1. When a job is agreed, its inputs are requested: the hourly rows × the hours, plus the once-per-job rows. When a session gets its first booking, the session's inputs are requested.
+2. As for products: an input made by another unit becomes an input request to that unit (for a product, a batch there; for a service, a job for that unit with no UNIQ, HF-5, whose worker records the hours when it is handed over); an input bought outside goes on the unit's purchase list for the trade fund; a free input asks the member who provides it.
+3. Cancelling the job, or the session losing its last booking, cancels the requests not yet delivered.
+
+**Tests:** a job with an outside input puts it on the purchase list; one with an input of another unit makes a request there; cancelling gives them back; a session's inputs are requested once.
+
+---
+
 ## Acceptance check for phase 15
 
 1. Staging and production run over HTTPS on the Virtualmin box, with static files, cron, email and backups.

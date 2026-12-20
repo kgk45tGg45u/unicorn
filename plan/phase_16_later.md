@@ -212,3 +212,14 @@ Each item has:
 - **What:** labour values give natural resources no cost (book). The book lets planners give raw resources a "virtual" labour content. Because the owner forbids price changes, Unicorn would instead set **limits** (quotas) on the use of a scarce resource, decided by the plan with scientific advice.
 - **Decide first:** quotas, or a virtual labour content; who advises.
 - **Outline:** `ResourceLimit` in the plan, a check in the plan check (P11.T02), and a light for use against the limit.
+
+## L19 — Learning counted as work
+
+**Status:** waiting (owner, 2026-12-20: "in the next stages, learning should also count, but not yet").
+- **What:** hours spent learning or training are paid like work (book p. 74: studying is work too). Since 2026-12-20, hours can be typed in by hand only in social units and plan projects (docs/11), so learning hours cannot be recorded at all for now.
+- **Decide first:** who confirms learning hours (a teacher, the unit where one learns, random members); whether the yearly plan sets a budget for them; whether only some learning counts (a trade Unicorn needs, a language).
+- **Already prepared:** the activity `learning` of `units.HoursEntry`; the checks of hand-typed hours by the person served or random members of the area (P15.T21).
+- **Outline:**
+  1. allow `learning` in the hand form under the rule decided;
+  2. a plan budget line for learning hours and a light when it runs out;
+  3. tests that learning hours outside the rule are refused.
