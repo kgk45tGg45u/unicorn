@@ -321,6 +321,112 @@
 
 ---
 
+## Staging: the operator and the test world (owner's request, 2026-12-20)
+
+*The owner signed up on staging and could not go on: nobody was there to vouch for him. He asked for an operator who can set things on staging, for verification to be off there, for the fund balances in the admin, and for fake people who live in staging so that Unicorn can be tested. His answers are in docs/11 (2026-12-20). Everything below exists only where staging's `.env` says `UNICORN_STAGING=on`, except the balances page (T12), which only shows numbers.*
+
+### - [ ] P15.T11 — The staging switch, the operator, verification off, verifying by hand
+
+**Read:** docs/01 HF-13 and HF-16; docs/11 (2026-12-20); `apps/core/middleware.py` (`AdminGateMiddleware`); `apps/members/services.py` (`try_verify`).
+**Files:** `unicorn/settings.py`, `apps/operators/` (new: `StagingState`, services, views, templates, `make_operator` command), `apps/members/services.py`, `apps/core/middleware.py`, `apps/core/launch.py`, tests in `apps/operators/tests/`
+
+**Do:**
+1. **`UNICORN_STAGING`** in the environment (default off) sets `settings.STAGING`. Every staging power checks it; without it the pages answer "not found" and the services refuse.
+2. **`make_operator --email`** (staging only) makes an existing account staff, so the owner's own account becomes the operator.
+3. **On staging, operators open the admin pages with the email login code;** production still needs a passkey.
+4. **Verification switch** (`StagingState.verification_off`, starts on "off"): while it is off, a person becomes a verified member the moment they sign the membership contract. Switching it off verifies everyone who has signed and waits. A hook list in `members.services` (`VERIFICATION_WAIVERS`) keeps the members app free of staging code.
+5. **Verify by hand:** the operator page lists the applicants and verifies one with a button, recorded as an `AuditEvent` with the operator's number.
+6. **`launch_check`** fails when `UNICORN_STAGING` is on, so production cannot launch with it.
+
+**Tests:** `test_hf13_waiver_does_nothing_outside_staging`; signing the contract verifies at once on staging with the switch off, and not with it on; switching off verifies the waiting ones; verifying by hand; the operator gets in without a passkey on staging and not in production; `make_operator` refuses outside staging; `launch_check` fails with the switch on.
+
+---
+
+### - [ ] P15.T12 — Settings on staging; every fund's balance for operators
+
+**Read:** docs/01 section 2; `apps/rules/services.py`; `apps/ledger/services.py`; `apps/tradefund/books.py`, `public.py`.
+**Files:** `apps/operators/` (settings page, balances page), `templates/admin/index.html`, tests
+
+**Do:**
+1. **Settings page** (staging only): every default with its help, value, bounds and tier, grouped and searchable. A change needs a reason and goes through `rules.services.set_param()`, recorded as decided by "staging operator M-…". The hard bounds still hold.
+2. **Balances page** (operators, everywhere): Fund 1, Fund 2, the UNIQ outstanding, members' and retirement accounts, held UNIQ, the period and its tax; the trade fund by currency and in euros, the loss reserve, each holder's holding, reserve, free part and cap, open payment requests and purchases, donations and set-asides.
+3. The admin's front page links to both.
+
+**Tests:** `test_hf16_operator_settings_only_on_staging`; a change is recorded with its reason and refused beyond the bounds; the balances page shows the numbers of a small world and is closed to non-staff.
+
+---
+
+### - [ ] P15.T13 — The test world: people, joining, the button and the log
+
+**Read:** docs/11 (2026-12-20); P01 (joining); `apps/members/forms.py`.
+**Files:** `apps/testworld/` (new: `World`, `Person`, `Step`; `people.py`, `texts.py`, `engine.py`, `joining.py`, views, templates, `testworld_step` command), `apps/core/mail.py`, settings, tests
+
+**Do:**
+1. **Fake people** are generated from a seed: name, age (18 or older), place (mostly Berlin, some elsewhere, a few abroad), kind (35% workers, 20% buyers, 25% who vanish, 15% ticket people, 5% holders), lazy or not (30% lazy), trade (90% services, 10% products for those who offer something), and a mood that changes (active, busy, away).
+2. **They join through the same forms and services as people:** an account (email at the reserved `.invalid` domain), "about you" (through `AboutYouForm`, so typos meet the same checks), the contract, skills and hours a week. Lazy people leave fields empty, mistype, give a wrong postcode, give up half-way; a few sign up a second time with another email (the duplicate check should find them).
+3. **No mail ever goes to an address at an `.invalid` domain** (an email backend that drops them, on every site).
+4. **One step = 12 hours.** New people arrive (more as Unicorn grows, up to the target size), everyone active takes a turn: duties first (things waiting for them), then what their kind does. Each action runs in its own transaction; what the app refuses is logged in its own words, and unexpected errors are logged too. A step stops starting new turns after 40 seconds. At the end the queued background jobs run.
+5. **The test world page** (staging, operators): start the world (applies the staging settings it needs, each with a reason: new members can be drawn at once), the button "Run one step", the last steps with counts and their log, and the list of fake people. `manage.py testworld_step` does the same from the command line.
+6. **The "test person" mark** next to fake people's names on profiles, comments, units and offers (only on staging).
+
+**Tests:** a small world runs steps without unexpected errors; people join and become members with verification off; a lazy person's bad form input is refused and logged; a twin sign-up is found as a duplicate; mail to `.invalid` addresses is dropped; nothing runs outside staging; the same seed gives the same first people.
+
+---
+
+### - [ ] P15.T14 — The test world: work, services, products, hours
+
+**Read:** P03, P04, P05; `apps/market/tests/conftest.py` (the service and product worlds).
+**Files:** `apps/testworld/work.py`, `apps/testworld/trades.py`, tests
+
+**Do:**
+1. **Workers open a unit** for their trade (lazy ones with thin descriptions and wrong places), or ask to join someone's unit; units with two or more workers have a council (HF-20).
+2. **Offers:** services with sessions of the right length, capacity and travel; products with batches, cycle days and bought inputs. The same item is reused when it exists; lazy people sometimes create a misspelled twin of an item.
+3. **Services:** providers keep a few sessions open in the coming days; members with UNIQ book them; after the session's time has really passed, the provider marks it performed and the customer confirms. Lazy people cancel, do not show up, mark a session performed that was not, or dispute.
+4. **Products:** members order; makers start and complete batches, record production hours and hand over; buyers confirm. Makers make a little ahead (the advance share).
+5. **Hours:** workers record preparation or learning time now and then; lazy ones forget, record days later, on the wrong day, or far too many. Councils approve, and reject what is absurd (lazy council members sometimes let it through).
+6. **Councils** vote on their decisions and decide join requests.
+
+**Tests:** a few steps with the clock moved forward (freezegun) bring a booked and performed session, a paid hours entry, an order handed over, and a rejected absurd entry in a two-person unit.
+
+---
+
+### - [ ] P15.T15 — The test world: tickets, confirmers, discussions, votes
+
+**Read:** P06, P07; `apps/tickets/confirm.py`, `apps/tickets/services.py`, `apps/votes/services.py`.
+**Files:** `apps/testworld/civic.py`, `apps/testworld/texts.py`, tests
+
+**Do:**
+1. **Drawn confirmers answer** the check question (careful people right, lazy people at random, some never) and vote yes or no with a reason from the prepared sentences. People who vanished never answer, so seats get replaced.
+2. **Ticket people open tickets** (questions, ideas, complaints, plan proposals, polls), comment, answer, mark comments helpful, sign petitions and vote in referendums.
+3. Now and then someone reports content (a flag), and customers in a dispute ask for mediation.
+
+**Tests:** a ticket that needs confirmers is decided by fake people within a few steps; comments appear; a fake person never answers a seat once vanished.
+
+---
+
+### - [ ] P15.T16 — The test world: euros
+
+**Read:** P08, P10; `apps/tradefund/services.py`, `payments.py`, `purchases.py`; `apps/outside/services.py`.
+**Files:** `apps/testworld/euros.py`, tests
+
+**Do:**
+1. **Holders** sign the holder agreement (with a made-up IBAN) and confirm the payment requests addressed to them; lazy ones confirm late or with a wrong amount.
+2. **Product makers who are holders sell outside:** they activate selling, put an offer in the outside shop, and outside customers (made-up names at `.invalid` addresses) order; the seller confirms the customer's payment, so the set-aside reaches the trade fund, then delivers.
+3. **Purchases:** units with a need bought from outside ask the fund; holders volunteer, record the receipt, and the unit confirms delivery.
+4. Now and then a holder records their own donation.
+
+**Tests:** within a few steps an outside order is paid, a set-aside is in the trade fund and the balances page shows it.
+
+---
+
+### - [ ] P15.T17 — The owner's steps for staging
+
+**Files:** `deploy/Step-by-Step-setup.md`, `docs/deploy_log.md`
+
+**Do:** a new step for the owner: release the version on staging, add `UNICORN_STAGING=on` to staging's `.env` and restart, run `make_operator` with his email, open the operator page, start the test world and press the button. And how to start over: the books can never be changed (HF-7), so a fresh test world means an emptied staging database (step 8's undo, then step 8 again).
+
+---
+
 ## Acceptance check for phase 15
 
 1. Staging and production run over HTTPS on the Virtualmin box, with static files, cron, email and backups.

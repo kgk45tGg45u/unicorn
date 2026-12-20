@@ -24,6 +24,13 @@ Questions that are not decided. The coding agent adds new ones at the end of sec
 12. **The second machine for backups and the uptime check:** where will it stand (it must be in the EU), and who runs it? Until it exists, backups stay only on the box (P15.T07).
 13. **If the box runs MariaDB 10.5** (AlmaLinux 9's default), should it be upgraded to 10.11 before launch? Unicorn works on 10.5, but 10.11 is supported longer (P15.T01).
 14. **The licence:** AGPL-3.0 "or later" (the plan's default) or "version 3 only"? (P14.T08)
+15. **Young people under 18 (the owner wants them to be able to join, 2026-12-20).** Today the sign-up refuses anyone under 18 (`membership.min_age`, a hard bound set for legal reasons), and the test world signs up nobody under 18 until this is decided. What needs deciding, with a lawyer:
+    - **The contract.** A minor can sign the membership contract only with the consent of both parents (German civil code, §§ 106–108 BGB). How is that consent given and kept: a second signature by a parent in the app, a paper form? And what may a minor do before it arrives?
+    - **Work.** The law on young workers (Jugendarbeitsschutzgesetz) limits their work: under 15 almost none, from 15 at most 8 hours a day and 40 a week, no night work, rest breaks, and some trades not at all. Should the app enforce these limits on hours, bookings and shifts?
+    - **Euros and votes.** Should minors be holders of the trade fund, sell outside, confirm, be drawn, or vote? A minor cannot hold money for others in their own name alone.
+    - **Which age:** 16, 15, or no minimum with parents' consent?
+
+    Changing the minimum age is a hard-frame change (docs/01 section 4), because its bounds are fixed at 18.
 
 ## 2. For lawyers and the tax office (from the legal frame)
 
