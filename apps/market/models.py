@@ -390,6 +390,24 @@ class PlausibilityRecord(models.Model):
         return f"{self.offer} {self.month:%Y-%m} {self.kind}: {self.value}"
 
 
+class FreeTime(models.Model):
+    """A time when a provider is free for jobs of one offer; customers pick a start in it (P15.T24)."""
+
+    offer = models.ForeignKey("catalogue.Offer", on_delete=models.PROTECT, related_name="free_times")
+    provider = models.ForeignKey("members.Member", on_delete=models.PROTECT, related_name="free_times")
+    starts_at = models.DateTimeField()
+    ends_at = models.DateTimeField()
+    removed = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["starts_at", "id"]
+        indexes = [models.Index(fields=["offer", "starts_at"])]
+
+    def __str__(self):
+        return f"{self.provider.number} free for {self.offer} from {self.starts_at:%Y-%m-%d %H:%M}"
+
+
 class Job(models.Model):
     """A service by the hour (owner, 2026-12-20, P15.T23): the customer chooses the hours, the provider does the work,
     and the real hours are paid when the customer confirms. Prices are fixed when the job is asked for (HF-3)."""
@@ -421,6 +439,7 @@ class Job(models.Model):
     provider = models.ForeignKey(
         "members.Member", null=True, blank=True, on_delete=models.PROTECT, related_name="jobs_done"
     )
+    free_time = models.ForeignKey(FreeTime, null=True, blank=True, on_delete=models.PROTECT, related_name="jobs")
     status = models.CharField(max_length=10, choices=STATUSES, default="asked")
     minutes = models.PositiveIntegerField()  # the hours agreed
     wished_date = models.DateField(null=True, blank=True)

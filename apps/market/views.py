@@ -329,6 +329,40 @@ def ask_job(request, pk):
     return redirect("market:my_orders")
 
 
+@assist_allowed("bookings")
+@login_required
+@require_POST
+def pick_time(request, pk):
+    """The customer picks a start and the hours in a free time (P15.T24)."""
+    from datetime import datetime
+
+    from . import hourly
+    from .models import FreeTime
+
+    free = get_object_or_404(FreeTime.objects.select_related("offer__item", "offer__unit"), pk=pk)
+    p = request.POST
+    try:
+        day = free.starts_at.astimezone(services.BERLIN).date()
+        try:
+            clock = datetime.strptime((p.get("start") or "").strip(), "%H:%M").time()
+        except ValueError:
+            raise services.MarketError(_("Please enter the start like 10:30.")) from None
+        starts_at = datetime.combine(day, clock, tzinfo=services.BERLIN)
+        hourly.pick_free_time(
+            request.member,
+            free,
+            starts_at,
+            _minutes_from(p),
+            note=p.get("note", ""),
+            acted_by=getattr(request, "acting_helper", None),
+        )
+    except services.MarketError as e:
+        messages.error(request, str(e))
+        return redirect("catalogue:offer", pk=free.offer_id)
+    messages.success(request, _("Booked. The UNIQ are held until the job is done."))
+    return redirect("market:my_orders")
+
+
 CUSTOMER_JOB_ACTIONS = ("cancel", "accept_proposal", "decline_proposal", "confirm", "accept_extra", "dispute")
 PROVIDER_JOB_ACTIONS = ("accept", "propose", "decline", "provider_cancel", "done", "no_show")
 
@@ -559,11 +593,15 @@ def unit_work(request, slug):
     )
     for job in jobs:
         job.actions = hourly.provider_actions(job)
+    free_time_offers = [o for o in offers if o.is_job and o.booking_mode == "free_time"]
+    free_times = [ft for o in free_time_offers for ft in hourly.open_free_times(o, days=90)]
     return render(
         request,
         "market/unit_work.html",
         {
             "jobs": jobs,
+            "free_time_offers": free_time_offers,
+            "free_times": sorted(free_times, key=lambda ft: ft.starts_at),
             "unit": unit,
             "orders": orders,
             "needs": needs,
@@ -601,7 +639,7 @@ def _when(text):
 @login_required
 @require_POST
 def unit_work_action(request, slug, action):
-    from datetime import date
+    from datetime import date, datetime
 
     from .models import Booking, InputRequest, OrderLine, ProductionOrder, ServiceSlot
 
@@ -648,6 +686,22 @@ def unit_work_action(request, slug, action):
                 services.start_advance(offer, p.get("quantity", ""), member, estimate=p.get("estimate") or None)
             else:
                 services.start_own_initiative(offer, p.get("quantity", ""), member)
+        elif action == "free_time_add":
+            from . import hourly
+
+            offer = get_object_or_404(Offer, pk=_int(request, "offer"), unit=unit)
+            start = _when(p.get("starts_at", ""))
+            try:
+                end_clock = datetime.strptime((p.get("ends") or "").strip(), "%H:%M").time()
+            except ValueError:
+                raise services.MarketError(_("Please enter the end like 15:00.")) from None
+            end = start.replace(hour=end_clock.hour, minute=end_clock.minute)
+            hourly.add_weekly_free_times(member, offer, start, end, int(p.get("weeks") or 1))
+        elif action == "free_time_remove":
+            from . import hourly
+            from .models import FreeTime
+
+            hourly.remove_free_time(member, get_object_or_404(FreeTime, pk=_int(request), offer__unit=unit))
         elif action == "weekly_plan":
             offer = get_object_or_404(Offer, pk=_int(request, "offer"), unit=unit)
             services.set_weekly_plan(member, offer, p.get("quantity", ""), p.get("reason", ""))

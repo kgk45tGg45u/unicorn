@@ -47,6 +47,10 @@ def offer_order_box(context, offer):
             "parts": Job.PARTS_OF_DAY,
             "today": services.today().isoformat(),
         }
+        if offer.booking_mode == "free_time":
+            from apps.market import hourly
+
+            box["free_times"] = hourly.open_free_times(offer)
     elif offer.is_service:
         box["slots"] = services.open_slots(offer)
     else:

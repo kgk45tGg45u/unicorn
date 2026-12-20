@@ -80,6 +80,7 @@ MATRIX = {
     "market:order": MEMBER,
     "market:book": MEMBER,
     "market:ask_job": MEMBER,
+    "market:pick_time": MEMBER,
     "market:job_action": MEMBER,
     "market:my_order_action": MEMBER,
     "market:work_action": MEMBER,

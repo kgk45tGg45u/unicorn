@@ -524,7 +524,7 @@ The owner tried staging and found: insurance had to be ticked; units and hours w
 
 ---
 
-### - [ ] P15.T24 — Jobs in free times
+### - [x] P15.T24 — Jobs in free times
 
 **Read:** P15.T23; `market.services.create_slot`.
 **Files:** `apps/market/` (model `FreeTime`; services; the Work page; the order box), tests

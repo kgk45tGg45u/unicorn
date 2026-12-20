@@ -145,6 +145,137 @@ def _new_job(customer, offer, minutes, note, acted_by, **extra):
     return job
 
 
+# --- Free times (P15.T24) ---
+
+
+def _need_free_time_offer(offer):
+    if not offer.is_job or offer.booking_mode != "free_time":
+        raise MarketError(_("This service is not booked in free times."))
+    if offer.status != "active" or offer.unit.status not in ("trial", "open"):
+        raise MarketError(_("This offer is not available now."))
+
+
+def _busy(provider, starts_at, ends_at, exclude_job=None):
+    """Whether the provider has an agreed job or a session that overlaps this time."""
+    from .models import ServiceSlot
+
+    jobs = Job.objects.filter(provider=provider, status__in=["booked", "done"], starts_at__lt=ends_at)
+    if exclude_job is not None:
+        jobs = jobs.exclude(pk=exclude_job.pk)
+    for job in jobs.filter(starts_at__gte=starts_at - timedelta(days=1)):
+        if job.starts_at + timedelta(minutes=job.minutes + job.travel_minutes) > starts_at:
+            return True
+    return ServiceSlot.objects.filter(
+        provider=provider, status__in=["open", "full"], starts_at__lt=ends_at, ends_at__gt=starts_at
+    ).exists()
+
+
+def add_free_time(provider, offer, starts_at, ends_at):
+    """The provider marks a time when they are free for jobs of this offer."""
+    from .models import FreeTime
+
+    with transaction.atomic():
+        _need_free_time_offer(offer)
+        _need_worker(provider, offer.unit)
+        _check_start(starts_at)
+        if ends_at <= starts_at:
+            raise MarketError(_("The free time must end after it starts."))
+        if (ends_at - starts_at) < timedelta(minutes=offer.job_min_minutes or 0):
+            raise MarketError(_("The free time is shorter than the shortest job."))
+        if FreeTime.objects.filter(
+            provider=provider, removed=False, starts_at__lt=ends_at, ends_at__gt=starts_at
+        ).exists():
+            raise MarketError(_("You already marked a free time then."))
+        free = FreeTime.objects.create(offer=offer, provider=provider, starts_at=starts_at, ends_at=ends_at)
+        audit.record(provider.number, "free_time.added", free)
+        unit_services.touch(offer.unit)
+        return free
+
+
+def add_weekly_free_times(provider, offer, starts_at, ends_at, weeks):
+    """'Every Saturday 9:00 to 15:00 for 4 weeks': the same local times each week, also across the clock change."""
+    if not 1 <= weeks <= 52:
+        raise MarketError(_("Please choose between 1 and 52 weeks."))
+    start, end = starts_at.astimezone(BERLIN), ends_at.astimezone(BERLIN)
+    with transaction.atomic():
+        return [
+            add_free_time(provider, offer, start + timedelta(weeks=i), end + timedelta(weeks=i)) for i in range(weeks)
+        ]
+
+
+def remove_free_time(provider, free):
+    with transaction.atomic():
+        _need_worker(provider, free.offer.unit)
+        if free.jobs.filter(status__in=["booked", "done"]).exists():
+            raise MarketError(_("A job is agreed in this free time. Cancel it first."))
+        free.removed = True
+        free.save(update_fields=["removed"])
+        audit.record(provider.number, "free_time.removed", free)
+        return free
+
+
+def open_free_times(offer, days=28):
+    """The coming free times of an offer, each with the jobs already agreed in it."""
+    from .models import FreeTime
+
+    now = timezone.now()
+    found = list(
+        FreeTime.objects.filter(offer=offer, removed=False, ends_at__gt=now, starts_at__lt=now + timedelta(days=days))
+        .select_related("provider")
+        .order_by("starts_at")
+    )
+    for free in found:
+        free.taken = list(free.jobs.filter(status__in=["booked", "done"]).order_by("starts_at"))
+    return found
+
+
+def pick_free_time(customer, free, starts_at, minutes, note="", acted_by=None) -> Job:
+    """The customer picks a start and the hours in a free time; the job is agreed at once and the UNIQ are held."""
+    _need_pay_rule()
+    offer = free.offer
+    if not can_buy(customer):
+        raise MarketError(_("Only members can book. Please finish joining first."))
+    _need_free_time_offer(offer)
+    if free.removed:
+        raise MarketError(_("This free time is no longer offered."))
+    if offer.values_computed_at is None:
+        raise MarketError(_("This offer has no price yet."))
+    if unit_services.is_worker(customer, offer.unit):
+        raise MarketError(_("You cannot book your own unit's work."))
+    _check_minutes(offer, minutes)
+    _check_start(starts_at)
+    travel = offer.travel_minutes if offer.place == "customer" else 0
+    ends_at = starts_at + timedelta(minutes=minutes + travel)
+    if starts_at < free.starts_at or ends_at > free.ends_at:
+        raise MarketError(_("The job, with the travel, must fit in the free time."))
+    with transaction.atomic():
+        from .models import FreeTime
+
+        free = FreeTime.objects.select_for_update().get(pk=free.pk)  # one booking at a time per free time
+        if _busy(free.provider, starts_at, ends_at):
+            raise MarketError(_("The provider is already busy at this time. Please choose another start."))
+        job = _new_job(
+            customer,
+            offer,
+            minutes,
+            note,
+            acted_by,
+            provider=free.provider,
+            free_time=free,
+            starts_at=starts_at,
+            status="booked",
+            agreed_at=timezone.now(),
+        )
+        _tell_unit(
+            job,
+            _("%(item)s booked for %(time)s hours on %(when)s.")
+            % {**_words(job), "when": f"{starts_at.astimezone(BERLIN):%Y-%m-%d %H:%M}"},
+        )
+        for hook in JOB_AGREED_HOOKS:
+            hook(job)
+        return job
+
+
 def accept_job(job, provider, starts_at) -> Job:
     """A worker of the unit takes the job at an agreed start."""
     with transaction.atomic():
@@ -153,6 +284,8 @@ def accept_job(job, provider, starts_at) -> Job:
         if job.status != "asked":
             raise MarketError(_("This job is not waiting for an answer."))
         _check_start(starts_at)
+        if _busy(provider, starts_at, starts_at + timedelta(minutes=job.minutes + job.travel_minutes)):
+            raise MarketError(_("You already have a job or a session at this time."))
         job.provider, job.starts_at, job.status, job.agreed_at = provider, starts_at, "booked", timezone.now()
         job.save(update_fields=["provider", "starts_at", "status", "agreed_at"])
         audit.record(provider.number, "job.accepted", job)

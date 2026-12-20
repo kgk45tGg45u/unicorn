@@ -11,6 +11,7 @@ urlpatterns = [
     path("offers/<int:pk>/order/", views.order_offer, name="order"),
     path("slots/<int:pk>/book/", views.book_slot, name="book"),
     path("offers/<int:pk>/ask/", views.ask_job, name="ask_job"),
+    path("free-times/<int:pk>/pick/", views.pick_time, name="pick_time"),
     path("jobs/<int:pk>/<str:action>/", views.job_action, name="job_action"),
     path("me/orders/", views.my_orders, name="my_orders"),
     path("me/orders/<str:kind>/<int:pk>/<str:action>/", views.my_order_action, name="my_order_action"),

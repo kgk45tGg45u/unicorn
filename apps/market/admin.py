@@ -5,6 +5,7 @@ from apps.core.admin import ReadOnlyAdmin
 from .models import (
     Booking,
     DemandSignal,
+    FreeTime,
     InputRequest,
     Job,
     Order,
@@ -67,6 +68,11 @@ class WasteRecordAdmin(ReadOnlyAdmin):
 @admin.register(ServiceSlot)
 class ServiceSlotAdmin(ReadOnlyAdmin):
     list_display = ("id", "offer", "provider", "starts_at", "capacity_left", "status")
+
+
+@admin.register(FreeTime)
+class FreeTimeAdmin(ReadOnlyAdmin):
+    list_display = ("id", "offer", "provider", "starts_at", "ends_at", "removed")
 
 
 @admin.register(Job)

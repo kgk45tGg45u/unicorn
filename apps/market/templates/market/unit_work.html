@@ -101,6 +101,22 @@
   </div></div>
 {% empty %}<p class="text-muted">{% translate "No jobs asked for." %}</p>{% endfor %}
 
+{% if free_time_offers %}
+<h2 class="h5 mt-4">{% translate "My free times for jobs" %}</h2>
+<ul class="list-unstyled">
+{% for ft in free_times %}<li class="mb-1">{{ ft.offer.item.name }} · {{ ft.starts_at|date:"D j M Y, H:i" }}–{{ ft.ends_at|date:"H:i" }} · {{ ft.provider.display_name }}{% for t in ft.taken %} <span class="badge text-bg-light border">{% blocktranslate with a=t.starts_at|date:"H:i" h=t.minutes|hours %}booked {{ a }}, {{ h }} h{% endblocktranslate %}</span>{% endfor %}
+  {% if ft.provider == request.member and not ft.taken %}<form class="d-inline" method="post" action="{% url 'market:work_action' unit.slug 'free_time_remove' %}">{% csrf_token %}<input type="hidden" name="id" value="{{ ft.pk }}"><button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Remove" %}</button></form>{% endif %}</li>
+{% empty %}<li class="text-muted">{% translate "No free times marked yet." %}</li>{% endfor %}
+</ul>
+<form method="post" action="{% url 'market:work_action' unit.slug 'free_time_add' %}" class="row g-2 align-items-end mb-4">{% csrf_token %}
+  <div class="col-12 col-md-3"><label class="form-label" for="ft-offer">{% translate "Service" %}</label><select class="form-select" id="ft-offer" name="offer">{% for o in free_time_offers %}<option value="{{ o.pk }}">{{ o.item.name }}</option>{% endfor %}</select></div>
+  <div class="col-6 col-md-3"><label class="form-label" for="ft-start">{% translate "From (date and time)" %}</label><input class="form-control" id="ft-start" name="starts_at" placeholder="2026-12-01 09:00" required></div>
+  <div class="col-6 col-md-2"><label class="form-label" for="ft-end">{% translate "Until" %}</label><input class="form-control" id="ft-end" name="ends" placeholder="15:00" required></div>
+  <div class="col-6 col-md-2"><label class="form-label" for="ft-weeks">{% translate "Every week for" %}</label><input class="form-control" id="ft-weeks" name="weeks" inputmode="numeric" value="1"></div>
+  <div class="col-6 col-md-2"><button class="btn btn-outline-primary w-100" type="submit">{% translate "Mark free time" %}</button></div>
+</form>
+{% endif %}
+
 <h2 class="h5 mt-4">{% translate "Sessions and bookings" %}</h2>
 {% for slot in slots %}
   <div class="card mb-2"><div class="card-body">

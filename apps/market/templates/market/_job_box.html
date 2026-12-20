@@ -25,4 +25,19 @@
       <span class="small text-muted ms-2">{% translate "The provider accepts, or proposes another day or other hours." %}</span></div>
   </form>
   {% endif %}
+  {% if offer.booking_mode == "free_time" %}
+    {% for ft in free_times %}
+    <div class="border-top pt-2 mb-2">
+      <div class="fw-bold small">{{ ft.starts_at|date:"D j M" }} {{ ft.starts_at|date:"H:i" }}–{{ ft.ends_at|date:"H:i" }} · {{ ft.provider.display_name }}{% for t in ft.taken %}<span class="text-muted fw-normal"> · {% blocktranslate with a=t.starts_at|date:"H:i" h=t.minutes|hours %}booked from {{ a }} for {{ h }} h{% endblocktranslate %}</span>{% endfor %}</div>
+      {% if can_buy %}
+      <form method="post" action="{% url 'market:pick_time' ft.pk %}" class="row g-2 align-items-end">{% csrf_token %}
+        <div class="col-4 col-md-2"><label class="form-label" for="st-{{ ft.pk }}">{% translate "Start" %}</label><input class="form-control" id="st-{{ ft.pk }}" name="start" value="{{ ft.starts_at|date:'H:i' }}" required></div>
+        <div class="col-4 col-md-2"><label class="form-label" for="hr-{{ ft.pk }}">{% translate "Hours" %}</label><input class="form-control" id="hr-{{ ft.pk }}" name="hours" type="number" step="0.25" min="{{ job.min }}" max="{{ job.max }}" value="{{ job.min|floatformat:'-2' }}" required></div>
+        <div class="col-12 col-md-5"><label class="form-label" for="nt-{{ ft.pk }}">{% translate "A message (optional)" %}</label><input class="form-control" id="nt-{{ ft.pk }}" name="note" maxlength="500"></div>
+        <div class="col-12 col-md-3"><button class="btn btn-primary w-100" type="submit">{% translate "Book" %}</button></div>
+      </form>
+      {% endif %}
+    </div>
+    {% empty %}<p class="text-muted mb-0">{% translate "The provider has not marked free times in the next 4 weeks." %}</p>{% endfor %}
+  {% endif %}
 {% endif %}
