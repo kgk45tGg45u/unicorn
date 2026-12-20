@@ -625,6 +625,9 @@ def erase_traces(member, old_email=""):
     EmailAddress.objects.filter(user=user).delete()
     Authenticator.objects.filter(user=user).delete()
     Notification.objects.filter(member=member).delete()
+    from apps.market.models import Job
+
+    Job.objects.filter(customer=member).update(note="", dispute_text="")  # their own words (P15.T23)
     Skill.objects.filter(member=member).delete()
     Availability.objects.filter(member=member).delete()
     root = Path(settings.PRIVATE_MEDIA_ROOT)

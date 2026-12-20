@@ -99,6 +99,13 @@ def _review(request, kind, pk):
         if thing.order.buyer_id != request.member.pk:
             raise Http404
         offer, args = thing.offer, {"order_line": thing}
+    elif kind == "job":
+        from .models import Job
+
+        thing = get_object_or_404(Job.objects.select_related("offer__item", "offer__unit"), pk=pk)
+        if thing.customer_id != request.member.pk:
+            raise Http404
+        offer, args = thing.offer, {"job": thing}
     else:
         thing = get_object_or_404(Booking.objects.select_related("slot__offer__item", "slot__offer__unit"), pk=pk)
         if thing.customer_id != request.member.pk:
@@ -129,6 +136,11 @@ def review_line(request, pk):
 @login_required
 def review_booking(request, pk):
     return _review(request, "booking", pk)
+
+
+@login_required
+def review_job(request, pk):
+    return _review(request, "job", pk)
 
 
 @login_required
@@ -274,6 +286,110 @@ def book_slot(request, pk):
     return redirect("market:my_orders")
 
 
+# --- Jobs by the hour (P15.T23) ---
+
+
+def _minutes_from(p, hours_key="hours", minutes_key="minutes"):
+    """Hours typed as 2.5 or as hours and minutes; whole minutes."""
+    from decimal import Decimal, InvalidOperation
+
+    try:
+        hours = Decimal((p.get(hours_key) or "0").replace(",", "."))
+        minutes = int(p.get(minutes_key) or 0)
+    except (InvalidOperation, ValueError):
+        raise services.MarketError(_("Please enter the hours as a number, for example 2.5.")) from None
+    return int(hours * 60) + minutes
+
+
+@assist_allowed("bookings")
+@login_required
+@require_POST
+def ask_job(request, pk):
+    from datetime import date
+
+    from . import hourly
+
+    offer = get_object_or_404(Offer.objects.select_related("item", "unit"), pk=pk)
+    p = request.POST
+    try:
+        wished = date.fromisoformat(p["wished_date"]) if p.get("wished_date") else None
+        hourly.ask_job(
+            request.member,
+            offer,
+            _minutes_from(p),
+            wished_date=wished,
+            wished_time=p.get("wished_time", ""),
+            note=p.get("note", ""),
+            acted_by=getattr(request, "acting_helper", None),
+        )
+    except ValueError as e:
+        messages.error(request, str(e) if isinstance(e, services.MarketError) else _("Please check the day."))
+        return redirect("catalogue:offer", pk=pk)
+    messages.success(request, _("Asked. The UNIQ are held until the job is done; the unit will answer."))
+    return redirect("market:my_orders")
+
+
+CUSTOMER_JOB_ACTIONS = ("cancel", "accept_proposal", "decline_proposal", "confirm", "accept_extra", "dispute")
+PROVIDER_JOB_ACTIONS = ("accept", "propose", "decline", "provider_cancel", "done", "no_show")
+
+
+@login_required
+@require_POST
+def job_action(request, pk, action):
+    from .hourly import (
+        accept_job,
+        answer_proposal,
+        cancel_job,
+        confirm_job,
+        decline_job,
+        dispute_job,
+        no_show_job,
+        propose_job,
+        report_done,
+    )
+    from .models import Job
+
+    job = get_object_or_404(Job.objects.select_related("offer__unit"), pk=pk)
+    member, p = request.member, request.POST
+    if action in CUSTOMER_JOB_ACTIONS:
+        if job.customer_id != member.pk:
+            raise Http404
+        back = redirect("market:my_orders")
+    elif action in PROVIDER_JOB_ACTIONS:
+        if not unit_services.is_worker(member, job.offer.unit):
+            raise Http404
+        back = redirect("market:work", slug=job.offer.unit.slug)
+    else:
+        raise Http404
+    try:
+        if action == "cancel":
+            cancel_job(job, member)
+        elif action in ("accept_proposal", "decline_proposal"):
+            answer_proposal(job, member, action == "accept_proposal")
+        elif action in ("confirm", "accept_extra"):
+            confirm_job(job, member, accept_extra=action == "accept_extra")
+        elif action == "dispute":
+            dispute_job(job, member, p.get("text", ""))
+        elif action == "accept":
+            accept_job(job, member, _when(p.get("starts_at", "")))
+        elif action == "propose":
+            minutes = _minutes_from(p) if (p.get("hours") or p.get("minutes")) else None
+            propose_job(job, member, _when(p.get("starts_at", "")), minutes, p.get("note", ""))
+        elif action == "decline":
+            decline_job(job, member, p.get("reason", ""))
+        elif action == "provider_cancel":
+            cancel_job(job, member)
+        elif action == "done":
+            report_done(job, member, _minutes_from(p))
+        elif action == "no_show":
+            no_show_job(job, member)
+    except services.MarketError as e:
+        messages.error(request, str(e))
+    else:
+        messages.success(request, _("Done."))
+    return back
+
+
 # --- My orders ---
 
 
@@ -297,10 +413,26 @@ def my_orders(request):
     for booking in bookings:
         booking.actions = services.booking_actions(booking)
     standing = StandingOrder.objects.filter(member=member).exclude(status="ended").select_related("offer__item")
+    from . import hourly
+    from .models import Job
+
+    jobs = list(
+        Job.objects.filter(customer=member)
+        .select_related("offer__item", "offer__unit", "provider", "acted_by")
+        .order_by("-created_at", "-id")[:100]
+    )
+    for job in jobs:
+        job.actions = hourly.customer_actions(job)
     return render(
         request,
         "market/my_orders.html",
-        {"lines": lines, "bookings": bookings, "standing": standing, "reasons": services.DISPUTE_REASONS},
+        {
+            "lines": lines,
+            "bookings": bookings,
+            "jobs": jobs,
+            "standing": standing,
+            "reasons": services.DISPUTE_REASONS,
+        },
     )
 
 
@@ -417,10 +549,21 @@ def unit_work(request, slug):
     for slot in slots:
         slot.started = slot.starts_at <= now
     offers = list(Offer.objects.filter(unit=unit, status="active").select_related("item"))
+    from . import hourly
+    from .models import Job
+
+    jobs = list(
+        Job.objects.filter(offer__unit=unit, status__in=["asked", "proposed", "booked", "done", "disputed"])
+        .select_related("offer__item", "customer", "provider")
+        .order_by("starts_at", "created_at")
+    )
+    for job in jobs:
+        job.actions = hourly.provider_actions(job)
     return render(
         request,
         "market/unit_work.html",
         {
+            "jobs": jobs,
             "unit": unit,
             "orders": orders,
             "needs": needs,

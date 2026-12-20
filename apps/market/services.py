@@ -1580,11 +1580,11 @@ def expire_sales():
 # --- Reviews (docs/06 section 6) ---
 
 
-def write_review(member, *, order_line=None, booking=None, stars, text="", as_thanks=False) -> Review:
-    """One review per delivered order line or confirmed booking, by the buyer or customer."""
+def write_review(member, *, order_line=None, booking=None, job=None, stars, text="", as_thanks=False) -> Review:
+    """One review per delivered order line, confirmed booking or confirmed job, by the buyer or customer."""
     from apps.core.hooks import RECOGNITION_HOOK
 
-    if (order_line is None) == (booking is None):
+    if sum(x is not None for x in (order_line, booking, job)) != 1:
         raise MarketError(_("Please choose one order or one booking to review."))
     try:
         stars = int(stars)
@@ -1595,20 +1595,27 @@ def write_review(member, *, order_line=None, booking=None, stars, text="", as_th
     with transaction.atomic():
         if order_line is not None:
             thing = OrderLine.objects.select_related("order", "offer").get(pk=order_line.pk)
-            owner_id, done, offer = thing.order.buyer_id, thing.status == OrderLine.DELIVERED, thing.offer
+            owner_id, offer, key = thing.order.buyer_id, thing.offer, "order_line"
+            done = thing.status == OrderLine.DELIVERED
+        elif job is not None:
+            from .models import Job
+
+            thing = Job.objects.select_related("offer").get(pk=job.pk)
+            owner_id, done, offer, key = thing.customer_id, thing.status == "confirmed", thing.offer, "job"
         else:
             thing = Booking.objects.select_related("slot__offer").get(pk=booking.pk)
-            owner_id, done, offer = thing.customer_id, thing.status == "confirmed", thing.slot.offer
+            owner_id, done, offer, key = thing.customer_id, thing.status == "confirmed", thing.slot.offer, "booking"
         if owner_id != member.pk:
             raise MarketError(_("You can only review what you bought yourself."))
         if not done:
             raise MarketError(_("You can review it once you have received it."))
-        if Review.objects.filter(**({"order_line": thing} if order_line is not None else {"booking": thing})).exists():
+        if Review.objects.filter(**{key: thing}).exists():
             raise MarketError(_("You have already reviewed this."))
         review = Review.objects.create(
             offer=offer,
-            order_line=thing if order_line is not None else None,
-            booking=thing if booking is not None else None,
+            order_line=thing if key == "order_line" else None,
+            booking=thing if key == "booking" else None,
+            job=thing if key == "job" else None,
             author=member,
             stars=stars,
             text=text.strip()[:2000],

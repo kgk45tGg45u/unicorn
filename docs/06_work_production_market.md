@@ -116,6 +116,12 @@ The needs board uses the portfolio to show each member the needs that match thei
 5. On confirmation, the held UNIQ go to Fund 1, and the provider's hours (duration + travel) are created and approved (in a one-person unit at once; otherwise in the council's batch).
 6. **No-show:** if the customer does not come, nothing is paid. The provider can report it; repeated no-shows show on the customer's bookings, visible to providers only.
 
+**Jobs by the hour (owner, 2026-12-20).** A service offer may instead be booked as jobs (docs/04 section 4): the customer chooses the hours within the offer's least and most.
+1. **Asking** (`ask`): the customer gives the hours, a wished day and time of day, and a message. The price of an hour and the part once per job are fixed now (HF-3), and the UNIQ for those hours are held.
+2. **The provider** accepts with a start, proposes another start or other hours (the customer accepts, and the hold follows the hours, or declines), or declines. In a `free_time` offer the customer picks a start in the provider's free times instead, and the job is agreed at once.
+3. **After the start** the provider reports the real hours. **Fewer** than agreed: the customer confirms and pays only those; the rest is released. **More**: the customer accepts the extra (if their UNIQ allow it) or pays only the hours agreed. No answer within 48 hours: confirmed, without the extra. The customer may report a problem instead, as for bookings; the provider may report that the customer was not there.
+4. **On confirmation** the UNIQ go to Fund 1, and the provider's hours (the hours paid plus the travel) are created and approved as for bookings.
+
 **Social services** (care, teaching paid from the tax): the same steps, without a charge. Hours are paid from the social share.
 
 **Switch for later** (`economy.services.pay_rule`, tier `plan`):

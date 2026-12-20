@@ -10,6 +10,8 @@ urlpatterns = [
     path("items/<int:pk>/wait/", views.join_waiting_list, name="wait"),
     path("offers/<int:pk>/order/", views.order_offer, name="order"),
     path("slots/<int:pk>/book/", views.book_slot, name="book"),
+    path("offers/<int:pk>/ask/", views.ask_job, name="ask_job"),
+    path("jobs/<int:pk>/<str:action>/", views.job_action, name="job_action"),
     path("me/orders/", views.my_orders, name="my_orders"),
     path("me/orders/<str:kind>/<int:pk>/<str:action>/", views.my_order_action, name="my_order_action"),
     path("units/<slug:slug>/work/", views.unit_work, name="work"),
@@ -19,5 +21,6 @@ urlpatterns = [
     path("pay/<str:code>/", views.pay, name="pay"),
     path("reviews/line/<int:pk>/", views.review_line, name="review_line"),
     path("reviews/booking/<int:pk>/", views.review_booking, name="review_booking"),
+    path("reviews/job/<int:pk>/", views.review_job, name="review_job"),
     path("units/<slug:slug>/reviews/", views.unit_reviews, name="unit_reviews"),
 ]

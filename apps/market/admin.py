@@ -6,6 +6,7 @@ from .models import (
     Booking,
     DemandSignal,
     InputRequest,
+    Job,
     Order,
     OrderLine,
     PlausibilityRecord,
@@ -66,6 +67,11 @@ class WasteRecordAdmin(ReadOnlyAdmin):
 @admin.register(ServiceSlot)
 class ServiceSlotAdmin(ReadOnlyAdmin):
     list_display = ("id", "offer", "provider", "starts_at", "capacity_left", "status")
+
+
+@admin.register(Job)
+class JobAdmin(ReadOnlyAdmin):
+    list_display = ("id", "offer", "customer", "provider", "minutes", "status", "starts_at")
 
 
 @admin.register(Booking)

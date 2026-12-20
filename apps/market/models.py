@@ -390,6 +390,77 @@ class PlausibilityRecord(models.Model):
         return f"{self.offer} {self.month:%Y-%m} {self.kind}: {self.value}"
 
 
+class Job(models.Model):
+    """A service by the hour (owner, 2026-12-20, P15.T23): the customer chooses the hours, the provider does the work,
+    and the real hours are paid when the customer confirms. Prices are fixed when the job is asked for (HF-3)."""
+
+    acted_by = models.ForeignKey(
+        "members.Member", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )  # the helper, when this was done "on behalf of" the customer (P13.T10)
+
+    STATUSES = [
+        ("asked", _("waiting for the provider")),
+        ("proposed", _("the provider proposes a change")),
+        ("booked", _("agreed")),
+        ("done", _("done: waiting for the customer")),
+        ("confirmed", _("confirmed")),
+        ("disputed", _("a problem was reported")),
+        ("declined", _("declined by the provider")),
+        ("cancelled", _("cancelled")),
+        ("no_show", _("the customer was not there")),
+    ]
+    PARTS_OF_DAY = [
+        ("", _("any time")),
+        ("morning", _("in the morning")),
+        ("afternoon", _("in the afternoon")),
+        ("evening", _("in the evening")),
+    ]
+
+    offer = models.ForeignKey("catalogue.Offer", on_delete=models.PROTECT, related_name="jobs")
+    customer = models.ForeignKey("members.Member", on_delete=models.PROTECT, related_name="jobs_asked")
+    provider = models.ForeignKey(
+        "members.Member", null=True, blank=True, on_delete=models.PROTECT, related_name="jobs_done"
+    )
+    status = models.CharField(max_length=10, choices=STATUSES, default="asked")
+    minutes = models.PositiveIntegerField()  # the hours agreed
+    wished_date = models.DateField(null=True, blank=True)
+    wished_time = models.CharField(max_length=10, choices=PARTS_OF_DAY, blank=True)
+    note = models.CharField(max_length=500, blank=True)  # the customer's message
+    starts_at = models.DateTimeField(null=True, blank=True)  # agreed
+    proposed_minutes = models.PositiveIntegerField(null=True, blank=True)
+    proposed_starts_at = models.DateTimeField(null=True, blank=True)
+    proposal_note = models.CharField(max_length=300, blank=True)
+    travel_minutes = models.PositiveIntegerField(default=0)  # paid to the provider once per job
+    price_per_hour = models.DecimalField(max_digits=18, decimal_places=4)  # fixed when asked (HF-3)
+    price_per_job = models.DecimalField(max_digits=18, decimal_places=4)
+    price_uniq = models.DecimalField(max_digits=18, decimal_places=4)  # for the hours agreed
+    free = models.BooleanField(default=False)  # a social unit's job: nothing is held or charged
+    hold = models.ForeignKey("ledger.Hold", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    real_minutes = models.PositiveIntegerField(null=True, blank=True)  # reported by the provider
+    paid_minutes = models.PositiveIntegerField(null=True, blank=True)  # the hours finally paid
+    charged_uniq = models.DecimalField(max_digits=18, decimal_places=4, null=True, blank=True)
+    hours_entry = models.ForeignKey(
+        "units.HoursEntry", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    dispute_text = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    agreed_at = models.DateTimeField(null=True, blank=True)
+    done_at = models.DateTimeField(null=True, blank=True)
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [models.Index(fields=["customer", "status"]), models.Index(fields=["status", "done_at"])]
+
+    def __str__(self):
+        return f"job {self.pk}: {self.minutes} min of {self.offer.item.name} for {self.customer.number}"
+
+    @property
+    def extra_minutes(self):
+        """Hours reported beyond the hours agreed, which the customer must accept."""
+        return max(0, (self.real_minutes or 0) - self.minutes)
+
+
 class Review(models.Model):
     """What a buyer or customer says about an offer. It goes to the unit's council as feedback and never touches
     prices, pay or the order in which offers are listed (HF-3, HF-10)."""
@@ -397,6 +468,7 @@ class Review(models.Model):
     offer = models.ForeignKey("catalogue.Offer", on_delete=models.PROTECT, related_name="reviews")
     order_line = models.OneToOneField(OrderLine, null=True, blank=True, on_delete=models.PROTECT, related_name="review")
     booking = models.OneToOneField(Booking, null=True, blank=True, on_delete=models.PROTECT, related_name="review")
+    job = models.OneToOneField(Job, null=True, blank=True, on_delete=models.PROTECT, related_name="review")
     author = models.ForeignKey("members.Member", on_delete=models.PROTECT, related_name="reviews")
     stars = models.PositiveSmallIntegerField()
     text = models.TextField(blank=True)
@@ -408,9 +480,10 @@ class Review(models.Model):
         constraints = [
             models.CheckConstraint(condition=models.Q(stars__gte=1, stars__lte=5), name="review_stars_1_to_5"),
             models.CheckConstraint(
-                condition=models.Q(order_line__isnull=False, booking__isnull=True)
-                | models.Q(order_line__isnull=True, booking__isnull=False),
-                name="review_of_one_thing",
+                condition=models.Q(order_line__isnull=False, booking__isnull=True, job__isnull=True)
+                | models.Q(order_line__isnull=True, booking__isnull=False, job__isnull=True)
+                | models.Q(order_line__isnull=True, booking__isnull=True, job__isnull=False),
+                name="review_of_one_thing_or_job",
             ),
         ]
 

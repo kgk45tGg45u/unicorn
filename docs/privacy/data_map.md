@@ -32,7 +32,7 @@ The words in "who sees it": *the member* (about themselves), *confirmers* (rando
 |---|---|---|---|---|---|
 | Hours, approvals, council roles | `units.HoursEntry`, `units.HoursApproval`, `units.UnitMembership`, `units.Responsibility` | pay in UNIQ, the working council | 6(1)(b), 6(1)(c) | kept with the books | the member, the unit's workers |
 | UNIQ accounts and entries | `ledger` (member numbers only) | the open books (HF-7) | 6(1)(c) | kept with the books; the member number stays after deletion | public totals; the member's own account |
-| Orders, bookings, reviews | `market` (member numbers) | buying and selling | 6(1)(b), 6(1)(c) | kept with the books | the member, the selling unit |
+| Orders, bookings, jobs by the hour (with the customer's message), reviews | `market` (member numbers) | buying and selling | 6(1)(b), 6(1)(c) | kept with the books | the member, the selling unit |
 | Tickets, comments, helpful marks, votes as a confirmer | `tickets` | decisions (HF-16) | 6(1)(b) | kept as the record of decisions; shown as "a former member" after deletion | members; the author's display name |
 | Voter records (not the ballot) | `votes` | one person, one vote | 6(1)(b) | kept | the member; the ballot holds no member |
 | Trust events | `tradefund` | the holding limit (HF-11) | 6(1)(b) | until deletion | the member; holders |

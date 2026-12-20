@@ -276,16 +276,23 @@ def _lock_active(hold):
     return hold
 
 
-def capture_hold(hold, reason, kind="purchase"):
-    """Turn a hold into a purchase (member to Fund 1) and close it."""
+def capture_hold(hold, reason, kind="purchase", amount=None):
+    """Turn a hold into a purchase (member to Fund 1) and close it.
+
+    `amount` charges something else than the hold (a job by the hour, P15.T23): less releases the rest; more needs
+    the member's free UNIQ for the difference. The hold is closed either way.
+    """
     from apps.core import audit
 
     with transaction.atomic():
         hold = _lock_active(hold)
+        charge = hold.amount if amount is None else uniq(amount)
+        if charge <= 0:
+            raise LedgerError("A purchase must be more than zero")
         tx = post(
             kind,
             reason,
-            [Leg(hold.account, -hold.amount), Leg(fund1(), hold.amount)],
+            [Leg(hold.account, -charge), Leg(fund1(), charge)],
             ref=(hold.ref_type, hold.ref_id) if hold.ref_type else hold,
             actor_ref=hold.account.member.number,
             capturing_hold=hold,

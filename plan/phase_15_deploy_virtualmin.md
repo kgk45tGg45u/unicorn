@@ -508,7 +508,7 @@ The owner tried staging and found: insurance had to be ticked; units and hours w
 
 ---
 
-### - [ ] P15.T23 — Jobs: asking, accepting, doing, confirming
+### - [x] P15.T23 — Jobs: asking, accepting, doing, confirming
 
 **Read:** docs/06 section 4; docs/11 (2026-12-20, real hours); `market.services` (bookings), `ledger.services` (holds).
 **Files:** `apps/market/` (model `Job`; services; views; the order box; my orders; the unit's Work page; jobs), `apps/ledger/services.py` (`capture_hold` with an amount), reviews, privacy export, admin, the permission matrix, tests

@@ -79,6 +79,8 @@ MATRIX = {
     "market:wait": MEMBER,
     "market:order": MEMBER,
     "market:book": MEMBER,
+    "market:ask_job": MEMBER,
+    "market:job_action": MEMBER,
     "market:my_order_action": MEMBER,
     "market:work_action": MEMBER,
     "market:sell": MEMBER,

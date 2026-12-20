@@ -2,7 +2,7 @@
 {% load i18n market_tags %}
 {% block title %}{% translate "My orders" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "My orders" %}</h1>
+<h1>{% translate "My orders and bookings" %}</h1>
 
 <h2 class="h5 mt-4">{% translate "Products" %}</h2>
 {% for line in lines %}
@@ -60,6 +60,39 @@
   </div></div>
 {% empty %}
   <p class="text-muted">{% translate "You have not booked anything yet." %}</p>
+{% endfor %}
+
+<h2 class="h5 mt-4">{% translate "Jobs by the hour" %}</h2>
+{% for j in jobs %}
+  <div class="card mb-2"><div class="card-body">
+    <div class="d-flex flex-wrap justify-content-between">
+      <div><strong>{{ j.offer.item.name }}</strong> <span class="text-muted">{{ j.offer.unit.name }}</span> · {% blocktranslate with h=j.minutes|hours %}{{ h }} hours{% endblocktranslate %}
+        {% if j.starts_at %} · {{ j.starts_at|date:"D j M Y, H:i" }}{% elif j.wished_date %} · {% blocktranslate with d=j.wished_date|date:"D j M" %}wished: {{ d }}{% endblocktranslate %} {{ j.get_wished_time_display }}{% endif %}</div>
+      <div>{% if j.free %}{% translate "free" %}{% elif j.charged_uniq is not None %}{{ j.charged_uniq|floatformat:2 }} UNIQ{% else %}{{ j.price_uniq|floatformat:2 }} UNIQ {% translate "held" %}{% endif %} · <span class="badge text-bg-secondary">{{ j.get_status_display }}</span></div>
+    </div>
+    {% if j.acted_by %}<div class="small text-muted">{% blocktranslate with helper=j.acted_by.display_name number=j.acted_by.number %}Booked by {{ helper }} ({{ number }}) on your behalf{% endblocktranslate %}</div>{% endif %}
+    {% if j.status == "proposed" %}<div class="small mt-1">{% blocktranslate with h=j.proposed_minutes|hours d=j.proposed_starts_at|date:"D j M Y, H:i" %}The provider proposes {{ h }} hours on {{ d }}.{% endblocktranslate %} {{ j.proposal_note }}</div>{% endif %}
+    {% if j.status == "done" or j.status == "disputed" %}<div class="small mt-1">{% blocktranslate with r=j.real_minutes|hours a=j.minutes|hours %}The provider reports {{ r }} hours (agreed: {{ a }}).{% endblocktranslate %}</div>{% endif %}
+    {% if j.status == "confirmed" %}<div class="small mt-1 text-muted">{% blocktranslate with h=j.paid_minutes|hours %}Paid: {{ h }} hours.{% endblocktranslate %}</div>{% endif %}
+    <div class="d-flex flex-wrap gap-2 mt-2">
+      {% if "accept_proposal" in j.actions %}<form method="post" action="{% url 'market:job_action' j.pk 'accept_proposal' %}">{% csrf_token %}<button class="btn btn-sm btn-primary" type="submit">{% translate "Accept the proposal" %}</button></form>
+      <form method="post" action="{% url 'market:job_action' j.pk 'decline_proposal' %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Decline" %}</button></form>{% endif %}
+      {% if "accept_extra" in j.actions %}<form method="post" action="{% url 'market:job_action' j.pk 'accept_extra' %}">{% csrf_token %}<button class="btn btn-sm btn-primary" type="submit">{% blocktranslate with r=j.real_minutes|hours %}Confirm and pay all {{ r }} hours{% endblocktranslate %}</button></form>
+      <form method="post" action="{% url 'market:job_action' j.pk 'confirm' %}">{% csrf_token %}<button class="btn btn-sm btn-outline-primary" type="submit">{% blocktranslate with a=j.minutes|hours %}Confirm, but pay only the {{ a }} hours agreed{% endblocktranslate %}</button></form>
+      {% elif "confirm" in j.actions %}<form method="post" action="{% url 'market:job_action' j.pk 'confirm' %}">{% csrf_token %}<button class="btn btn-sm btn-primary" type="submit">{% translate "It took place" %}</button></form>{% endif %}
+      {% if "dispute" in j.actions %}
+        <form method="post" action="{% url 'market:job_action' j.pk 'dispute' %}" class="d-flex flex-wrap gap-2">{% csrf_token %}
+          <label class="visually-hidden" for="jtext-{{ j.pk }}">{% translate "A few words" %}</label>
+          <input class="form-control form-control-sm w-auto" id="jtext-{{ j.pk }}" name="text" maxlength="250" placeholder="{% translate 'What went wrong?' %}">
+          <button class="btn btn-sm btn-outline-warning" type="submit">{% translate "Report a problem" %}</button>
+        </form>
+      {% endif %}
+      {% if "cancel" in j.actions %}<form method="post" action="{% url 'market:job_action' j.pk 'cancel' %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Cancel" %}</button></form>{% endif %}
+      {% if "review" in j.actions %}<a class="btn btn-sm btn-outline-primary" href="{% url 'market:review_job' j.pk %}">{% translate "Write a review" %}</a>{% endif %}
+    </div>
+  </div></div>
+{% empty %}
+  <p class="text-muted">{% translate "You have not asked for a job yet." %}</p>
 {% endfor %}
 
 <h2 class="h5 mt-4">{% translate "Standing orders" %}</h2>

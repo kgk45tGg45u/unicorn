@@ -33,6 +33,22 @@ def auto_confirm_booking(payload):
     services.auto_confirm_bookings()
 
 
+@job("market.auto_confirm_jobs")
+def auto_confirm_jobs(payload):
+    """Daily. Safe to run twice: a confirmed job is not confirmed again."""
+    from . import hourly
+
+    hourly.auto_confirm_jobs()
+
+
+@job("market.auto_confirm_job")
+def auto_confirm_job(payload):
+    """Queued when a job is reported done; does nothing if it ran too early."""
+    from . import hourly
+
+    hourly.auto_confirm_jobs()
+
+
 @job("market.standing_orders")
 def standing_orders(payload):
     """Daily. Safe to run twice: after a run, no standing order is due today any more."""

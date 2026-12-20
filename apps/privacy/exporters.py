@@ -31,6 +31,7 @@ TABLES = [
     ("plan.PlanComment", ["member"]),
     ("market.Order", ["buyer"]),
     ("market.Booking", ["customer"]),
+    ("market.Job", ["customer", "provider"]),
     ("market.StandingOrder", ["member"]),
     ("market.Sale", ["buyer", "seller"]),
     ("market.Review", ["author"]),

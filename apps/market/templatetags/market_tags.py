@@ -34,7 +34,20 @@ def offer_order_box(context, offer):
         "can_buy": bool(member) and services.can_buy(member),
         "request": request,
     }
-    if offer.is_service:
+    if offer.is_job:
+        from decimal import Decimal
+
+        from apps.market.models import Job
+
+        low, high = offer.job_min_minutes or 60, offer.job_max_minutes or offer.job_min_minutes or 60
+        box["job"] = {
+            "min": Decimal(low) / 60,
+            "max": Decimal(high) / 60,
+            "free": offer.unit.kind == "social",
+            "parts": Job.PARTS_OF_DAY,
+            "today": services.today().isoformat(),
+        }
+    elif offer.is_service:
         box["slots"] = services.open_slots(offer)
     else:
         box["expected"] = services.expected_date(offer)

@@ -1,0 +1,28 @@
+{% load i18n market_tags %}
+<h2 class="h5" id="order-title">{% translate "Book this job" %}</h2>
+{% if not orderable %}<p class="text-muted mb-0">{% translate "This offer is not available now." %}</p>
+{% else %}
+  <p>{% if job.free %}{% translate "This is a social service: it is free for you." %}{% else %}{% blocktranslate with h=offer.value_total|floatformat:2 %}{{ h }} UNIQ an hour{% endblocktranslate %}{% if offer.value_per_job %} {% blocktranslate with j=offer.value_per_job|floatformat:2 %}+ {{ j }} UNIQ once per job{% endblocktranslate %}{% endif %}. {% translate "The UNIQ for the hours you choose are held until the job is done. You pay only the real hours; more than you chose only if you accept." %}{% endif %}</p>
+  {% if offer.booking_mode == "ask" and can_buy %}
+  <form method="post" action="{% url 'market:ask_job' offer.pk %}" class="row g-2 align-items-end">{% csrf_token %}
+    <div class="col-6 col-md-3">
+      <label class="form-label" for="job-hours">{% blocktranslate with a=offer.job_min_minutes|hours b=offer.job_max_minutes|hours %}How many hours? ({{ a }} to {{ b }}){% endblocktranslate %}</label>
+      <input class="form-control" id="job-hours" name="hours" type="number" step="0.25" min="{{ job.min }}" max="{{ job.max }}" value="{{ job.min|floatformat:'-2' }}" required>
+    </div>
+    <div class="col-6 col-md-3">
+      <label class="form-label" for="job-day">{% translate "Wished day" %}</label>
+      <input class="form-control" id="job-day" name="wished_date" type="date" min="{{ job.today }}">
+    </div>
+    <div class="col-12 col-md-3">
+      <label class="form-label" for="job-time">{% translate "Time of day" %}</label>
+      <select class="form-select" id="job-time" name="wished_time">{% for k, v in job.parts %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+    </div>
+    <div class="col-12">
+      <label class="form-label" for="job-note">{% translate "A message to the provider (optional)" %}</label>
+      <textarea class="form-control" id="job-note" name="note" rows="2" maxlength="500" placeholder="{% translate 'For example: three rooms, no pets; or what is wrong with the computer' %}"></textarea>
+    </div>
+    <div class="col-12"><button class="btn btn-primary" type="submit">{% translate "Ask for this job" %}</button>
+      <span class="small text-muted ms-2">{% translate "The provider accepts, or proposes another day or other hours." %}</span></div>
+  </form>
+  {% endif %}
+{% endif %}
