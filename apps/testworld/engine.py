@@ -61,7 +61,7 @@ class Ctx:
     step: Step
     rng: random.Random
     seconds: float = STEP_SECONDS
-    started: float = field(default_factory=time.monotonic)
+    started: float = field(default_factory=lambda: time.monotonic())  # read when used (tests freeze the clock)
 
     def time_left(self) -> float:
         return self.seconds - (time.monotonic() - self.started)
@@ -237,7 +237,20 @@ def turn(ctx, person):
 
 def behaviours(person) -> list:
     """What a member does in a turn: first what waits for them, then what their kind does."""
-    return []
+    from functools import partial
+
+    from . import work
+
+    shop = partial(
+        work.shopping, appetite={"worker": 0.25, "buyer": 0.6, "civic": 0.3, "holder": 0.3}.get(person.kind, 0)
+    )
+    by_kind = {
+        "worker": [work.worker_initiative, shop],
+        "buyer": [shop, work.worker_initiative],
+        "civic": [shop, work.worker_initiative],
+        "holder": [work.worker_initiative, shop],
+    }
+    return [work.duties, *by_kind.get(person.kind, [])]
 
 
 def world_actions(ctx):

@@ -373,7 +373,7 @@
 
 ---
 
-### - [ ] P15.T14 — The test world: work, services, products, hours
+### - [x] P15.T14 — The test world: work, services, products, hours
 
 **Read:** P03, P04, P05; `apps/market/tests/conftest.py` (the service and product worlds).
 **Files:** `apps/testworld/work.py`, `apps/testworld/trades.py`, tests
