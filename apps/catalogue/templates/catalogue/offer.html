@@ -32,6 +32,11 @@
 <ul>{% for d in declarations %}<li>{% blocktranslate with title=d.guideline.title council=d.guideline.council.name %}We follow the guideline {{ title }} ({{ council }}).{% endblocktranslate %}
   {% include "partials/flag_button.html" with target_type="guideline" target_id=d.pk %}</li>{% endfor %}</ul>
 {% endif %}
+{% if user.is_authenticated and not can_edit %}
+<p class="mt-3"><a class="btn btn-outline-primary" href="{% url 'market:ask_provider' offer.pk %}">{% translate "Ask the provider" %}</a>
+  <span class="small text-muted ms-2">{% translate "A message only you and the unit can read." %}</span></p>
+{% endif %}
+{% if contacts %}<p class="small">{% translate "Contact:" %} {% for name, contact in contacts %}{{ name }}: {{ contact }}{% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
 {% offer_order_box offer %}
 {% offer_reviews offer %}
 {% endblock %}

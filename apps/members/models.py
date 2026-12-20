@@ -68,6 +68,8 @@ class Member(models.Model):
     is_mediator = models.BooleanField(default=False)  # volunteers for the mediator pool (P06.T09)
     suggest_me = models.BooleanField(default=True)  # "Suggest me for questions" (P13.T08)
     email_all_notifications = models.BooleanField(default=False)  # "email me everything" (P06.T02)
+    # Show the contact kept in the private data on my offers, to members only (owner, 2026-12-20, P15.T25)
+    show_offer_contact = models.BooleanField(default=False)
     last_active_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:

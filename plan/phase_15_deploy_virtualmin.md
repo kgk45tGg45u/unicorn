@@ -538,7 +538,7 @@ The owner tried staging and found: insurance had to be ticked; units and hours w
 
 ---
 
-### - [ ] P15.T25 — Messages between a customer and a unit; a contact on offers
+### - [x] P15.T25 — Messages between a customer and a unit; a contact on offers
 
 **Read:** docs/08 (privacy); docs/11 (2026-12-20, contact); `members.MemberPrivate`, `privacy` (export, deletion).
 **Files:** `apps/market/` (`Conversation`, `Message`; views; templates), `apps/members/` (the contact to show, inside the encrypted private data; the switch on the member), `apps/privacy/`, the menu, the permission matrix, tests

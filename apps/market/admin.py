@@ -4,10 +4,12 @@ from apps.core.admin import ReadOnlyAdmin
 
 from .models import (
     Booking,
+    Conversation,
     DemandSignal,
     FreeTime,
     InputRequest,
     Job,
+    Message,
     Order,
     OrderLine,
     PlausibilityRecord,
@@ -68,6 +70,17 @@ class WasteRecordAdmin(ReadOnlyAdmin):
 @admin.register(ServiceSlot)
 class ServiceSlotAdmin(ReadOnlyAdmin):
     list_display = ("id", "offer", "provider", "starts_at", "capacity_left", "status")
+
+
+@admin.register(Conversation)
+class ConversationAdmin(ReadOnlyAdmin):
+    list_display = ("id", "offer", "member", "last_message_at")
+
+
+@admin.register(Message)
+class MessageAdmin(ReadOnlyAdmin):
+    list_display = ("id", "conversation", "author", "created_at")
+    exclude = ("text",)  # private between the member and the unit
 
 
 @admin.register(FreeTime)

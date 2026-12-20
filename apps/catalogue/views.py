@@ -286,9 +286,16 @@ def offer_page(request, pk):
             "tools": offer.tools.select_related("tool_item"),
             "lead_time": services.lead_time_days(offer),
             "can_edit": can_edit,
+            "contacts": _contacts(offer, member),
             "declarations": _declarations(offer),
         },
     )
+
+
+def _contacts(offer, member):
+    from apps.market import conversations
+
+    return conversations.offer_contacts(offer, member)
 
 
 def _declarations(offer):

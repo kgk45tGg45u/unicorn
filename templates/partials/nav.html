@@ -72,6 +72,7 @@
           <ul class="dropdown-menu">
             <li><a class="dropdown-item" href="{% url 'members:my_account' %}">{% translate "My account" %}</a></li>
             <li><a class="dropdown-item" href="{% url 'ledger:my_uniq' %}">{% translate "My UNIQ account" %}</a></li>
+            <li><a class="dropdown-item" href="{% url 'market:my_messages' %}">{% translate "My messages" %}</a></li>
             <li><a class="dropdown-item" href="{% url 'tickets:notifications' %}">{% translate "Notifications" %}</a></li>
             {% if request.real_member %}<li><a class="dropdown-item" href="{% url 'members:assist' %}">{% translate "Helping a member" %}</a></li>{% endif %}
             <li><hr class="dropdown-divider"></li>

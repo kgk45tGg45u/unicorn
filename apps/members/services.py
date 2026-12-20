@@ -80,6 +80,7 @@ PRIVATE_FIELDS = (
     "bic",
     "bank_name",
     "net_hourly_wage_eur",
+    "offer_contact",  # a phone number or email the member chooses to show on their offers (P15.T25)
 )
 MAX_FILE_BYTES = 10 * 1024 * 1024
 ALLOWED_TYPES = {"application/pdf", "image/jpeg", "image/png"}
@@ -204,6 +205,22 @@ def _is_seated_for_licence(viewer, pf) -> bool:
         (payload or {}).get("document_id") == pf.pk or pf.pk in ((payload or {}).get("document_ids") or [])
         for payload in seats
     )
+
+
+def set_offer_contact(member, contact, show):
+    """A phone number or email to show on the member's offers, to members only (owner, 2026-12-20, P15.T25).
+
+    It is kept with the encrypted personal data (HF-14); the switch only says whether to show it.
+    """
+    from apps.core import audit
+
+    contact = (contact or "").strip()[:120]
+    with transaction.atomic():
+        set_private(member, offer_contact=contact)
+        member.show_offer_contact = bool(show and contact)
+        member.save(update_fields=["show_offer_contact"])
+        audit.record(member.number, "member.offer_contact", member, shown=member.show_offer_contact)
+    return member
 
 
 def shred(member) -> None:
@@ -637,11 +654,15 @@ def erase_traces(member, old_email=""):
         pf.save(update_fields=["path"])
     export.delete_files(member)
     DataExport.objects.filter(member=member).delete()
+    from apps.market.models import Message
+
+    Message.objects.filter(author=member).update(text="")  # their own words (P15.T25)
     member.display_name = f"Former member {member.number}"
     member.postcode = ""
     member.public_profile = False
+    member.show_offer_contact = False
     member.deleted = True
-    member.save(update_fields=["display_name", "postcode", "public_profile", "deleted"])
+    member.save(update_fields=["display_name", "postcode", "public_profile", "show_offer_contact", "deleted"])
 
 
 def delete_account(member):

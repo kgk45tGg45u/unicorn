@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "My messages" %} · Unicorn{% endblock %}
+{% block content %}
+<h1>{% translate "My messages" %}</h1>
+<p>{% translate "Your questions to units about their offers, and the questions people asked your units." %}</p>
+<ul class="list-group">
+{% for c in conversations %}
+  <li class="list-group-item"><a href="{% url 'market:conversation' c.pk %}">{{ c.offer.item.name }}</a>
+    <span class="text-muted small">· {% if c.member == request.member %}{{ c.offer.unit.name }}{% else %}{% blocktranslate with name=c.member.display_name unit=c.offer.unit.name %}{{ name }} asks {{ unit }}{% endblocktranslate %}{% endif %}{% if c.last_message_at %} · {{ c.last_message_at|date:"D j M, H:i" }}{% endif %}</span></li>
+{% empty %}<li class="list-group-item text-muted">{% translate "No messages yet. You can ask a provider from any offer in the market." %}</li>{% endfor %}
+</ul>
+{% endblock %}

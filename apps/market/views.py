@@ -424,6 +424,78 @@ def job_action(request, pk, action):
     return back
 
 
+# --- Messages: "Ask the provider" (P15.T25) ---
+
+
+@login_required
+def ask_provider(request, pk):
+    """Start or continue the member's conversation with the unit of this offer."""
+    from apps.core.ratelimit import hit
+
+    from . import conversations
+
+    offer = get_object_or_404(Offer.objects.select_related("item", "unit"), pk=pk)
+    existing = conversations.conversation_for(request.member, offer)
+    if request.method == "POST":
+        limit = get_param_value("security.comments_per_member_per_hour")
+        if not hit(f"messages:{request.member.pk}", limit, 3600):
+            messages.error(request, _("You wrote many messages in the last hour. Please wait a little."))
+            return redirect("catalogue:offer", pk=pk)
+        try:
+            message = conversations.send(request.member, offer=offer, text=request.POST.get("text", ""))
+        except services.MarketError as e:
+            messages.error(request, str(e))
+        else:
+            return redirect("market:conversation", pk=message.conversation_id)
+    elif existing is not None:
+        return redirect("market:conversation", pk=existing.pk)
+    return render(request, "market/ask_provider.html", {"offer": offer})
+
+
+@login_required
+def conversation_page(request, pk):
+    from apps.core.ratelimit import hit
+
+    from . import conversations
+    from .models import Conversation
+
+    conversation = get_object_or_404(Conversation.objects.select_related("offer__item", "offer__unit", "member"), pk=pk)
+    if not conversations.can_read(request.member, conversation):
+        raise Http404
+    if request.method == "POST":
+        limit = get_param_value("security.comments_per_member_per_hour")
+        if not hit(f"messages:{request.member.pk}", limit, 3600):
+            messages.error(request, _("You wrote many messages in the last hour. Please wait a little."))
+        else:
+            try:
+                conversations.send(request.member, conversation=conversation, text=request.POST.get("text", ""))
+            except services.MarketError as e:
+                messages.error(request, str(e))
+        return redirect("market:conversation", pk=pk)
+    return render(
+        request,
+        "market/conversation.html",
+        {
+            "c": conversation,
+            "thread": conversation.messages.select_related("author"),
+            "as_unit": conversation.member_id != request.member.pk,
+        },
+    )
+
+
+@login_required
+def my_messages(request):
+    from . import conversations
+
+    return render(request, "market/my_messages.html", {"conversations": conversations.conversations_of(request.member)})
+
+
+def get_param_value(key):
+    from apps.rules.services import get_param
+
+    return get_param(key)
+
+
 # --- My orders ---
 
 
@@ -584,7 +656,7 @@ def unit_work(request, slug):
         slot.started = slot.starts_at <= now
     offers = list(Offer.objects.filter(unit=unit, status="active").select_related("item"))
     from . import hourly
-    from .models import Job
+    from .models import Conversation, Job
 
     jobs = list(
         Job.objects.filter(offer__unit=unit, status__in=["asked", "proposed", "booked", "done", "disputed"])
@@ -600,6 +672,9 @@ def unit_work(request, slug):
         "market/unit_work.html",
         {
             "jobs": jobs,
+            "conversations": Conversation.objects.filter(offer__unit=unit)
+            .select_related("offer__item", "member")
+            .order_by("-last_message_at")[:20],
             "free_time_offers": free_time_offers,
             "free_times": sorted(free_times, key=lambda ft: ft.starts_at),
             "unit": unit,

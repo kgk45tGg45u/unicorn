@@ -37,6 +37,7 @@ MATRIX = {
     "members:mediator_toggle": LOGIN,  # own setting; mediators are drawn only from verified members
     "members:notify_toggle": LOGIN,
     "members:suggest_toggle": LOGIN,  # own setting
+    "members:offer_contact": LOGIN,  # own setting; shown only to members, only when switched on
     "members:assist_start": MEMBER,
     "members:assist_sign": MEMBER,
     "members:assist_paper": MEMBER,
@@ -81,6 +82,8 @@ MATRIX = {
     "market:book": MEMBER,
     "market:ask_job": MEMBER,
     "market:pick_time": MEMBER,
+    "market:ask_provider": MEMBER,
+    "market:conversation": MEMBER,
     "market:job_action": MEMBER,
     "market:my_order_action": MEMBER,
     "market:work_action": MEMBER,

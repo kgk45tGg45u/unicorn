@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Messages" %} · Unicorn{% endblock %}
+{% block content %}
+<h1>{% blocktranslate with item=c.offer.item.name %}Messages about {{ item }}{% endblocktranslate %}</h1>
+<p class="text-muted">{% if as_unit %}{% blocktranslate with name=c.member.display_name %}With {{ name }}{% endblocktranslate %}{% else %}{% blocktranslate with unit=c.offer.unit.name %}With {{ unit }}{% endblocktranslate %}{% endif %} · <a href="{% url 'catalogue:offer' c.offer.pk %}">{% translate "The offer" %}</a> · <a href="{% url 'market:my_messages' %}">{% translate "All my messages" %}</a></p>
+{% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}
+<div class="mb-3">
+{% for m in thread %}
+  <div class="card mb-2{% if m.author == request.member %} ms-md-5 border-primary{% else %} me-md-5{% endif %}"><div class="card-body py-2">
+    <div class="small text-muted">{{ m.author.display_name }} · {{ m.created_at|date:"D j M, H:i" }}</div>
+    <div>{{ m.text|linebreaksbr }}</div>
+  </div></div>
+{% empty %}<p class="text-muted">{% translate "No messages yet." %}</p>{% endfor %}
+</div>
+<form method="post">{% csrf_token %}
+  <label class="form-label" for="text">{% translate "Write an answer" %}</label>
+  <textarea class="form-control mb-2" id="text" name="text" rows="3" maxlength="2000" required></textarea>
+  <button class="btn btn-primary" type="submit">{% translate "Send" %}</button>
+</form>
+{% endblock %}

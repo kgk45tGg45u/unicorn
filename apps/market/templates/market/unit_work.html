@@ -3,7 +3,11 @@
 {% block title %}{% translate "Work" %} · {{ unit.name }}{% endblock %}
 {% block content %}
 <h1>{{ unit.name }}: {% translate "Work" %}</h1>
-<p><a href="{% url 'units:unit' unit.slug %}">{% translate "Back to the unit" %}</a> · <a href="{% url 'market:sell' %}">{% translate "Sell in person" %}</a></p>
+<p><a href="{% url 'units:unit' unit.slug %}">{% translate "Back to the unit" %}</a> · <a href="{% url 'market:sell' %}">{% translate "Sell in person" %}</a> · <a href="{% url 'market:my_messages' %}">{% translate "Messages" %}</a></p>
+{% if conversations %}
+<h2 class="h5 mt-4">{% translate "Questions from customers" %}</h2>
+<ul class="list-unstyled">{% for c in conversations %}<li><a href="{% url 'market:conversation' c.pk %}">{{ c.offer.item.name }}</a> · {{ c.member.display_name }}{% if c.last_message_at %} · {{ c.last_message_at|date:"D j M, H:i" }}{% endif %}</li>{% endfor %}</ul>
+{% endif %}
 
 <h2 class="h5 mt-4">{% translate "Production orders" %}</h2>
 {% for po in orders %}

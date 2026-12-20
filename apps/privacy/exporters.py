@@ -32,6 +32,8 @@ TABLES = [
     ("market.Order", ["buyer"]),
     ("market.Booking", ["customer"]),
     ("market.Job", ["customer", "provider"]),
+    ("market.Conversation", ["member"]),
+    ("market.Message", ["author"]),
     ("market.StandingOrder", ["member"]),
     ("market.Sale", ["buyer", "seller"]),
     ("market.Review", ["author"]),

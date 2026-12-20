@@ -480,6 +480,38 @@ class Job(models.Model):
         return max(0, (self.real_minutes or 0) - self.minutes)
 
 
+class Conversation(models.Model):
+    """'Ask the provider' (owner, 2026-12-20, P15.T25): messages between one member and the unit of one offer.
+
+    Only the member and the unit's workers read it.
+    """
+
+    offer = models.ForeignKey("catalogue.Offer", on_delete=models.PROTECT, related_name="conversations")
+    member = models.ForeignKey("members.Member", on_delete=models.PROTECT, related_name="conversations")
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_message_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-last_message_at", "-id"]
+        constraints = [models.UniqueConstraint(fields=["offer", "member"], name="one_conversation_per_offer")]
+
+    def __str__(self):
+        return f"conversation {self.pk} about {self.offer}"
+
+
+class Message(models.Model):
+    conversation = models.ForeignKey(Conversation, on_delete=models.PROTECT, related_name="messages")
+    author = models.ForeignKey("members.Member", on_delete=models.PROTECT, related_name="messages_written")
+    text = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+
+    def __str__(self):
+        return f"message {self.pk} in conversation {self.conversation_id}"
+
+
 class Review(models.Model):
     """What a buyer or customer says about an offer. It goes to the unit's council as feedback and never touches
     prices, pay or the order in which offers are listed (HF-3, HF-10)."""

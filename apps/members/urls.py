@@ -12,6 +12,7 @@ urlpatterns = [
     path("contract/", views.contract, name="contract"),
     path("me/mediator/", views.mediator_toggle, name="mediator_toggle"),
     path("me/notify/", views.notify_toggle, name="notify_toggle"),
+    path("me/offer-contact/", views.offer_contact, name="offer_contact"),
     path("me/suggest/", views.suggest_toggle, name="suggest_toggle"),
     path("me/done-for-me/", assist_views.done_for_me, name="done_for_me"),
     path("assist/", assist_views.home, name="assist"),

@@ -44,6 +44,7 @@ def my_account(request):
             "missing": missing,
             "vouches": member.vouches_received.select_related("voucher"),
             "checks": member.checks_received.select_related("helper"),
+            "offer_contact": services.get_private(member).get("offer_contact", ""),
             **_reputation_context(member),
         },
     )
@@ -350,6 +351,15 @@ def suggest_toggle(request):
     from apps.reputation import services as reputation
 
     reputation.set_suggestions(request.member, not request.member.suggest_me)
+    return redirect("members:my_account")
+
+
+@login_required
+@require_POST
+def offer_contact(request):
+    """A phone number or email to show on my offers, to members only (P15.T25)."""
+    services.set_offer_contact(request.member, request.POST.get("contact", ""), bool(request.POST.get("show")))
+    messages.success(request, _("Saved."))
     return redirect("members:my_account")
 
 
