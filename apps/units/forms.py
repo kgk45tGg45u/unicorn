@@ -30,6 +30,26 @@ class OpenUnitForm(forms.Form):
     )
     insurance_confirmed = forms.BooleanField(
         required=False,
-        label=_("The unit is insured"),
-        help_text=_("Services and social units need insurance."),
+        label=_("The work of this unit is insured (optional)"),
+        help_text=_(
+            "Not required. Buyers see on each offer whether it is insured, for example by a liability insurance."
+        ),
     )
+
+
+class UnitProfileForm(forms.ModelForm):
+    class Meta:
+        model = Unit
+        fields = ["name", "description", "town", "postcode", "country", "insurance_confirmed"]
+        labels = {
+            "name": _("Name of the unit"),
+            "description": _("What does the unit do?"),
+            "town": _("Town"),
+            "postcode": _("Postcode"),
+            "country": _("Country (two letters)"),
+            "insurance_confirmed": _("The work of this unit is insured (optional)"),
+        }
+        help_texts = {
+            "insurance_confirmed": _("Not required. Buyers see on each offer whether it is insured."),
+        }
+        widgets = {"description": forms.Textarea(attrs={"rows": 3})}

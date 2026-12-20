@@ -161,7 +161,7 @@ The set-aside is held by the seller as holder (up to their cap; the rest is pass
 | passenger rides | at cost only: the offer is marked "at cost" and has no euro price for outsiders |
 | crafts needing a master craftsman | only under a member with that qualification |
 | meals for sale | the kitchen's registration must be uploaded |
-| every service | liability insurance: a group policy, or the member's own, confirmed at publishing |
+| every service | liability insurance is asked for, never required (owner, 2026-12-20): a group policy, or the member's own; every offer shows buyers whether it is insured |
 
 - **Members receiving means-tested benefits** are warned (docs/06, section 11).
 - **The tax ruling.** The binding tax ruling on UNIQ income and on the trust agreements comes before the start (docs/12).

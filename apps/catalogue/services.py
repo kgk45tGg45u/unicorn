@@ -254,7 +254,9 @@ PUBLISH_HOOKS: list = []
 
 
 def publish_offer(offer, member, approved_by=None):
-    """Check the recipe, the unit's licence and insurance (HF-17) and the plan, then make the offer active.
+    """Check the recipe, the unit's licence (HF-17) and the plan, then make the offer active.
+
+    Insurance is never required (owner, 2026-12-20): the offer page shows buyers the unit's answer.
 
     `approved_by` is an approved ticket: the random confirmers already decided on a red plan check.
     """
@@ -275,8 +277,6 @@ def publish_offer(offer, member, approved_by=None):
                 for w in unit_services.workers(unit)
             ):
                 problems.append(_("This trade needs a licence by law, and nobody in the unit has a verified one."))
-        if (unit.kind in ("service", "social") or offer.item.kind == "service") and not unit.insurance_confirmed:
-            problems.append(_("A service needs insurance. Please confirm the unit's insurance first."))
         if problems:
             raise RecipeBlocked(problems)
         result = plan_check.check(

@@ -211,7 +211,8 @@ def open_unit(ctx, person):
         "postcode": me.postcode,
         "country": me.country,
         "licence_kind_required": "",
-        "insurance_confirmed": "on" if trade.unit_kind != "production" else "",
+        # Insurance is optional (owner, 2026-12-20): most service people say they are insured, some do not.
+        "insurance_confirmed": "on" if trade.unit_kind != "production" and rng.random() < 0.7 else "",
     }
     if person.lazy:
         tries = person.notes.get("unit_tries", 0)
@@ -219,8 +220,6 @@ def open_unit(ctx, person):
             data["description"] = rng.choice(["", trade.item.lower(), "ask me"])
         if rng.random() < 0.3:
             data["postcode"], data["town"] = people.lazy_postcode(me, rng), rng.choice(["", me.town.lower()])
-        if tries == 0 and trade.unit_kind != "production" and rng.random() < 0.4:
-            data["insurance_confirmed"] = ""  # forgets the box; the app says why, and they tick it next time
         person.notes["unit_tries"] = tries + 1
     form = OpenUnitForm(data)
     if not form.is_valid():

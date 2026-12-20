@@ -92,7 +92,7 @@ RULES = (
     HardFrameRule(
         id="HF-17",
         title="The law first",
-        text="Licensed trades are open only to members with a verified licence; services need insurance; taxes are paid; illegal goods are never offered.",
+        text="Licensed trades are open only to members with a verified licence; taxes are paid; illegal goods are never offered. Insurance is asked for, never required, and every offer shows buyers whether it is insured.",
     ),
     HardFrameRule(id="HF-18", title="Donations earn no UNIQ", text="A donation never creates UNIQ for the giver."),
     HardFrameRule(

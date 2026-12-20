@@ -41,13 +41,43 @@ def test_hf17_licensed_trade_needs_verified_licence():
     assert unit.status == "trial"
 
 
-def test_hf17_service_needs_insurance():
+def test_hf17_insurance_is_optional_when_opening():
+    """Owner, 2026-12-20: insurance is asked for, never required; offers show the answer to buyers."""
     a = make_member()
+    service = services.open_unit(a, data(name="Cleaning", kind="service"))
+    social = services.open_unit(a, data(name="Care", kind="social"))
+    assert service.status == social.status == "trial"
+    assert not service.insurance_confirmed
+    assert services.open_unit(a, data(name="Insured", kind="service", insurance_confirmed=True)).insurance_confirmed
+
+
+def test_the_responsible_changes_the_profile_and_others_cannot():
+    a, b = make_member("a@x.org", "Ada"), make_member("b@x.org", "Bo")
+    unit = services.open_unit(a, data(kind="service"))
+    services.update_profile(a, unit, {"town": " Leipzig ", "insurance_confirmed": True, "country": "de"})
+    unit.refresh_from_db()
+    assert (unit.town, unit.insurance_confirmed, unit.country, unit.slug) == ("Leipzig", True, "DE", "corner-bakery")
     with pytest.raises(services.UnitError):
-        services.open_unit(a, data(kind="service"))
+        services.update_profile(b, unit, {"town": "Elsewhere"})
     with pytest.raises(services.UnitError):
-        services.open_unit(a, data(kind="social"))
-    assert services.open_unit(a, data(kind="service", insurance_confirmed=True))
+        services.update_profile(a, unit, {"name": "  "})
+
+
+def test_profile_page(client):
+    a, b = make_member("a@x.org", "Ada"), make_member("b@x.org", "Bo")
+    unit = services.open_unit(a, data(kind="service"))
+    client.force_login(b.user)
+    assert client.get(reverse("units:edit", args=[unit.slug])).status_code == 302
+    client.force_login(a.user)
+    page = client.get(reverse("units:unit", args=[unit.slug])).content.decode()
+    assert "Not insured" in page and reverse("units:edit", args=[unit.slug]) in page
+    r = client.post(
+        reverse("units:edit", args=[unit.slug]),
+        {"name": "Corner Bakery", "description": "Bread", "town": "Halle", "insurance_confirmed": "on"},
+    )
+    assert r.status_code == 302
+    unit.refresh_from_db()
+    assert unit.town == "Halle" and unit.insurance_confirmed
 
 
 def test_hf13_only_verified_members_open_units():
@@ -116,4 +146,4 @@ def test_open_page(client):
     r = client.post(reverse("units:open"), data())
     assert r.status_code == 302 and r["Location"].endswith("/units/corner-bakery/")
     r = client.post(reverse("units:open"), data(name="Clinic", kind="service"))
-    assert r.status_code == 200 and "insurance" in r.content.decode()
+    assert r.status_code == 302  # no insurance needed (owner, 2026-12-20)

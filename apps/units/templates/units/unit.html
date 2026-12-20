@@ -7,6 +7,7 @@
 {% if unit.status_note %}<p class="alert alert-warning">{{ unit.status_note|capfirst }}</p>{% endif %}
 {% if unit.status == "dormant" and is_worker %}<form method="post" action="{% url 'units:reopen' unit.slug %}">{% csrf_token %}<button class="btn btn-primary mb-2" type="submit">{% translate "Reopen this unit" %}</button></form>{% endif %}
 {% if unit.description %}<p>{{ unit.description }}</p>{% endif %}
+<p class="small">{% include "catalogue/_insured.html" with unit=unit %}{% if can_edit %} · <a href="{% url 'units:edit' unit.slug %}">{% translate "Change the unit's profile" %}</a>{% endif %}</p>
 {% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}
 {% if responsible %}<p>{% blocktranslate with name=responsible.member.display_name %}Responsible for now: {{ name }}{% endblocktranslate %}</p>{% endif %}
 {% if i_am_responsible and workers|length > 1 %}

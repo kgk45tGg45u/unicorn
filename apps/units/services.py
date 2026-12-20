@@ -468,8 +468,7 @@ def open_unit(member, data):
         raise UnitError(
             _("This trade needs a licence by law. Add your licence to your portfolio and wait until it is verified.")
         )
-    if kind in ("service", "social") and not data.get("insurance_confirmed"):  # HF-17
-        raise UnitError(_("A service needs insurance. Please confirm that the unit is insured."))
+    # HF-17 (owner, 2026-12-20): insurance is asked for, never required; offers show the answer to buyers.
     result = plan_check.check(
         {
             "type": "open_unit",
@@ -522,6 +521,35 @@ def open_unit(member, data):
         elif result.color == "amber":
             briefs.post_check_unit(unit, member, result)  # it opened at once; random confirmers review it later
         return unit
+
+
+PROFILE_FIELDS = ("name", "description", "town", "postcode", "country", "insurance_confirmed")
+
+
+def update_profile(member, unit, data):
+    """The responsible or a council member changes the unit's profile (docs/06 section 1). The slug stays."""
+    if not member_services.is_verified(member) or not can_edit_unit(member, unit):  # HF-13
+        raise UnitError(_("Only the unit's responsible or its council can change the unit's profile."))
+    changes = {}
+    for key in PROFILE_FIELDS:
+        if key not in data:
+            continue
+        value = data[key]
+        if isinstance(value, str):
+            value = value.strip()
+        if key == "name" and not value:
+            raise UnitError(_("Please give the unit a name."))
+        if key == "country":
+            value = (value or "").upper()
+        if getattr(unit, key) != value:
+            changes[key] = (getattr(unit, key), value)
+            setattr(unit, key, value)
+    if not changes:
+        return unit
+    with transaction.atomic():
+        unit.save(update_fields=list(changes))
+        audit.record(member.number, "unit.profile_changed", unit, fields=sorted(changes))
+    return unit
 
 
 def end_trials(now=None):

@@ -1,0 +1,1 @@
+{% load i18n %}{% if unit.insurance_confirmed %}<span class="badge text-bg-success">{% translate "Insured" %}</span>{% else %}<span class="badge text-bg-light border">{% translate "Not insured" %}</span>{% if not short %} <span class="text-muted">{% translate "The unit does not say that its work is insured." %}</span>{% endif %}{% endif %}

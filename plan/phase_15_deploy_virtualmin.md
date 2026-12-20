@@ -431,7 +431,7 @@
 
 The owner tried staging and found: insurance had to be ticked; units and hours were missing from the menu; his IT unit never reached the market (no page let a unit add an offer); a service's inputs were hard to find; a service could not take a chosen number of hours; and anyone could type in hours that nobody ordered. His decisions are in docs/11 (2026-12-20). Do the tasks in this order.
 
-### - [ ] P15.T18 — Insurance is asked, never required (HF-17 changed by the owner)
+### - [x] P15.T18 — Insurance is asked, never required (HF-17 changed by the owner)
 
 **Read:** docs/01 HF-17; docs/11 (2026-12-20); `units.services.open_unit`, `catalogue.services.publish_offer`.
 **Files:** `docs/01_hard_frame_and_defaults.md`, `apps/rules/hard_frame.py`, `apps/units/` (form, services, a profile page), `apps/catalogue/services.py`, the offer page and card, `apps/testworld/work.py`, docs/05, docs/06, docs/07, tests

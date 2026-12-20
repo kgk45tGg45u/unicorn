@@ -36,6 +36,7 @@ def unit_page(request, slug):
             and (services.responsible(unit) or None) is not None
             and services.responsible(unit).member_id == member.pk,
             "can_join": bool(member) and not is_worker,
+            "can_edit": bool(member) and services.can_edit_unit(member, unit),
             "requests": unit.join_requests.filter(status="open").select_related("member") if can_decide else [],
         },
     )
@@ -179,6 +180,27 @@ def open_unit(request):
                 messages.info(request, _("Your unit is waiting for random confirmers to look at it."))
             return redirect("units:unit", slug=unit.slug)
     return render(request, "units/open.html", {"form": form})
+
+
+@login_required
+def edit_unit(request, slug):
+    """The unit's profile: name, description, place and the insurance answer (P15.T18)."""
+    from .forms import UnitProfileForm
+
+    unit = get_object_or_404(Unit, slug=slug)
+    if not services.can_edit_unit(request.member, unit):
+        messages.error(request, _("Only the unit's responsible or its council can change the unit's profile."))
+        return redirect("units:unit", slug=slug)
+    form = UnitProfileForm(request.POST or None, instance=Unit.objects.get(pk=unit.pk))
+    if request.method == "POST" and form.is_valid():
+        try:
+            services.update_profile(request.member, unit, form.cleaned_data)
+        except services.UnitError as e:
+            form.add_error(None, str(e))
+        else:
+            messages.success(request, _("The unit's profile was saved."))
+            return redirect("units:unit", slug=slug)
+    return render(request, "units/edit.html", {"unit": unit, "form": form})
 
 
 @login_required

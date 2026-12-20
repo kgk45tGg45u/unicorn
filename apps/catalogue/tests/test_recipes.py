@@ -83,17 +83,19 @@ def test_hf15_a_red_plan_check_keeps_the_offer_a_draft(monkeypatch):
     assert offer.status == "draft" and "random confirmers" in offer.status_note
 
 
-def test_hf17_service_offers_need_insurance():
+def test_hf17_insurance_is_optional_and_shown(client):
+    """Owner, 2026-12-20: a service is published without insurance, and buyers see whether it is insured."""
     m = make_member()
     unit = make_unit("cuts", kind="service")
     us.add_first_worker(unit, m)
     cut = services.create_item("Haircut", "service", "service")
     offer = services.create_offer(m, unit, cut, duration_minutes=40, capacity=1)
-    with pytest.raises(services.RecipeBlocked):
-        services.publish_offer(offer, m)
-    unit.insurance_confirmed = True
-    unit.save()
     assert services.publish_offer(offer, m).status == "active"
+    page = client.get(reverse("catalogue:offer", args=[offer.pk])).content.decode()
+    assert "Not insured" in page
+    us.update_profile(m, unit, {"insurance_confirmed": True})
+    page = client.get(reverse("catalogue:offer", args=[offer.pk])).content.decode()
+    assert "Insured" in page and "Not insured" not in page
 
 
 def test_an_unconfirmed_own_free_input_pauses_the_offer_after_two_months():

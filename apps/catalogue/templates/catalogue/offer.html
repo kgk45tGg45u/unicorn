@@ -4,6 +4,7 @@
 {% block content %}
 <h1>{{ offer.item.name }}</h1>
 <p class="text-muted"><a href="{% url 'units:unit' offer.unit.slug %}">{{ offer.unit.name }}</a>{% if offer.unit.town %} · {{ offer.unit.town }}{% endif %} · {% blocktranslate with u=offer.item.uom.name %}per {{ u }}{% endblocktranslate %}</p>
+<p class="small">{% include "catalogue/_insured.html" with unit=offer.unit %}</p>
 {% if offer.status != "active" %}<div class="alert alert-warning">{{ offer.get_status_display }}{% if offer.status_note %}: {{ offer.status_note }}{% endif %}</div>{% endif %}
 <p class="display-6">{{ offer.value_total|floatformat:2 }} UNIQ</p>
 <p>{% blocktranslate with d=offer.value_direct|floatformat:2 i=offer.value_indirect|floatformat:2 %}Direct {{ d }} h + indirect {{ i }} h.{% endblocktranslate %}

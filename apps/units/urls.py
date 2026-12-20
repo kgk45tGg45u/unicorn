@@ -16,6 +16,7 @@ urlpatterns = [
     path("decisions/<int:pk>/vote/", views.decision_vote, name="decision_vote"),
     path("<slug:slug>/decisions/", views.decision_list, name="decisions"),
     path("<slug:slug>/", views.unit_page, name="unit"),
+    path("<slug:slug>/edit/", views.edit_unit, name="edit"),
     path("<slug:slug>/join/", views.request_join, name="join"),
     path("<slug:slug>/rules/", views.rules_page, name="rules"),
     path("<slug:slug>/rules/sign/", views.sign_rules, name="sign_rules"),

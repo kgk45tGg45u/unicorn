@@ -64,6 +64,7 @@ MATRIX = {
     "units:reopen": MEMBER,
     "units:approve": MEMBER,
     "units:leave": MEMBER,
+    "units:edit": MEMBER,
     # --- the catalogue and the market
     "catalogue:join_forces": MEMBER,
     "catalogue:offer_new": MEMBER,

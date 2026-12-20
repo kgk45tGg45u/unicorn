@@ -22,7 +22,7 @@
 - location (address kept private; town and postcode public) and its **cover area** (section 8);
 - workers and council rules;
 - offers and recipes (docs/04);
-- licences and insurance where needed (HF-17);
+- licences where needed (HF-17), and whether its work is insured (asked, never required; every offer shows the answer, owner 2026-12-20);
 - the weekly production plan of a continuous unit.
 
 **Starting services** (the simulation's 14 lighter services, `sectors.seed` without meals, building, transport and machine repair): Unicorn's own coordination; repairs of computers and household goods; personal services (hair, beauty, laundry); teaching and lessons; care and social work; arts and culture; sports and recreation; cleaning, gardening and office help; post and courier; IT services; legal, accounting and advice (licensed members only, docs/07); architecture and engineering; marketing; other professional services (design, photography, translation, veterinary).
@@ -37,7 +37,7 @@
 - the name, kind, mode, trade and town;
 - the cover area;
 - a description;
-- licence and insurance, if needed;
+- licence, if needed, and whether the work is insured (optional);
 - optionally the first offers, and the tools and inputs needed, each with its source (docs/04, section 5).
 
 **The plan check** (`plan.services.check(request)`) returns green, amber or red, with one plain sentence per point. It never rejects on its own (HF-15).
@@ -50,7 +50,7 @@
 | Members' demand nearby (for services) | demand or the needs board shows it | no visible demand yet | |
 | Plan focus | | | |
 
-A unit for an item on the plan's focus list is marked "plan focus" (no colour). Hard-frame checks come before the plan check and do block: a missing licence or missing insurance (HF-17), or an unverified member (HF-13).
+A unit for an item on the plan's focus list is marked "plan focus" (no colour). Hard-frame checks come before the plan check and do block: a missing licence (HF-17), or an unverified member (HF-13). Missing insurance never blocks: buyers see it on the offer (owner, 2026-12-20).
 
 **What happens next:**
 - **Green:** the unit opens at once as `trial`.
@@ -216,6 +216,6 @@ Buying from capitalism (import), selling to outsiders (export), donations and me
 
 - **Members choose what, when and how much they work** (HF-10). Suggestions and the needs board are information only.
 - **No algorithm ranks workers.** Reviews belong to offers, not people, and never reach pay.
-- **Licensed trades** only by members with a verified licence; services need liability insurance (HF-17; docs/07, section 7).
+- **Licensed trades** only by members with a verified licence (HF-17; docs/07, section 7). Insurance is asked for, never required, and shown to buyers (owner, 2026-12-20).
 - **Weekly limit** of Unicorn hours (section 3).
 - **Members who receive benefits** are warned at sign-up and when they pass 15 hours a week: Unicorn income can count against means-tested benefits (legal frame, section 4).

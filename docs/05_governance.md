@@ -216,7 +216,7 @@ The owner: *"tickets that are related to tasks, and confirmation leads to the th
 
 **Opening a unit** (owner: "They can easily open their unit if nothing against it in the budget plan and can start immediately"):
 1. A member fills in the unit form.
-2. The hard-frame checks run (HF-17: licence for licensed trades, insurance for services, nothing illegal).
+2. The hard-frame checks run (HF-17: licence for licensed trades, nothing illegal). Insurance is asked for, never required (owner, 2026-12-20).
 3. The **plan check** runs (docs/06, section 2).
 4. **Green:** the unit opens at once with status `trial` (3 months).
 5. **Amber:** it opens at once, and four random confirmers review it within 14 days. A "no" goes to a panel, which may pause the unit.
