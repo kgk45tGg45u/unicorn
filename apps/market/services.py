@@ -1057,6 +1057,8 @@ def create_slot(provider, offer, starts_at) -> ServiceSlot:
         _need_worker(provider, offer.unit)
         if not offer.is_service or offer.status != "active":
             raise MarketError(_("Sessions can only be offered for an active service."))
+        if offer.is_job:
+            raise MarketError(_("This service is booked as jobs by the hour, not as sessions."))
         if starts_at <= timezone.now():
             raise MarketError(_("A session must be in the future."))
         ends_at = starts_at + timedelta(minutes=offer.duration_minutes)

@@ -19,11 +19,11 @@
   <p class="small text-muted mt-2 mb-0">{% translate "Nothing needed? Then publish it as it is." %}</p>
 </div></div>
 
-<h2 class="h5">{% if offer.is_service %}{% translate "What it uses up, for one session" %}{% else %}{% translate "What it uses up, for one batch" %}{% endif %}</h2>
+<h2 class="h5">{% if offer.is_job %}{% translate "What it uses up, for each hour of work or once per job" %}{% elif offer.is_service %}{% translate "What it uses up, for one session" %}{% else %}{% translate "What it uses up, for one batch" %}{% endif %}</h2>
 <ul class="list-group mb-3">
 {% for r in inputs %}
   <li class="list-group-item d-flex justify-content-between align-items-start">
-    <span>{{ r.quantity_per_batch|floatformat:"-4" }} {{ r.item.uom.name }} {{ r.item.name }} · {{ r.get_source_display }}
+    <span>{{ r.quantity_per_batch|floatformat:"-4" }} {{ r.item.uom.name }} {{ r.item.name }}{% if offer.is_job %} {% if r.per_job %}{% translate "once per job" %}{% else %}{% translate "for each hour" %}{% endif %}{% endif %} · {{ r.get_source_display }}
       {% if r.source == "buy_outside" %}· €{{ r.euro_price_estimate|floatformat:"-4" }} {% translate "each" %}{% endif %}
       {% if r.source == "own_free" and r.provided_by %}· {{ r.provided_by.display_name }}
         {% if r.provided_by == request.member %}<form method="post" action="{% url 'catalogue:confirm_free' r.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary">{% translate "I still provide it" %}</button></form>{% endif %}{% endif %}</span>
@@ -38,6 +38,7 @@
     <input class="form-control" id="in-name" name="name" required hx-get="{% url 'catalogue:item_search' %}" hx-trigger="keyup changed delay:300ms" hx-target="#in-results" autocomplete="off" aria-describedby="in-results">
     <div id="in-results" class="small" aria-live="polite"></div></div>
   <div class="col-6 col-md-2"><label class="form-label" for="in-q">{% translate "How much?" %}</label><input class="form-control" id="in-q" name="quantity" inputmode="decimal" required></div>
+  {% if offer.is_job %}<div class="col-6 col-md-2"><label class="form-label" for="in-per">{% translate "Needed" %}</label><select class="form-select" id="in-per" name="per"><option value="job">{% translate "once per job" %}</option><option value="hour">{% translate "for each hour" %}</option></select></div>{% endif %}
   <div class="col-6 col-md-2"><label class="form-label" for="in-uom">{% translate "Measured in" %}</label><select class="form-select" id="in-uom" name="uom">{% for u in uoms %}<option value="{{ u.code }}">{{ u.name }}</option>{% endfor %}</select></div>
   <div class="col-12 col-md-4"><span class="form-label d-block">{% translate "Where does it come from?" %}</span>
     <div class="form-check"><input class="form-check-input" type="radio" name="source" id="s1" value="unicorn" checked><label class="form-check-label" for="s1">{% translate "Made in Unicorn (by another unit)" %}</label></div>
@@ -68,7 +69,12 @@
 </form>
 
 <h2 class="h5">{% translate "Publish it in the market" %}</h2>
+{% if offer.is_job %}
+<div class="alert alert-secondary">{% blocktranslate with t=preview.total|floatformat:2 d=preview.direct|floatformat:2 i=preview.indirect|floatformat:2 e=preview.euro|floatformat:2 %}With this, an hour would cost about {{ t }} UNIQ ({{ d }} h of your work + {{ i }} h inside what it uses), and €{{ e }} of it is bought from outside.{% endblocktranslate %}
+  {% blocktranslate with j=preview.per_job|floatformat:2 je=preview.euro_per_job|floatformat:2 %}Once per job: {{ j }} UNIQ for travel and what is needed once, and €{{ je }} bought from outside.{% endblocktranslate %}</div>
+{% else %}
 <div class="alert alert-secondary">{% blocktranslate with t=preview.total|floatformat:2 d=preview.direct|floatformat:2 i=preview.indirect|floatformat:2 e=preview.euro|floatformat:2 %}With this, one unit would cost about {{ t }} UNIQ ({{ d }} h direct + {{ i }} h indirect), and €{{ e }} of it is bought from outside.{% endblocktranslate %}</div>
+{% endif %}
 {% if offer.status == "active" %}
 <p>{% translate "This offer is in the market." %}</p>
 {% else %}

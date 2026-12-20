@@ -22,11 +22,7 @@
     {{ form.kind.errors }}
   </fieldset>
   {% for field in form %}{% if field.name != "name" and field.name != "kind" %}
-    <div class="mb-3">
-      <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
-      {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
-      {{ field.errors }}
-    </div>
+    {% include "catalogue/_field.html" %}
   {% endif %}{% endfor %}
   <button class="btn btn-primary" type="submit">{% translate "Next: how it is done" %}</button>
 </form>

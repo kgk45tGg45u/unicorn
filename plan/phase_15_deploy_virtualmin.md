@@ -493,7 +493,7 @@ The owner tried staging and found: insurance had to be ticked; units and hours w
 
 ---
 
-### - [ ] P15.T22 — Services by the hour: job offers with fixed or minimum–maximum hours
+### - [x] P15.T22 — Services by the hour: job offers with fixed or minimum–maximum hours
 
 **Read:** docs/04 sections 3 and 6; docs/06 section 4; docs/11 (2026-12-20); `catalogue.engine`, `catalogue.services.recompute_values`.
 **Files:** `apps/catalogue/` (Offer: `booking_mode`, `job_min_minutes`, `job_max_minutes`, `value_per_job`, `euro_per_job`; OfferInput: `per_job`; engine, forms, templates), `apps/market/templates/market/_offer_card.html`, docs/04, tests

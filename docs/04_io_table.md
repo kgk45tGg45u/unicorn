@@ -60,6 +60,8 @@ A unit fills in **only its own recipes**. Nobody needs to know the whole table. 
 - `place`: at the unit, at the customer, or online.
 - `max_per_week`: how many sessions the providers offer.
 
+**Services by the hour (owner, 2026-12-20).** A service offer is booked in one of three ways (`booking_mode`): `sessions` at set times (as above), `ask` (the customer asks for a job and the provider accepts or proposes another day or other hours) or `free_time` (the customer picks a start in the provider's free times). A job offer is counted **per hour of work** for one customer (`duration_minutes` 60, `capacity` 1). A job takes between `job_min_minutes` and `job_max_minutes` (the same for a fixed job), and the customer chooses the hours. Its recipe rows are needed "for each hour" or "once per job" (`OfferInput.per_job`). The engine puts the hourly rows into the table as usual; after solving it adds **`value_per_job`**: the travel hours (only at the customer's place) and the hours inside the once-per-job inputs, and `euro_per_job` likewise. **A job of h hours costs `h × value_total + value_per_job`.** The once-per-job part is not passed down the chain: an offer that uses a job as its input counts its hours only. A job's hour is never "measured": it is an hour of work by definition.
+
 **Lead time of an order** = the offer's `cycle_days` + the longest lead time of its Unicorn-made inputs that are not in stock + 7 days for buying outside inputs (`market.outside_input_days`) where they are not in stock. The marketplace shows it as the expected delivery date.
 
 ## 5. Inputs and tools: where each comes from

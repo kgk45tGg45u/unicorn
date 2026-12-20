@@ -81,6 +81,7 @@ def offer_start(request, slug):
     if request.method == "POST" and form.is_valid():
         data = form.cleaned_data
         try:
+            booking = data.get("booking") or "sessions"
             item = services.item_for_offer(
                 request.member,
                 unit,
@@ -89,11 +90,13 @@ def offer_start(request, slug):
                 data.get("uom") or "",
                 data.get("description") or "",
                 data.get("shelf_life_days"),
+                per_hour=data["kind"] == "service" and booking in ("ask", "free_time"),
             )
         except services.CatalogueError as e:
             form.add_error(None, str(e))
         else:
-            return redirect(reverse("catalogue:offer_new", args=[unit.slug]) + f"?item={item.pk}")
+            mode = f"&mode={booking}" if item.uom_id == "h" else ""
+            return redirect(reverse("catalogue:offer_new", args=[unit.slug]) + f"?item={item.pk}{mode}")
     return render(request, "catalogue/offer_start.html", {"unit": unit, "form": form})
 
 
@@ -101,14 +104,21 @@ def offer_start(request, slug):
 def offer_new(request, slug):
     from apps.units.models import Unit
 
-    from .forms import ProductOfferForm, ServiceOfferForm
+    from .forms import JobOfferForm, ProductOfferForm, ServiceOfferForm
 
     unit = get_object_or_404(Unit, slug=slug)
     item = get_object_or_404(Item, pk=request.GET.get("item") or request.POST.get("item"))
-    form_class = ProductOfferForm if item.kind == "product" else ServiceOfferForm
-    form = form_class(request.POST or None)
+    by_hour = item.kind == "service" and item.uom_id == "h"  # a service counted per hour is sold as jobs
+    if by_hour:
+        mode = request.GET.get("mode")
+        form = JobOfferForm(request.POST or None, initial={"booking_mode": mode} if mode == "free_time" else None)
+    else:
+        form = (ProductOfferForm if item.kind == "product" else ServiceOfferForm)(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        data = {k: v for k, v in form.cleaned_data.items() if v not in (None, "")}
+        if by_hour:
+            data = form.offer_fields()
+        else:
+            data = {k: v for k, v in form.cleaned_data.items() if v not in (None, "")}
         try:
             template = _union_template(request, item)
             if template is not None:
@@ -127,6 +137,7 @@ def offer_new(request, slug):
         {
             "unit": unit,
             "item": item,
+            "by_hour": by_hour,
             "form": form,
             "templates": _templates_for(item),
             "template_id": _template_id(request),
@@ -175,6 +186,8 @@ def recipe_add_input(request, pk):
             extra["provided_by_id"] = int(p.get("provided_by") or 0) or None
         if p.get("source") == "unicorn" and p.get("preferred_supplier"):
             extra["preferred_supplier_id"] = int(p["preferred_supplier"])
+        if p.get("per") == "job":
+            extra["per_job"] = True
         services.add_input(
             request.member,
             offer,

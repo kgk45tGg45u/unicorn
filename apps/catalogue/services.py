@@ -60,11 +60,11 @@ def get_or_create_placeholder(name, uom, unit):
         return Item.objects.get(name__iexact=name, uom_id=uom_code)
 
 
-def item_for_offer(member, unit, name, kind, uom="", description="", shelf_life_days=None):
+def item_for_offer(member, unit, name, kind, uom="", description="", shelf_life_days=None, per_hour=False):
     """Step 1 of "Add a service or product" (P15.T20): the item the unit will offer.
 
     An item with the same name and unit of measure is used again (each unit then makes its own offer of it);
-    otherwise a new item is made. Services are counted per service for now.
+    otherwise a new item is made. A service is counted per service (sessions) or per hour (jobs, P15.T22).
     """
     if not unit_services.can_edit_unit(member, unit):
         raise CatalogueError(_("Only the unit's responsible or council can change its offers."))
@@ -73,7 +73,10 @@ def item_for_offer(member, unit, name, kind, uom="", description="", shelf_life_
         raise CatalogueError(_("Please say what the unit offers."))
     if kind not in ("product", "service"):
         raise CatalogueError(_("Please choose a product or a service."))
-    uom = "service" if kind == "service" else (uom or "pc")
+    if kind == "service":
+        uom = "h" if per_hour else "service"
+    else:
+        uom = uom or "pc"
     existing = Item.objects.filter(name__iexact=name, uom_id=uom).exclude(status="retired").first()
     if existing is not None:
         if existing.kind != kind:
@@ -93,7 +96,9 @@ def item_for_offer(member, unit, name, kind, uom="", description="", shelf_life_
 
 
 def declared_hours(offer) -> Decimal:
-    """Hours per unit of the item from the recipe (docs/04 section 6)."""
+    """Hours per unit of the item from the recipe (docs/04 section 6). A job: one hour of work per hour sold."""
+    if offer.is_job:
+        return uniq(Decimal(1))  # its travel is paid once per job (`value_per_job`), not for each hour
     if offer.item.kind == "product":
         minutes = (offer.direct_minutes_per_batch or 0) + offer.setup_minutes
         return uniq(Decimal(minutes) / 60 / offer.batch_size)
@@ -112,6 +117,9 @@ OFFER_FIELDS = (
     "travel_minutes",
     "place",
     "max_per_week",
+    "booking_mode",
+    "job_min_minutes",
+    "job_max_minutes",
     "sold_outside",
     "outside_price",
     "outside_currency",
@@ -128,6 +136,14 @@ def _save_offer(offer):
     offer.declared_hours_per_unit = declared_hours(offer)
     offer.save()
     return offer
+
+
+def job_price(offer, minutes) -> Decimal:
+    """What a job of `minutes` costs: the hours times the value of an hour, plus what is needed once per job.
+
+    Computed only from the offer's values (HF-3); the market fixes it on the job when it is asked for.
+    """
+    return uniq(Decimal(minutes) / 60 * offer.value_total + offer.value_per_job)
 
 
 def create_offer(member, unit, item, **data):
@@ -229,6 +245,8 @@ def add_input(member, offer, name, uom, quantity, source, **extra):
         raise CatalogueError(_("The quantity must be above zero."))
     if source not in dict(OfferInput.SOURCES):
         raise CatalogueError(_("Please choose where the input comes from."))
+    if extra.get("per_job") and not offer.is_job:
+        raise CatalogueError(_("Only a job by the hour has inputs needed once per job."))
     from django.utils import timezone
 
     row = OfferInput.objects.create(offer=offer, item=item, quantity_per_batch=quantity, source=source, **extra)
@@ -524,6 +542,8 @@ def _offer_data(offer, hours, q):
         m += float(t.euro_price / t.lifetime_uses * t.uses_per_batch) / q
     inputs = []
     for r in offer.inputs.all():
+        if offer.is_job and r.per_job:
+            continue  # once per job: added after the solve (`value_per_job`), not to the value of an hour
         if r.source == "buy_outside":
             m += float(r.quantity_per_batch * (r.euro_price_estimate or 0)) / q
         elif r.source == "unicorn":
@@ -574,7 +594,7 @@ def recompute_values():
                         changed = True
         data = []
         for o in alive.values():
-            if MEASURED_HOURS_HOOK is not None:
+            if MEASURED_HOURS_HOOK is not None and not o.is_job:  # a job's hour is an hour of work by definition
                 measured = MEASURED_HOURS_HOOK(o)
                 if measured != o.measured_hours_per_unit:
                     o.measured_hours_per_unit = measured
@@ -609,6 +629,8 @@ def recompute_values():
             o.value_indirect = uniq(Decimal(str(res.indirect)))
             o.value_total = uniq(Decimal(str(res.total)))
             o.euro_content = uniq(Decimal(str(res.euro)))
+            if o.is_job:
+                o.value_per_job, o.euro_per_job = _per_job(o, results, weights)
             o.value_basis = basis
             o.values_computed_at = now
             if o.status == "value_error":
@@ -630,12 +652,38 @@ def recompute_values():
         return run
 
 
+def _per_job(offer, results, weights):
+    """A job's travel and its once-per-job inputs, from the values just computed (P15.T22).
+
+    They are added to the job's price, not to the value of its hour: an offer that uses this job as an input
+    counts only its hours.
+    """
+    hours = Decimal(offer.travel_minutes) / 60 if offer.place == "customer" else Decimal(0)
+    euro = Decimal(0)
+    for r in offer.inputs.all():
+        if not r.per_job:
+            continue
+        if r.source == "buy_outside":
+            euro += r.quantity_per_batch * (r.euro_price_estimate or 0)
+        elif r.source == "unicorn":
+            shares = {r.preferred_supplier_id: 1.0} if r.preferred_supplier_id else weights.get(r.item_id, {})
+            for offer_id, share in shares.items():
+                res = results.get(offer_id)
+                if res is None or res.error:
+                    continue
+                hours += r.quantity_per_batch * Decimal(str(res.total * share))
+                euro += r.quantity_per_batch * Decimal(str(res.euro * share))
+    return uniq(hours), uniq(euro)
+
+
 @dataclass
 class Preview:
     direct: Decimal
     indirect: Decimal
     total: Decimal
     euro: Decimal
+    per_job: Decimal = Decimal(0)  # a job: travel and once-per-job inputs
+    euro_per_job: Decimal = Decimal(0)
 
 
 def preview(offer) -> Preview:
@@ -647,9 +695,15 @@ def preview(offer) -> Preview:
         if t.source == "unicorn_owned":
             indirect += t.value_uniq / t.lifetime_uses * t.uses_per_batch / q
             euro += t.euro_price / t.lifetime_uses * t.uses_per_batch / q
+    job_hours = Decimal(offer.travel_minutes) / 60 if offer.is_job and offer.place == "customer" else Decimal(0)
+    job_euro = Decimal(0)
     for r in offer.inputs.all():
+        once = offer.is_job and r.per_job
         if r.source == "buy_outside":
-            euro += r.quantity_per_batch * (r.euro_price_estimate or 0) / q
+            if once:
+                job_euro += r.quantity_per_batch * (r.euro_price_estimate or 0)
+            else:
+                euro += r.quantity_per_batch * (r.euro_price_estimate or 0) / q
         elif r.source == "unicorn":
             if r.preferred_supplier_id:
                 suppliers = [r.preferred_supplier]
@@ -658,9 +712,13 @@ def preview(offer) -> Preview:
             if suppliers:
                 value = sum((s.value_total for s in suppliers), Decimal(0)) / len(suppliers)
                 eur = sum((s.euro_content for s in suppliers), Decimal(0)) / len(suppliers)
-                indirect += r.quantity_per_batch * value / q
-                euro += r.quantity_per_batch * eur / q
-    return Preview(direct, uniq(indirect), uniq(direct + indirect), uniq(euro))
+                if once:
+                    job_hours += r.quantity_per_batch * value
+                    job_euro += r.quantity_per_batch * eur
+                else:
+                    indirect += r.quantity_per_batch * value / q
+                    euro += r.quantity_per_batch * eur / q
+    return Preview(direct, uniq(indirect), uniq(direct + indirect), uniq(euro), uniq(job_hours), uniq(job_euro))
 
 
 # --- Lead time ---

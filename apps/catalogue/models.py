@@ -68,6 +68,11 @@ class Offer(models.Model):
         ("value_error", _("price cannot be computed")),
     ]
     PLACES = [("unit", _("at the unit")), ("customer", _("at the customer's place")), ("online", _("online"))]
+    BOOKING_MODES = [
+        ("sessions", _("sessions at set times")),
+        ("ask", _("the customer asks for a job")),
+        ("free_time", _("the customer picks a free time")),
+    ]
     BASES = [("declared", _("from the recipe")), ("measured", _("measured from the last 3 months"))]
 
     unit = models.ForeignKey("units.Unit", on_delete=models.PROTECT, related_name="offers")
@@ -88,6 +93,11 @@ class Offer(models.Model):
     travel_minutes = models.PositiveIntegerField(default=0)
     place = models.CharField(max_length=10, choices=PLACES, default="unit")
     max_per_week = models.PositiveIntegerField(null=True, blank=True)
+    # services by the hour (owner, 2026-12-20, P15.T22): one hour of work for one customer; a job takes between
+    # the minimum and the maximum (the same for a fixed job), and the customer chooses the hours.
+    booking_mode = models.CharField(max_length=10, choices=BOOKING_MODES, default="sessions")
+    job_min_minutes = models.PositiveIntegerField(null=True, blank=True)
+    job_max_minutes = models.PositiveIntegerField(null=True, blank=True)
 
     advance_share = models.DecimalField(max_digits=5, decimal_places=4, default=0)
     paused_for_euros = models.BooleanField(default=False)  # the trade fund is short of euros (P08.T10)
@@ -105,6 +115,9 @@ class Offer(models.Model):
     value_indirect = models.DecimalField(max_digits=18, decimal_places=4, default=0)
     value_total = models.DecimalField(max_digits=18, decimal_places=4, default=0)
     euro_content = models.DecimalField(max_digits=18, decimal_places=4, default=0)
+    # jobs: travel and once-per-job inputs, added to the job's price (P15.T22)
+    value_per_job = models.DecimalField(max_digits=18, decimal_places=4, default=0)
+    euro_per_job = models.DecimalField(max_digits=18, decimal_places=4, default=0)
     values_computed_at = models.DateTimeField(null=True, blank=True)
     value_basis = models.CharField(max_length=10, choices=BASES, default="declared")
 
@@ -120,6 +133,11 @@ class Offer(models.Model):
     @property
     def is_service(self):
         return self.item.kind == "service"
+
+    @property
+    def is_job(self):
+        """A service sold by the hour: the customer asks for a job, or picks a free time (P15.T22)."""
+        return self.item.kind == "service" and self.booking_mode in ("ask", "free_time")
 
     def clean(self):
         errors = []
@@ -139,6 +157,17 @@ class Offer(models.Model):
                 errors.append(_("A service needs a capacity of at least 1."))
             if self.batch_size or self.min_batch or self.direct_minutes_per_batch or self.setup_minutes:
                 errors.append(_("A service has no batch fields: batch size, setup or working time of a batch."))
+            if self.booking_mode in ("ask", "free_time"):
+                if self.duration_minutes != 60 or self.capacity != 1:
+                    errors.append(_("A job is counted per hour of work for one customer."))
+                if not self.job_min_minutes:
+                    errors.append(_("Please say how many hours a job takes at least."))
+                elif self.job_max_minutes and self.job_max_minutes < self.job_min_minutes:
+                    errors.append(_("The most hours of a job cannot be fewer than the least."))
+            elif self.job_min_minutes or self.job_max_minutes:
+                errors.append(_("Sessions at set times have no hours per job."))
+        if self.item.kind == "product" and self.booking_mode != "sessions":
+            errors.append(_("A product is ordered, not booked."))
         if errors:
             raise ValidationError(errors)
 
@@ -161,6 +190,7 @@ class OfferInput(models.Model):
     currency = models.CharField(max_length=3, default="EUR")
     provided_by = models.ForeignKey("members.Member", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     note = models.CharField(max_length=200, blank=True)
+    per_job = models.BooleanField(default=False)  # a job's input needed once per job, not for each hour (P15.T22)
 
     class Meta:
         ordering = ["id"]

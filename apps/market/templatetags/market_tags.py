@@ -60,6 +60,17 @@ def qty(value):
         return value
 
 
+@register.filter
+def hours(minutes):
+    """Minutes as hours without trailing zeros: 90 becomes 1.5, 120 becomes 2."""
+    from decimal import Decimal
+
+    try:
+        return format((Decimal(int(minutes)) / 60).quantize(Decimal("0.01")).normalize(), "f")
+    except (TypeError, ValueError):
+        return minutes
+
+
 @register.inclusion_tag("market/_waiting_box.html", takes_context=True)
 def waiting_list_box(context, item):
     """'Tell me when it is available', offered when no offer can deliver within 30 days."""

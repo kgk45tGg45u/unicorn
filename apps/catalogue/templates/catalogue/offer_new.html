@@ -5,7 +5,7 @@
 <h1>{% blocktranslate with item=item.name unit=unit.name %}{{ unit }} offers {{ item }}{% endblocktranslate %}</h1>
 <p><a href="{% url 'units:unit' unit.slug %}">{% translate "Back to the unit" %}</a></p>
 {% include "catalogue/_steps.html" with step=2 %}
-<p>{% if item.kind == "service" %}{% translate "How long does one session take, and how many people do you serve at once? Your price is the hours you work, plus the hours inside what the work needs (next step)." %}{% else %}{% translate "How many do you make at once, and how long does it take? Your price is the hours you work, plus the hours inside what the work needs (next step)." %}{% endif %}</p>
+<p>{% if by_hour %}{% translate "A job is paid by the hour: say how many hours a job takes, the least and the most, and the customer chooses. The price of an hour is one UNIQ for your work, plus the hours inside what the work needs (next step)." %}{% elif item.kind == "service" %}{% translate "How long does one session take, and how many people do you serve at once? Your price is the hours you work, plus the hours inside what the work needs (next step)." %}{% else %}{% translate "How many do you make at once, and how long does it take? Your price is the hours you work, plus the hours inside what the work needs (next step)." %}{% endif %}</p>
 {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
 <form method="post" data-bootstrap-fields>{% csrf_token %}
   <input type="hidden" name="item" value="{{ item.pk }}">
@@ -17,7 +17,7 @@
     </select>
     <div class="form-text">{% translate "A template only suggests inputs and tools. It sets no price, and you change anything you like." %}</div></div>
   {% endif %}
-  {% for field in form %}<div class="mb-3"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}</div>{% endfor %}
+  {% for field in form %}{% include "catalogue/_field.html" %}{% endfor %}
   <button class="btn btn-primary" type="submit">{% translate "Next: what it needs" %}</button>
 </form>
 {% endblock %}
