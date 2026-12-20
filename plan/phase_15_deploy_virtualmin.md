@@ -325,7 +325,7 @@
 
 *The owner signed up on staging and could not go on: nobody was there to vouch for him. He asked for an operator who can set things on staging, for verification to be off there, for the fund balances in the admin, and for fake people who live in staging so that Unicorn can be tested. His answers are in docs/11 (2026-12-20). Everything below exists only where staging's `.env` says `UNICORN_STAGING=on`, except the balances page (T12), which only shows numbers.*
 
-### - [ ] P15.T11 — The staging switch, the operator, verification off, verifying by hand
+### - [x] P15.T11 — The staging switch, the operator, verification off, verifying by hand
 
 **Read:** docs/01 HF-13 and HF-16; docs/11 (2026-12-20); `apps/core/middleware.py` (`AdminGateMiddleware`); `apps/members/services.py` (`try_verify`).
 **Files:** `unicorn/settings.py`, `apps/operators/` (new: `StagingState`, services, views, templates, `make_operator` command), `apps/members/services.py`, `apps/core/middleware.py`, `apps/core/launch.py`, tests in `apps/operators/tests/`

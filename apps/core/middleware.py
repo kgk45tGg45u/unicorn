@@ -39,7 +39,9 @@ def has_passkey(user) -> bool:
 
 
 class AdminGateMiddleware:
-    """Only staff with a passkey open the admin. Django's own login page sends people to the normal login."""
+    """Only staff with a passkey open the admin. Django's own login page sends people to the normal login.
+
+    On staging the login code by email is enough (owner's decision of 2026-12-20, docs/11)."""
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -52,7 +54,7 @@ class AdminGateMiddleware:
                 return redirect(f"/accounts/login/?next={prefix}")
             if not user.is_staff or not user.is_active:
                 return self._refused(request, _("This page is only for the people who run Unicorn."))
-            if not has_passkey(user):
+            if not settings.STAGING and not has_passkey(user):
                 return self._refused(
                     request,
                     _("Operators need a passkey to open this page. Please add one under My account, Passkeys."),

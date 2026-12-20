@@ -6,7 +6,8 @@ until someone writes it into the table below and says who may use it. The levels
 - ``public``       anyone, also without an account (the shop, donations);
 - ``public_read``  anyone may read the page; actions inside it need an account (the view checks);
 - ``login``        any logged-in person, also someone who has not been verified yet (their own settings, joining);
-- ``member``       verified members only (HF-13); an unverified person changes nothing.
+- ``member``       verified members only (HF-13); an unverified person changes nothing;
+- ``operator``     staff only: the operators' pages under the admin's secret path (its gate refuses everyone else).
 
 Posts are sent with dummy numbers and empty forms, so a page that is allowed answers with a form or "not found",
 and a page that must refuse answers with a redirect to the login page or "forbidden". What the test looks at is
@@ -26,7 +27,7 @@ from django.urls import URLResolver, get_resolver
 
 from apps.units.tests.conftest import make_member
 
-PUBLIC, PUBLIC_READ, LOGIN, MEMBER = "public", "public_read", "login", "member"
+PUBLIC, PUBLIC_READ, LOGIN, MEMBER, OPERATOR = "public", "public_read", "login", "member", "operator"
 
 MATRIX = {
     # --- members
@@ -99,6 +100,8 @@ MATRIX = {
     "tasks:apply": MEMBER,
     "tasks:task_action": MEMBER,
     "tasks:mandate_action": MEMBER,
+    # --- the operators' pages (staging only, apart from the balances)
+    "operators:staging": OPERATOR,
     # --- the trade fund
     "tradefund:become_holder": MEMBER,
     "tradefund:mine": MEMBER,
@@ -189,7 +192,7 @@ def test_every_post_url_is_in_the_permission_matrix():
     assert not missing, f"These pages accept a POST but are not in MATRIX (say who may use them): {missing}"
     stale = sorted(set(MATRIX) - set(found))
     assert not stale, f"These entries of MATRIX no longer match a page that accepts a POST: {stale}"
-    assert set(MATRIX.values()) <= {PUBLIC, PUBLIC_READ, LOGIN, MEMBER}
+    assert set(MATRIX.values()) <= {PUBLIC, PUBLIC_READ, LOGIN, MEMBER, OPERATOR}
 
 
 class Recorder:
@@ -242,6 +245,9 @@ def test_the_permission_matrix(people):
             where = f"{name} ({url}) as {who}"
             if response.status_code >= 500:
                 problems.append(f"{where}: a server error ({response.status_code})")
+                continue
+            if level == OPERATOR and (not refused(response) or writes):
+                problems.append(f"{where}: only operators may use it, got {response.status_code} {sorted(set(writes))}")
                 continue
             if who == "anonymous" and level in (LOGIN, MEMBER) and not refused(response):
                 problems.append(f"{where}: should be sent to the login page, got {response.status_code}")

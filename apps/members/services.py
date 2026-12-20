@@ -63,6 +63,8 @@ def sign(member, template, method, context=None):
         if template.kind == "membership" and member.joined_at is None:
             member.joined_at = signature.signed_at
             member.save(update_fields=["joined_at"])
+            if verification_waived(member):  # staging only (apps/operators): signing is enough there
+                try_verify(member)
         return signature
 
 
@@ -214,6 +216,15 @@ def shred(member) -> None:
 
 VERIFIED_HOOKS: list = []  # other apps add functions f(member); P02 opens the accounts
 
+# Functions f(member) -> bool. If one says True, a member who signed the contract is verified without vouches or an
+# in-person check. Only `apps.operators` adds one, and it says True only on staging while the operator has switched
+# verification off (owner's decision of 2026-12-20). In production the list's function always says False (HF-13).
+VERIFICATION_WAIVERS: list = []
+
+
+def verification_waived(member) -> bool:
+    return any(waiver(member) for waiver in VERIFICATION_WAIVERS)
+
 
 class IdentityError(ValueError):
     """An identity action is not allowed. The message is plain words for the member."""
@@ -274,9 +285,6 @@ def record_in_person_check(helper, member, seen_on, town):
 
 def try_verify(member) -> bool:
     """Make the member verified once they have enough vouches and, if required, an in-person check."""
-    from django.utils import timezone
-
-    from apps.core import audit
     from apps.rules.services import get_param
 
     from .models import InPersonCheck, Member, Vouch
@@ -285,17 +293,36 @@ def try_verify(member) -> bool:
         member = Member.objects.select_for_update().get(pk=member.pk)
         if member.status != Member.APPLICANT:
             return False
+        if verification_waived(member):  # staging only, see VERIFICATION_WAIVERS
+            if member.joined_at is None:  # the contract makes a member; it is never waived
+                return False
+            make_verified(member, "system", how="staging: verification switched off")
+            return True
         if Vouch.objects.filter(vouchee=member).count() < get_param("membership.vouches_needed"):
             return False
         if get_param("membership.in_person_check") and not InPersonCheck.objects.filter(member=member).exists():
             return False
-        member.status = Member.MEMBER
-        member.verified_at = timezone.now()
-        member.save(update_fields=["status", "verified_at"])
-        audit.record("system", "member.verified", member, number=member.number)
-        for hook in VERIFIED_HOOKS:
-            hook(member)
+        make_verified(member, "system")
     return True
+
+
+def make_verified(member, actor_ref, **why):
+    """Turn a locked applicant into a verified member and open what members have (VERIFIED_HOOKS).
+
+    Callers check the rules first: `try_verify` (HF-13), and on staging the operator's "verify by hand"."""
+    from django.utils import timezone
+
+    from apps.core import audit
+
+    from .models import Member
+
+    member.status = Member.MEMBER
+    member.verified_at = timezone.now()
+    member.save(update_fields=["status", "verified_at"])
+    audit.record(actor_ref, "member.verified", member, number=member.number, **why)
+    for hook in VERIFIED_HOOKS:
+        hook(member)
+    return member
 
 
 def _normalise(kind, value):

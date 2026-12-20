@@ -118,6 +118,7 @@ INSTALLED_APPS = [
     "apps.bodies",
     "apps.reputation",
     "apps.privacy",
+    "apps.operators",
 ]
 
 MIDDLEWARE = [
@@ -250,6 +251,11 @@ CONTENT_SECURITY_POLICY = {
 
 # The admin lives at a secret path and is read-only (CLAUDE.md section 7). Only staff with a passkey get in.
 ADMIN_PATH = env("ADMIN_PATH", default="backoffice").strip("/")
+
+# Staging only (owner's decision of 2026-12-20, docs/11): operators log in without a passkey, can switch new members'
+# verification off, verify people by hand, change defaults directly, and run the test world of fake people.
+# Production's .env never has this line; `launch_check` fails while it is on.
+STAGING = env.bool("UNICORN_STAGING", default=False)
 LOGIN_REDIRECT_URL = "/me/"
 ACCOUNT_SIGNUP_REDIRECT_URL = "/join/"
 

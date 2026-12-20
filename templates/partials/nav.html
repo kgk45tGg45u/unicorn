@@ -20,6 +20,7 @@
         {% if request.real_member %}<li class="nav-item"><a class="nav-link" href="{% url 'members:assist' %}">{% translate "Helping" %}</a></li>{% endif %}
         <li class="nav-item"><a class="nav-link" href="{% url 'ledger:open_books' %}">{% translate "Open books" %}</a></li>
         <li class="nav-item"><a class="nav-link" href="{% url 'rules:index' %}">{% translate "Rules" %}</a></li>
+        {% if ON_STAGING and user.is_staff %}<li class="nav-item"><a class="nav-link" href="{% url 'operators:staging' %}">{% translate "Staging operator" %}</a></li>{% endif %}
       </ul>
       {% if request.member %}
       {% unread_notifications as unread %}

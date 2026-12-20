@@ -1,0 +1,53 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block nav-breadcrumbs %}
+<nav aria-label="{% translate 'Breadcrumbs' %}">
+  <div class="breadcrumbs"><a href="{% url 'admin:index' %}">{% translate "Home" %}</a> &rsaquo; {% translate "Staging operator" %}</div>
+</nav>
+{% endblock %}
+{% block content %}
+<div id="content-main">
+  <p>{% translate "This page exists only on the staging site. Everything you do here is recorded with your member number." %}</p>
+  {% include "operators/_staging_links.html" %}
+
+  <div class="module">
+    <h2>{% translate "New members' verification" %}</h2>
+    {% if verification_off %}
+      <p><strong>{% translate "Off." %}</strong> {% translate "A new member is verified the moment they sign the membership contract. Nobody needs to vouch for them." %}</p>
+      <form method="post">{% csrf_token %}
+        <input type="hidden" name="action" value="verification"><input type="hidden" name="value" value="on">
+        <button type="submit" class="button">{% translate "Switch verification on" %}</button>
+      </form>
+    {% else %}
+      <p><strong>{% translate "On." %}</strong> {% translate "As in the real Unicorn: new members need two vouches and an in-person check. You can still verify people by hand below." %}</p>
+      <form method="post">{% csrf_token %}
+        <input type="hidden" name="action" value="verification"><input type="hidden" name="value" value="off">
+        <button type="submit" class="button">{% translate "Switch verification off" %}</button>
+      </form>
+    {% endif %}
+  </div>
+
+  <div class="module">
+    <h2>{% translate "Waiting to be verified" %}</h2>
+    {% if signed %}
+    <table>
+      <thead><tr><th scope="col">{% translate "Member number" %}</th><th scope="col">{% translate "Name" %}</th><th scope="col">{% translate "Signed the contract" %}</th><th scope="col"><span class="visually-hidden">{% translate "Action" %}</span></th></tr></thead>
+      <tbody>
+      {% for m in signed %}
+        <tr><td>{{ m.number }}</td><td>{{ m.display_name }}</td><td>{{ m.joined_at|date:"Y-m-d H:i" }}</td>
+          <td><form method="post">{% csrf_token %}
+            <input type="hidden" name="action" value="verify"><input type="hidden" name="number" value="{{ m.number }}">
+            <button type="submit" class="button">{% translate "Verify now" %}</button>
+          </form></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <p>{% translate "Nobody who signed the contract is waiting." %}</p>
+    {% endif %}
+    {% if unsigned %}
+      <p>{% blocktranslate count n=unsigned|length %}{{ n }} more person started joining but has not signed the contract yet, so they cannot be verified.{% plural %}{{ n }} more people started joining but have not signed the contract yet, so they cannot be verified.{% endblocktranslate %}</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

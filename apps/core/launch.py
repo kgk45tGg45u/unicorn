@@ -223,6 +223,13 @@ def check_hard_frame_tests():
     return Line(OK, name, "every rule HF-1 to HF-20 has a test")
 
 
+def check_not_staging():
+    name = "Not a staging site"
+    if settings.STAGING:
+        return Line(FAIL, name, "UNICORN_STAGING is on: this is the staging site; production's .env must not have it")
+    return Line(OK, name, "the staging operator's powers are off")
+
+
 def check_deploy_settings():
     from django.core.checks import run_checks
 
@@ -246,6 +253,7 @@ CHECKS = [
     check_rates,
     check_backups,
     check_hard_frame_tests,
+    check_not_staging,
     check_deploy_settings,
 ]
 
