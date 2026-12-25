@@ -9,6 +9,7 @@ from django import forms
 from django.utils.translation import gettext_lazy as _
 
 from apps.core.fields import DurationField
+from apps.units.forms import WHEN_THINGS_ARE_MADE
 from apps.units.models import Unit
 
 from . import offering
@@ -65,6 +66,12 @@ class WhatForm(_Step):
     )
 
 
+class WordsForm(_Step):
+    """The words of an offer that exists (P15.T36)."""
+
+    description = WhatForm.base_fields["description"]
+
+
 class WhereForm(_Step):
     where = forms.ChoiceField(
         widget=forms.RadioSelect,
@@ -78,12 +85,7 @@ class WhereForm(_Step):
         help_text=_("Others see this name in the market. You can offer more things there later."),
     )
     mode = forms.ChoiceField(
-        choices=[
-            ("on_order", _("When somebody orders it")),
-            ("continuous", _("All the time, about the same amount\nFor example a bakery or a kitchen.")),
-            ("seasonal", _("In some months of the year\nFor example on a farm, or for jam.")),
-            ("project", _("Once, until it is finished\nFor example building a workshop.")),
-        ],
+        choices=WHEN_THINGS_ARE_MADE,
         required=False,
         initial="on_order",
         widget=forms.RadioSelect,

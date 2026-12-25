@@ -1,10 +1,11 @@
 {% extends "base.html" %}
-{% load i18n market_tags %}
+{% load i18n market_tags ui_tags %}
 {% block title %}{{ offer.item.name }} · Unicorn{% endblock %}
 {% block content %}
 <h1>{{ offer.item.name }}</h1>
 <p class="text-muted"><a href="{% url 'units:unit' offer.unit.slug %}">{{ offer.unit.name }}</a>{% if offer.unit.town %} · {{ offer.unit.town }}{% endif %} · {% blocktranslate with u=offer.item.uom.name %}per {{ u }}{% endblocktranslate %}</p>
 <p class="small">{% include "catalogue/_insured.html" with unit=offer.unit %}</p>
+{% if can_edit %}<div class="tip">{% icon "pen" %}<p>{% translate "This is your offer." %} <a href="{% url 'catalogue:offer_change' offer.pk %}">{% translate "Change it" %}</a></p></div>{% endif %}
 {% firstof offer.description offer.item.description as words %}{% if words %}<p class="reading ws-pre-line">{{ words }}</p>{% endif %}
 {% if offer.status != "active" %}<div class="alert alert-warning">{{ offer.get_status_display }}{% if offer.status_note %}: {{ offer.status_note }}{% endif %}</div>{% endif %}
 {% if offer.is_job %}
@@ -27,7 +28,7 @@
 
 <h2 class="h5">{% translate "How is this price made?" %}</h2>
 <p>{% translate "The price is the hours of work in this item: the hours the unit works on it directly, plus the hours inside everything used to make it. Everyone's hour counts the same. Nobody sets the price: it is calculated from the recipe, and it changes only when the recipe or its inputs change." %}</p>
-<p><a href="{% url 'catalogue:item' offer.item.pk %}">{% translate "Other units that make this" %}</a>{% if can_edit %} · <a href="{% url 'catalogue:recipe' offer.pk %}">{% translate "Edit the recipe" %}</a>{% endif %}</p>
+<p><a href="{% url 'catalogue:item' offer.item.pk %}">{% translate "Other units that make this" %}</a></p>
 {% if declarations %}
 <h2 class="h5">{% translate "Guidelines this unit follows" %}</h2>
 <ul>{% for d in declarations %}<li>{% blocktranslate with title=d.guideline.title council=d.guideline.council.name %}We follow the guideline {{ title }} ({{ council }}).{% endblocktranslate %}

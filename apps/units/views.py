@@ -251,21 +251,21 @@ def open_unit(request):
 
 @login_required
 def edit_unit(request, slug):
-    """The unit's profile: name, description, place and the insurance answer (P15.T18)."""
+    """The unit's profile: name, description, when it makes things, place and the insurance answer (P15.T18, T36)."""
     from .forms import UnitProfileForm
 
     unit = get_object_or_404(Unit, slug=slug)
     if not services.can_edit_unit(request.member, unit):
-        messages.error(request, _("Only the unit's responsible or its council can change the unit's profile."))
+        messages.error(request, _("Only the people who work here can change this page."))
         return redirect("units:unit", slug=slug)
-    form = UnitProfileForm(request.POST or None, instance=Unit.objects.get(pk=unit.pk))
+    form = UnitProfileForm(request.POST if request.method == "POST" else None, instance=Unit.objects.get(pk=unit.pk))
     if request.method == "POST" and form.is_valid():
         try:
             services.update_profile(request.member, unit, form.cleaned_data)
         except services.UnitError as e:
             form.add_error(None, str(e))
         else:
-            messages.success(request, _("The unit's profile was saved."))
+            messages.success(request, _("It is changed."))
             return redirect("units:unit", slug=slug)
     return render(request, "units/edit.html", {"unit": unit, "form": form})
 

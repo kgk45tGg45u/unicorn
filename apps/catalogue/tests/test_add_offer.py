@@ -42,7 +42,9 @@ def test_an_offer_that_is_not_published_yet_is_finished_from_the_unit_page(clien
     client.post(add, {"name": "USB stick", "source": "unicorn", "often": "each", "quantity": "1", "uom": "pc"})
     assert offer.inputs.count() == 2
     page = client.get(reverse("units:unit", args=[unit.slug])).content.decode()
-    assert "Not in the market yet: finish what it needs and publish it." in page and recipe in page
+    change = reverse("catalogue:offer_change", args=[offer.pk])
+    assert "Not in the market yet: finish what it needs and publish it." in page and change in page
+    assert recipe in client.get(change).content.decode()  # what it needs is one of the answers there
 
     client.post(reverse("catalogue:publish", args=[offer.pk]))
     offer.refresh_from_db()

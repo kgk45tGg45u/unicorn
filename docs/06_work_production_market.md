@@ -161,6 +161,13 @@ The needs board uses the portfolio to show each member the needs that match thei
 
 **Continuous units:** their council sets a weekly production plan (quantity per offer), and members order into it. A plan larger than the week's orders plus the advance share needs a council decision with a reason. It shows on the unsold light if the extra goes unsold.
 
+**Changing an offer** (owner, 2026-12-25): whoever may edit a unit's offers can change an offer that is in the market, and take it out of the market and put it back.
+- The words, the times, the place and the way of booking can change. The item (its name and unit of measure) stays, because other offers and recipes use it.
+- The value engine works out the new price. What is ordered or agreed already keeps its price (HF-3). A job carries its own hours and travel. A session takes them from the offer: so length, seats and place stay as they are while a session has a booking that is not finished, and sessions without a booking follow the change.
+- An offer that is out of the market cannot be ordered. Agreed work is finished and paid. Members with a standing order for it are told, and so are units whose recipe needs it when nobody else makes it.
+- Putting it back checks the recipe, the licence and the plan again, like publishing.
+- A production unit can change its mode (on order, continuous, seasonal, project).
+
 ## 6. The marketplace
 
 - **Search and browse** offers by item, trade, place and kind. Only offers whose cover area reaches the member's address (or pickup point) are shown as orderable.

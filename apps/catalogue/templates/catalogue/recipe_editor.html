@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% load i18n ui_tags %}
 {% block title %}{% blocktranslate with item=offer.item.name %}{{ item }}: what do you need for it?{% endblocktranslate %} · Unicorn{% endblock %}
-{% block back %}<a class="back-link" href="{% url 'units:unit' offer.unit.slug %}">{% icon "back" %}{{ offer.unit.name }}</a>{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'catalogue:offer_change' offer.pk %}">{% icon "back" %}{{ offer.item.name }}</a>{% endblock %}
 {% block content %}
 <h1>{% blocktranslate with item=offer.item.name %}{{ item }}: what do you need for it?{% endblocktranslate %}</h1>
-<p>{% if offer.status == "active" %}{% translate "This offer is in the market." %}{% elif offer.status == "draft" %}{% translate "This offer is not in the market yet." %}{% else %}{{ offer.get_status_display|capfirst }}.{% endif %}{% if offer.status_note %} {{ offer.status_note|capfirst }}.{% endif %} <a href="{% url 'catalogue:offer' offer.pk %}">{% translate "See it as others see it" %}</a></p>
+<p class="reading">{% include "catalogue/offer/_where_it_is.html" %} <a href="{% url 'catalogue:offer' offer.pk %}">{% translate "See it as others see it" %}</a></p>
 {% if problems %}<div class="alert alert-warning"><b>{% translate "Something is still missing:" %}</b><ul class="mb-0">{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
 {% if rows %}<h2 class="h4" id="list">{% translate "Your list" %}</h2>
 <ul class="rows mb-4">
@@ -26,7 +26,7 @@
 
 <h2>{% if offer.status == "active" %}{% translate "The price" %}{% else %}{% translate "The price will be" %}{% endif %}</h2>
 <section class="card offer-card mb-4"><div class="card-body">{% include "catalogue/offer/_price.html" %}</div></section>
-{% if offer.status != "active" and offer.status != "value_error" %}<form method="post" action="{% url 'catalogue:publish' offer.pk %}">{% csrf_token %}<p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit"{% if problems %} disabled{% endif %}>{% translate "Publish" %}</button></p></form>{% endif %}
+{% if offer.status != "active" and offer.status != "value_error" %}<form method="post" action="{% url 'catalogue:publish' offer.pk %}">{% csrf_token %}<p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit"{% if problems %} disabled{% endif %}>{% if offer.status == "draft" %}{% translate "Publish" %}{% else %}{% translate "Put it back into the market" %}{% endif %}</button></p></form>{% endif %}
 
 <details class="more"{% if tools %} open{% endif %}><summary>{% translate "Show more: machines that belong to everyone" %}</summary>
 <p class="reading">{% translate "Some machines belong to all of us together. A small part of the work inside them goes into each thing that is made with them." %}</p>

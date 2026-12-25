@@ -336,6 +336,49 @@ def use_list(draft, template) -> WorkDraft:
     return draft
 
 
+# --- Changing an offer that exists (owner, 2026-12-25, P15.T36) ---
+
+
+def answers_of(offer) -> dict:
+    """The answers of the path as they would be for an offer that exists, to show them and to change them."""
+    answers = {"name": offer.item.name, "description": offer.description or offer.item.description}
+    if not offer.is_service:
+        answers.update(
+            kind="product",
+            uom=offer.item.uom_id,
+            keeps=offer.item.shelf_life_days,
+            go=plain(offer.batch_size),
+            work=offer.direct_minutes_per_batch,
+            days=offer.cycle_days,
+            setup=offer.setup_minutes or None,
+        )
+        if offer.min_batch and offer.min_batch != offer.batch_size:
+            answers["least_go"] = plain(offer.min_batch)
+        return answers
+    answers.update(
+        kind="free" if offer.unit.kind == "social" else "service",
+        booking=offer.booking_mode,
+        place=offer.place,
+        travel=offer.travel_minutes or None,
+    )
+    if offer.is_job:
+        answers.update(least=offer.job_min_minutes, most=offer.job_max_minutes or offer.job_min_minutes)
+    else:
+        answers.update(duration=offer.duration_minutes, people=offer.capacity, a_week=offer.max_per_week)
+    return answers
+
+
+def change(member, offer, answers) -> Offer:
+    """Keep new answers about an offer that exists. Its name, and what it is counted in, belong to the item: they
+    stay, because others offer and need the same item."""
+    fields = offer_fields({**answers_of(offer), **answers})
+    if offer.is_service:  # an answer that was taken away
+        fields.setdefault("max_per_week", None)
+    else:
+        fields.setdefault("min_batch", fields["batch_size"])
+    return services.update_offer(member, offer, **fields)
+
+
 # --- The needed things of an offer that exists ---
 
 

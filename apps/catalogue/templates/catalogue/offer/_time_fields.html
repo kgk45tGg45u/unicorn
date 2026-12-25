@@ -1,0 +1,14 @@
+{% load i18n ui_tags %}  {% if form.least %}
+  {% ask form.least %}
+  {% ask form.most %}
+  <div class="tip">{% icon "bulb" %}<p>{% translate "This is only a guess. Afterwards you write down how long it really took, and that is what counts." %}</p></div>
+  {% elif form.duration %}
+  {% ask form.duration %}
+  {% ask form.people css="short" mode="numeric" %}
+  <details class="more"{% if form.a_week.errors or a.a_week %} open{% endif %}><summary>{% translate "Show more" %}</summary>{% ask form.a_week css="short" mode="numeric" %}</details>
+  {% else %}
+  {% ask form.go css="short" unit=measure mode="decimal" %}
+  {% ask form.work %}
+  {% translate "days" as days_word %}{% ask form.days css="short" unit=days_word mode="numeric" %}
+  <details class="more"{% if form.setup.errors or form.least_go.errors or a.setup or a.least_go %} open{% endif %}><summary>{% translate "Show more" %}</summary>{% ask form.setup %}{% ask form.least_go css="short" unit=measure mode="decimal" %}</details>
+  {% endif %}

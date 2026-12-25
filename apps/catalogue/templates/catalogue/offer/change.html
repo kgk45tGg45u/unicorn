@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load i18n ui_tags catalogue_tags %}
+{% block title %}{% blocktranslate with item=offer.item.name %}Change “{{ item }}”{% endblocktranslate %} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'units:unit' offer.unit.slug %}">{% icon "back" %}{{ offer.unit.name }}</a>{% endblock %}
+{% block content %}
+<h1>{{ offer.item.name }}</h1>
+<p class="reading">{% include "catalogue/offer/_where_it_is.html" %} <a href="{% url 'catalogue:offer' offer.pk %}">{% translate "See it as others see it" %}</a></p>
+{% if problems %}<div class="alert alert-warning"><b>{% translate "Something is still missing:" %}</b><ul class="mb-0">{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
+<h2 class="h4">{% translate "Your answers" %}</h2>
+<dl class="answers">
+  <div><dt>{% translate "Your words" %}</dt><dd>{% if a.description %}{{ a.description|truncatewords:25 }}{% else %}<span class="text-muted">{% translate "nothing yet" %}</span>{% endif %}</dd><dd><a href="{% url 'catalogue:offer_change_part' offer.pk 'words' %}">{% translate "Change" %}<span class="visually-hidden"> {% translate "your words" %}</span></a></dd></div>
+  <div><dt>{% translate "How" %}</dt><dd>{% include "catalogue/offer/_how_words.html" %}</dd><dd>{% if offer.is_service %}<a href="{% url 'catalogue:offer_change_part' offer.pk 'how' %}">{% translate "Change" %}<span class="visually-hidden"> {% translate "how people get it" %}</span></a>{% endif %}</dd></div>
+  <div><dt>{% translate "How long" %}</dt><dd>{% include "catalogue/offer/_time_words.html" %}</dd><dd><a href="{% url 'catalogue:offer_change_part' offer.pk 'time' %}">{% translate "Change" %}<span class="visually-hidden"> {% translate "how long it takes" %}</span></a></dd></div>
+  <div><dt>{% translate "Needed" %}</dt><dd>{% for r in rows %}{{ r.item.name }}{% if not forloop.last %}, {% endif %}{% empty %}{% translate "nothing" %}{% endfor %}</dd><dd><a href="{% url 'catalogue:recipe' offer.pk %}">{% translate "Change" %}<span class="visually-hidden"> {% translate "what you need" %}</span></a></dd></div>
+</dl>
+<p class="reading text-muted">{% translate "The name stays, because other offers use it too." %} <a href="{% url 'catalogue:offer_work' %}?unit={{ offer.unit.slug }}">{% translate "Offer something new" %}</a></p>
+
+<h2>{% if in_market %}{% translate "The price" %}{% else %}{% translate "The price will be" %}{% endif %}</h2>
+<section class="card offer-card mb-4"><div class="card-body">{% include "catalogue/offer/_price.html" %}</div></section>
+
+{% if in_market %}<p class="step-buttons"><a class="btn btn-outline-secondary" href="{% url 'catalogue:offer_take_out' offer.pk %}">{% translate "Take it out of the market" %}</a> <span class="text-muted">{% translate "You can put it back whenever you like." %}</span></p>
+{% elif offer.status != "retired" %}<form method="post" action="{% url 'catalogue:publish' offer.pk %}">{% csrf_token %}<p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit"{% if problems %} disabled{% endif %}>{% if offer.status == "draft" %}{% translate "Publish" %}{% else %}{% translate "Put it back into the market" %}{% endif %}</button></p></form>{% endif %}
+{% endblock %}

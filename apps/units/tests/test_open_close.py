@@ -148,3 +148,28 @@ def test_open_page(client):
     assert r.status_code == 302 and r["Location"].endswith("/units/corner-bakery/")
     r = client.post(reverse("units:open"), data(name="Clinic", kind="service"))
     assert r.status_code == 302  # no insurance needed (owner, 2026-12-20)
+
+
+def test_a_workplace_changes_when_it_makes_things(client, mk):
+    """Owner, 2026-12-25 (P15.T36). Only somebody who makes things is asked; everything else is done on request."""
+    ada = mk()
+    client.force_login(ada.user)
+    bakery = services.open_unit(ada, {"name": "Bakery", "kind": "production", "mode": "on_order"})
+    url = reverse("units:edit", args=[bakery.slug])
+    assert "When do you make things?" in client.get(url).content.decode()
+    data = {"name": "Bakery", "description": "Bread", "mode": "continuous", "postcode": "04177", "country": "DE"}
+    assert client.post(url, data)["Location"] == reverse("units:unit", args=[bakery.slug])
+    bakery.refresh_from_db()
+    assert bakery.mode == "continuous" and bakery.postcode == "04177"
+    assert client.post(url, {**data, "mode": "sometimes"}).status_code == 200  # not one of the answers
+    with pytest.raises(services.UnitError):
+        services.update_profile(ada, bakery, {"mode": "sometimes"})
+    bakery.refresh_from_db()
+    assert bakery.mode == "continuous"
+
+    help_desk = services.open_unit(ada, {"name": "Help desk", "kind": "service", "reason": "people"})
+    url = reverse("units:edit", args=[help_desk.slug])
+    assert "When do you make things?" not in client.get(url).content.decode()
+    assert client.post(url, {"name": "Help desk", "mode": "project"}).status_code == 302
+    help_desk.refresh_from_db()
+    assert help_desk.mode != "project"

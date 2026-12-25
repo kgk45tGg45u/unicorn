@@ -248,6 +248,7 @@ _PLACE_OF = {
     "market:work": WORK, "market:work_action": WORK, "market:sale": WORK, "market:unit_reviews": WORK,
     "units:list": WORK, "units:unit": MARKET, "units:confirm_served": HOME,
     "catalogue:recipe": WORK, "catalogue:change_input": WORK, "catalogue:add_input": WORK,
+    "catalogue:offer_change": WORK, "catalogue:offer_change_part": WORK, "catalogue:offer_take_out": WORK,
     "catalogue:offer_step": WORK, "catalogue:offer_done": WORK, "catalogue:join_forces": WORK,
     "ledger:my_uniq_csv": ME,
 }  # fmt: skip

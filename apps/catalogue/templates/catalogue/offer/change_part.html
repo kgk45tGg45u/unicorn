@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% load i18n ui_tags %}
+{% block title %}{% blocktranslate with item=offer.item.name %}Change “{{ item }}”{% endblocktranslate %} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'catalogue:offer_change' offer.pk %}">{% icon "back" %}{{ offer.item.name }}</a>{% endblock %}
+{% block content %}
+<h1>{% if part == "words" %}{% blocktranslate with what=offer.item.name %}{{ what }}: what do you do exactly?{% endblocktranslate %}{% elif part == "how" %}{% blocktranslate with what=offer.item.name %}{{ what }}: how do people get it?{% endblocktranslate %}{% elif form.go %}{% blocktranslate with what=offer.item.name %}{{ what }}: how do you make it?{% endblocktranslate %}{% else %}{% blocktranslate with what=offer.item.name %}{{ what }}: how long does it take?{% endblocktranslate %}{% endif %}</h1>
+{% for e in form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ e }}</div>{% endfor %}
+<form method="post" novalidate>{% csrf_token %}
+  {% if part == "words" %}{% translate "I cut hedges and mow lawns. I bring my own tools. Taking the cut branches away costs extra time." as words_example %}{% ask form.description example=words_example %}
+  {% elif part == "how" %}{% if form.booking %}{% ask form.booking quiet=True %}{% endif %}
+  {% ask form.place %}
+  {% ask form.travel show_if="place=customer" %}
+  {% else %}{% if measured %}<div class="tip">{% icon "bulb" %}<p>{% translate "Your price follows the time you really needed in the last three months. So a change here does not move it at once." %}</p></div>{% endif %}
+  {% include "catalogue/offer/_time_fields.html" %}{% endif %}
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Keep the change" %}</button><a href="{% url 'catalogue:offer_change' offer.pk %}">{% translate "Cancel" %}</a></p>
+</form>
+{% endblock %}

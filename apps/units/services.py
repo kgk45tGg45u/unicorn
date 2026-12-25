@@ -608,11 +608,12 @@ def open_unit(member, data):
         return unit
 
 
-PROFILE_FIELDS = ("name", "description", "town", "postcode", "country", "insurance_confirmed")
+PROFILE_FIELDS = ("name", "description", "mode", "town", "postcode", "country", "insurance_confirmed")
 
 
 def update_profile(member, unit, data):
-    """The responsible or a council member changes the unit's profile (docs/06 section 1). The slug stays."""
+    """The responsible or a council member changes the unit's profile (docs/06 section 1). The slug stays. `mode`, when
+    a unit makes things, can be changed too (owner, 2026-12-25, P15.T36): what is ordered already is made as planned."""
     if not member_services.is_verified(member) or not can_edit_unit(member, unit):  # HF-13
         raise UnitError(_("Only the unit's responsible or its council can change the unit's profile."))
     changes = {}
@@ -626,6 +627,8 @@ def update_profile(member, unit, data):
             raise UnitError(_("Please give the unit a name."))
         if key == "country":
             value = (value or "").upper()
+        if key == "mode" and value not in dict(Unit.MODES):
+            raise UnitError(_("Please choose when you make things."))
         if getattr(unit, key) != value:
             changes[key] = (getattr(unit, key), value)
             setattr(unit, key, value)

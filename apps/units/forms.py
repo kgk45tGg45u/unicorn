@@ -1,11 +1,20 @@
 from django import forms
 from django.utils.translation import gettext_lazy as _
 
+from apps.core import countries
 from apps.core.fields import DurationField
 from apps.members.models import Licence
 
 from .models import Unit
 from .services import today
+
+# When a workplace makes things, in everyday words (Unit.MODES)
+WHEN_THINGS_ARE_MADE = [
+    ("on_order", _("When somebody orders it")),
+    ("continuous", _("All the time, about the same amount\nFor example a bakery or a kitchen.")),
+    ("seasonal", _("In some months of the year\nFor example on a farm, or for jam.")),
+    ("project", _("Once, until it is finished\nFor example building a workshop.")),
+]
 
 
 class OpenUnitForm(forms.Form):
@@ -103,21 +112,39 @@ class PeopleWantedForm(forms.Form):
 
 
 class UnitProfileForm(forms.ModelForm):
+    country = forms.ChoiceField(label=_("In which country is it?"), required=False)
+
     class Meta:
         model = Unit
-        fields = ["name", "description", "town", "postcode", "country", "insurance_confirmed"]
+        fields = ["name", "description", "mode", "postcode", "town", "country", "insurance_confirmed"]
         labels = {
-            "name": _("Name of the unit"),
-            "description": _("What does the unit do?"),
-            "town": _("Town"),
-            "postcode": _("Postcode"),
-            "country": _("Country (two letters)"),
-            "insurance_confirmed": _("The work of this unit is insured (optional)"),
+            "name": _("What is your workplace called?"),
+            "description": _("What do you do there?"),
+            "mode": _("When do you make things?"),
+            "postcode": _("The postcode of your workplace"),
+            "town": _("The town"),
+            "insurance_confirmed": _("Our work is insured"),
         }
         help_texts = {
-            "insurance_confirmed": _("Not required. Buyers see on each offer whether it is insured."),
+            "name": _("Others see this name in the market."),
+            "description": _("A few sentences for people who do not know you yet."),
+            "postcode": _("So that people nearby find you. Others see the town, never your street."),
+            "insurance_confirmed": _(
+                "If something breaks or somebody gets hurt, an insurance pays. You do not need one. People see your "
+                "answer next to what you offer."
+            ),
         }
-        widgets = {"description": forms.Textarea(attrs={"rows": 3})}
+        widgets = {"description": forms.Textarea(attrs={"rows": 4}), "mode": forms.RadioSelect}
+        error_messages = {"name": {"required": _("Please give your workplace a name.")}}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["country"].choices = countries.country_choices()
+        self.initial["country"] = self.initial.get("country") or "DE"
+        if self.instance.kind == "production":  # everything else is done when somebody asks for it (P15.T36)
+            self.fields["mode"].choices = WHEN_THINGS_ARE_MADE
+        else:
+            del self.fields["mode"]
 
 
 class HandHoursForm(forms.Form):

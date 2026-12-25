@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Take it out of the market" %} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'catalogue:offer_change' offer.pk %}">{% icon "back" %}{{ offer.item.name }}</a>{% endblock %}
+{% block content %}
+<h1>{% blocktranslate with what=offer.item.name %}Take “{{ what }}” out of the market?{% endblocktranslate %}</h1>
+<p class="lead reading">{% translate "Then nobody can order it any more. You can put it back whenever you like." %}</p>
+{% if still_open %}<div class="tip">{% icon "bulb" %}<p>{% blocktranslate with things=still_open|join:", " %}What is agreed already stays: {{ things }}. Please finish that, and you get your UNIQ for it as always.{% endblocktranslate %}</p></div>{% endif %}
+{% if needed_by %}<div class="tip">{% icon "people" %}<p>{% blocktranslate with names=needed_by|join:", " %}{{ names }} cannot work without it: nobody else in Unicorn makes it. They get a message, so that they can look for it somewhere else.{% endblocktranslate %}</p></div>{% endif %}
+<form method="post">{% csrf_token %}<p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Take it out" %}</button><a href="{% url 'catalogue:offer_change' offer.pk %}">{% translate "No, leave it there" %}</a></p></form>
+{% endblock %}

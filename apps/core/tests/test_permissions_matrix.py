@@ -74,6 +74,8 @@ MATRIX = {
     "catalogue:join_forces": MEMBER,
     "catalogue:offer_step": LOGIN,  # applicants prepare their work; only members can publish it (the view checks)
     "catalogue:offer_again": LOGIN,  # their own answers
+    "catalogue:offer_change_part": MEMBER,
+    "catalogue:offer_take_out": MEMBER,
     "catalogue:add_input": MEMBER,
     "catalogue:add_tool": MEMBER,
     "catalogue:remove_row": MEMBER,

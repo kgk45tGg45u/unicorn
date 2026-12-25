@@ -9,13 +9,14 @@ class MarketConfig(AppConfig):
     def ready(self):
         from apps.core.management.commands import daily
 
-        from . import hourly, jobs, measure, needs, services, supplies, to_enter, waiting  # noqa: F401
+        from . import agreed, hourly, jobs, measure, needs, services, supplies, to_enter, waiting  # noqa: F401
 
         measure.register()
         needs.register()
         supplies.register()
         waiting.register()
         to_enter.register()
+        agreed.register()
 
         for entry in (
             ("market.write_offs", {}),

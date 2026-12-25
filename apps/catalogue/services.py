@@ -166,16 +166,83 @@ def create_offer(member, unit, item, **data):
     return offer
 
 
+# The market adds its own to these three, so that the catalogue never imports it (P15.T36):
+CHANGE_CHECKS: list = []  # (offer, the names of the changed fields) -> sentences that say why it cannot change now
+CHANGED_HOOKS: list = []  # (offer, the names of the changed fields), called when the change is saved
+TAKEN_OUT_HOOKS: list = []  # (offer), called when it leaves the market
+
+
 def update_offer(member, offer, **data):
-    if not unit_services.can_edit_unit(member, offer.unit):
-        raise CatalogueError(_("Only the unit's responsible or council can change its offers."))
-    for key, value in data.items():
-        if key not in OFFER_FIELDS:
-            raise CatalogueError(_("Unknown field: %(name)s") % {"name": key})
-        setattr(offer, key, value)
+    """Change an offer's words, times, place or way of booking (owner, 2026-12-25, P15.T36). The price is worked out
+    again from the new recipe; what is ordered or agreed already keeps its own price (HF-3)."""
+    _need_editor(member, offer)
+    unknown = [key for key in data if key not in OFFER_FIELDS]
+    if unknown:
+        raise CatalogueError(_("Unknown field: %(name)s") % {"name": unknown[0]})
+    changed = sorted(key for key, value in data.items() if getattr(offer, key) != value)
+    if not changed:
+        return offer
     with transaction.atomic():
+        Offer.objects.select_for_update().get(pk=offer.pk)
+        for check in CHANGE_CHECKS:
+            for problem in check(offer, changed):
+                raise CatalogueError(problem)
+        for key in changed:
+            setattr(offer, key, data[key])
         _save_offer(offer)
-        audit.record(member.number, "offer.updated", offer)
+        audit.record(member.number, "offer.updated", offer, fields=changed)
+        for hook in CHANGED_HOOKS:
+            hook(offer, changed)
+        if offer.status in ("active", "value_error"):
+            request_recompute()
+    return offer
+
+
+def in_market(offer) -> bool:
+    """Whether it stands in the market, or would again by itself (its price is missing, or the euros are short)."""
+    return offer.status in ("active", "value_error") or offer.paused_for_euros
+
+
+def who_needs(offer) -> list:
+    """What other workplaces make with this, as far as nobody else in Unicorn would do it for them."""
+    rows = (
+        OfferInput.objects.filter(source="unicorn", item=offer.item, offer__status__in=["active", "value_error"])
+        .exclude(offer__unit=offer.unit)
+        .select_related("offer__unit", "offer__item")
+    )
+    if active_offers_of(offer.item).exclude(pk=offer.pk).exists():
+        rows = rows.filter(preferred_supplier=offer)
+    return list(rows)
+
+
+def take_out(member, offer) -> Offer:
+    """Take an offer out of the market (owner, 2026-12-25, P15.T36): nobody can order it any more. What is agreed is
+    still done and paid. `publish_offer` puts it back and checks everything again."""
+    from django.urls import reverse
+
+    from apps.core.notify import notify
+
+    _need_editor(member, offer)
+    with transaction.atomic():
+        offer = Offer.objects.select_for_update().select_related("item", "unit").get(pk=offer.pk)
+        if not in_market(offer):
+            raise CatalogueError(_("This offer is not in the market."))
+        offer.status, offer.paused_for_euros = "paused", False
+        offer.status_note = _("taken out of the market for now")
+        offer.save(update_fields=["status", "paused_for_euros", "status_note"])
+        audit.record(member.number, "offer.taken_out", offer)
+        for hook in TAKEN_OUT_HOOKS:
+            hook(offer)
+        for row in who_needs(offer):
+            text = _(
+                "Nobody in Unicorn makes %(what)s for now, and you need it for “%(offer)s”. Please say where you get "
+                "it from now on."
+            ) % {"what": offer.item.name, "offer": row.offer.item.name}
+            url = reverse("catalogue:recipe", args=[row.offer_id])
+            for w in unit_services.workers(row.offer.unit):
+                if unit_services.can_edit_unit(w.member, row.offer.unit):
+                    notify(w.member, text, url, email=True)
+        request_recompute()
     return offer
 
 
@@ -796,8 +863,10 @@ def preview(offer, inputs=None) -> Preview:
     """What the recipe would cost, one level deep, using today's values of the inputs' offers.
 
     `inputs`: the rows of a recipe that is not saved yet ("Offer my work", P15.T33); it has no tools of its own.
+    The hours that the work really took in the last months count, if they are known, as in `recompute_values`.
     """
-    direct = declared_hours(offer)
+    measured = None if offer.is_job else offer.measured_hours_per_unit
+    direct = declared_hours(offer) if measured is None else measured
     q = Decimal(str(_quantity(offer)))
     indirect = euro = Decimal(0)
     for t in offer.tools.all() if inputs is None else ():

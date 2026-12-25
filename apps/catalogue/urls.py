@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import offer_views, views
+from . import change_views, offer_views, views
 
 app_name = "catalogue"
 
@@ -17,6 +17,9 @@ urlpatterns = [
     path("units/<slug:slug>/offers/add/", offer_views.old_start, name="offer_start"),
     path("units/<slug:slug>/offers/new/", offer_views.old_start, name="offer_new"),
     path("offers/<int:pk>/", views.offer_page, name="offer"),
+    path("offers/<int:pk>/change/", change_views.offer_change, name="offer_change"),
+    path("offers/<int:pk>/change/<slug:part>/", change_views.offer_change_part, name="offer_change_part"),
+    path("offers/<int:pk>/take-out/", change_views.offer_take_out, name="offer_take_out"),
     path("offers/<int:pk>/recipe/", views.recipe_editor, name="recipe"),
     path("offers/<int:pk>/recipe/input/", views.recipe_add_input, name="add_input"),
     path("offers/<int:pk>/recipe/tool/", views.recipe_add_tool, name="add_tool"),

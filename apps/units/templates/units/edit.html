@@ -1,22 +1,18 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "The unit's profile" %} · {{ unit.name }}{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% blocktranslate with name=unit.name %}Change “{{ name }}”{% endblocktranslate %} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'units:unit' unit.slug %}">{% icon "back" %}{{ unit.name }}</a>{% endblock %}
 {% block content %}
-<h1>{% blocktranslate with name=unit.name %}The profile of {{ name }}{% endblocktranslate %}</h1>
-<p><a href="{% url 'units:unit' unit.slug %}">{% translate "Back to the unit" %}</a></p>
-{% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
-<form method="post" data-bootstrap-fields>{% csrf_token %}
-  {% for field in form %}
-    <div class="mb-3">
-      {% if field.field.widget.input_type == "checkbox" %}
-        <div class="form-check">{{ field }} <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label></div>
-      {% else %}
-        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
-      {% endif %}
-      {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
-      {{ field.errors }}
-    </div>
-  {% endfor %}
-  <button class="btn btn-primary" type="submit">{% translate "Save" %}</button>
+<h1>{% blocktranslate with name=unit.name %}Change “{{ name }}”{% endblocktranslate %}</h1>
+{% for e in form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ e }}</div>{% endfor %}
+<form method="post" novalidate>{% csrf_token %}
+  {% ask form.name css="middle" %}
+  {% translate "We bake bread and rolls three times a week." as words_example %}{% ask form.description example=words_example %}
+  {% if form.mode %}{% ask form.mode %}{% endif %}
+  {% ask form.postcode css="short" %}
+  {% ask form.town css="middle" %}
+  {% ask form.country css="middle" needed=True %}
+  {% ask form.insurance_confirmed %}
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Keep the change" %}</button><a href="{% url 'units:unit' unit.slug %}">{% translate "Cancel" %}</a></p>
 </form>
 {% endblock %}

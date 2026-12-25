@@ -23,8 +23,8 @@
     {% if o.status == "active" %}<span class="text-muted small">· {{ o.value_total|floatformat:2 }} UNIQ {% blocktranslate with u=o.item.uom.name %}per {{ u }}{% endblocktranslate %}</span>
     {% else %}<span class="badge text-bg-warning">{{ o.get_status_display }}</span>{% endif %}
     {% if o.status == "draft" %}<div class="small text-danger">{% if o.status_note %}{{ o.status_note|capfirst }}{% else %}{% translate "Not in the market yet: finish what it needs and publish it." %}{% endif %}
-      {% if can_edit %}<a href="{% url 'catalogue:recipe' o.pk %}">{% translate "Go on" %}</a>{% endif %}</div>
-    {% elif can_edit %}<a class="small ms-2" href="{% url 'catalogue:recipe' o.pk %}">{% translate "What it needs" %}</a>{% endif %}
+      {% if can_edit %}<a href="{% url 'catalogue:offer_change' o.pk %}">{% translate "Go on" %}</a>{% endif %}</div>
+    {% elif can_edit %}<a class="small ms-2" href="{% url 'catalogue:offer_change' o.pk %}">{% translate "Change it" %}</a>{% endif %}
   </li>
 {% endfor %}
 </ul>

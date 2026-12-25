@@ -698,7 +698,7 @@ The owner asked for pages that people with little computer experience can use: t
 
 ---
 
-### - [ ] P15.T36 — Change an offer, or take it out of the market
+### - [x] P15.T36 — Change an offer, or take it out of the market
 
 **Read:** P15.T33; docs/06 section 4; docs/11 (2026-12-25).
 **Files:** `apps/catalogue/` (services, `offering.py`, forms, views, pages), `apps/market/` (what is agreed already), `apps/units/` (the page of a workplace), the permission matrix, tests
