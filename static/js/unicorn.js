@@ -55,6 +55,15 @@ document.addEventListener("DOMContentLoaded", function () {
   });
 })();
 
+// A form that came back with a problem: go to the first one, so that nobody has to look for it.
+window.addEventListener("load", function () {
+  var box = document.querySelector(".ask.has-problem");
+  if (!box) { return; }
+  var field = box.querySelector("input:not([type=hidden]), select, textarea");
+  if (field) { field.focus({ preventScroll: true }); }
+  box.scrollIntoView({ block: "center" });
+});
+
 // "Everything in Unicorn": the list gets shorter while a word is typed. Without scripts the "Find" button does it.
 document.addEventListener("DOMContentLoaded", function () {
   document.querySelectorAll("input[data-filter]").forEach(function (field) {
@@ -77,4 +86,21 @@ document.addEventListener("DOMContentLoaded", function () {
       if (nothing) { nothing.hidden = any; }
     });
   });
+});
+
+// Names that exist already ("Do you mean one of these?"): a press writes the name into the field, with what it is
+// counted in, and chooses "made in Unicorn" when somebody makes it and nothing was chosen yet.
+document.addEventListener("click", function (e) {
+  var button = e.target.closest("[data-pick]");
+  if (!button) { return; }
+  var form = button.closest("form"), name = form.querySelector("[name=name]"), uom = form.querySelector("[name=uom]");
+  name.value = button.dataset.pick;
+  if (uom && uom.querySelector('option[value="' + button.dataset.uom + '"]')) { uom.value = button.dataset.uom; }
+  var made = form.querySelector("[name=source][value=unicorn]");
+  if (made && button.dataset.made && !form.querySelector("[name=source]:checked")) {
+    made.checked = true;
+    made.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  button.closest(".known").replaceChildren();
+  name.focus();
 });

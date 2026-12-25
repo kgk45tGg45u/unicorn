@@ -1,0 +1,13 @@
+{% load i18n ui_tags %}{% for e in form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ e }}</div>{% endfor %}
+  {% translate "garden scissors" as name_example %}{% include "catalogue/_name_field.html" with field=form.name example=name_example %}
+  {% ask form.source %}
+  {% if form.provided_by %}{% ask form.provided_by show_if="source=own_free" css="middle" needed=True %}{% endif %}
+  {% ask form.often show_if="source=buy_outside|unicorn" %}
+  {% ask form.lasts_for show_if="often=lasting|month|year" css="short" mode="decimal" needed=True %}
+  <div class="ask{% if form.quantity.errors %} has-problem{% endif %}" data-show-if="source=buy_outside|unicorn">
+    <label class="form-label" for="id_quantity">{{ form.quantity.label }}</label>
+    {% for e in form.quantity.errors %}<p class="problem" id="problem-id_quantity">{{ e }}</p>{% endfor %}
+    <div class="with-unit with-measure"><input class="form-control" type="text" inputmode="decimal" name="quantity" id="id_quantity" value="{{ form.quantity.value|default_if_none:'' }}"{% if form.quantity.errors %} aria-describedby="problem-id_quantity"{% endif %}>
+    <label class="visually-hidden" for="id_uom">{{ form.uom.label }}</label><select class="form-select measure" name="uom" id="id_uom">{% for code, name in form.uom.field.choices %}<option value="{{ code }}"{% if form.uom.value == code %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></div>
+  </div>
+  {% translate "euros" as euros %}{% ask form.price show_if="source=buy_outside" css="short" unit=euros mode="decimal" needed=True %}

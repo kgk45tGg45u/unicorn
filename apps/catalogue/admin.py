@@ -12,6 +12,7 @@ from .models import (
     OwnFreeConfirmation,
     UnitOfMeasure,
     ValueRun,
+    WorkDraft,
 )
 
 
@@ -58,3 +59,9 @@ class OfferValueHistoryAdmin(ReadOnlyAdmin):
 @admin.register(JoinForcesSuggestion)
 class JoinForcesSuggestionAdmin(ReadOnlyAdmin):
     list_display = ("offer_high", "offer_low", "gap", "status")
+
+
+@admin.register(WorkDraft)
+class WorkDraftAdmin(ReadOnlyAdmin):
+    list_display = ("member", "created_at", "updated_at")
+    exclude = ("answers",)  # only the member sees them

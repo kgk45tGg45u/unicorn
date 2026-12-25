@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Offer my work" %} · Unicorn{% endblock %}
+{% block back %}{% if previous %}<a class="back-link" href="{% url 'catalogue:offer_step' previous %}">{% icon "back" %}{% translate "Back" %}</a>{% else %}{{ block.super }}{% endif %}{% endblock %}
+{% block content %}
+{% steps number total %}
+{% block step %}{% endblock %}
+{% endblock %}

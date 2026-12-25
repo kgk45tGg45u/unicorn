@@ -140,23 +140,48 @@ def test_the_recipe_page_takes_and_changes_the_numbers(client):
     offer = job_offer(me, unit)
     client.force_login(me.user)
     recipe = reverse("catalogue:recipe", args=[offer.pk])
-    data = {"name": "Brush", "uom": "pc", "quantity": "1", "source": "buy_outside", "euro_price_estimate": "10",
-            "per": "job", "rhythm": "lasting", "lasts_for": "20"}  # fmt: skip
+    data = {"name": "Brush", "uom": "pc", "quantity": "1", "source": "buy_outside", "price": "10",
+            "often": "lasting", "lasts_for": "20"}  # fmt: skip
     client.post(reverse("catalogue:add_input", args=[offer.pk]), data)
     row = offer.inputs.get()
     assert (row.rhythm, row.lasts_for, row.per_job) == ("lasting", D("20.00"), True)
     assert "lasts for about 20 jobs" in client.get(recipe).content.decode()
     change = reverse("catalogue:change_input", args=[row.pk])
-    client.post(change, {"lasts_for": "35"})
+    client.post(change, {**data, "lasts_for": "35"})
     row.refresh_from_db()
     assert row.lasts_for == D("35.00")
-    page = client.post(change, {"lasts_for": "a lot"}, follow=True).content.decode()
-    assert "Please say for how much work one Brush lasts." in page
-    client.post(change, {"quantity": "x"})
+    page = client.post(change, {**data, "lasts_for": "a lot"}).content.decode()
+    assert "Please write a number, for example 20." in page
+    page = client.post(change, {**data, "lasts_for": ""}).content.decode()
+    assert "Please make a guess, for example 20." in page
+    client.post(change, {**data, "quantity": "x"})
     row.refresh_from_db()
     assert row.lasts_for == D("35.00") and row.quantity_per_batch == 1
     published(offer, me)
     assert "lasts for about 35 jobs" in client.get(reverse("catalogue:offer", args=[offer.pk])).content.decode()
 
     client.force_login(make_member("b@x.org", "Bo").user)
-    assert client.post(change, {"lasts_for": "1"}).status_code == 403
+    assert client.post(change, {**data, "lasts_for": "1"}).status_code == 403
+
+
+def test_amounts_are_written_as_people_say_them():
+    from apps.catalogue import words
+    from apps.catalogue.models import UnitOfMeasure
+
+    measures = UnitOfMeasure.objects.in_bulk()
+    assert words.amount(1, measures["pc"]) == "1 piece" and words.amount(D("20.0000"), measures["pc"]) == "20 pieces"
+    assert words.amount(D("0.5"), measures["l"]) == "0.5 litres" and words.measure(measures["kg"]) == "kilograms"
+    assert words.euros(D("30.00")) == "30 euros" and words.euros("0.5") == "0.50 euros" and words.euros(1) == "1 euro"
+    me, unit = cleaning_team()
+    offer = job_offer(me, unit)
+    for name, uom, n, rhythm, for_, text in (
+        ("Bin bag", "pc", 2, "", None, "2 for each job"),
+        ("Soap", "l", D("0.5"), "", None, "0.5 litres for each job"),
+        ("Brush", "pc", 1, "lasting", 20, "one lasts for about 20 jobs"),
+        ("Cloth", "pc", 3, "lasting", 20, "3 last for about 20 jobs"),
+        ("Phone plan", "pc", 1, "month", 8, "1 a month, for about 8 jobs"),
+        ("Insurance", "pc", 1, "year", 90, "1 a year, for about 90 jobs"),
+    ):
+        row = services.add_input(me, offer, name, uom, n, "buy_outside", euro_price_estimate=1, per_job=True,
+                                 rhythm=rhythm, lasts_for=for_)  # fmt: skip
+        assert words.needed(row) == text, name

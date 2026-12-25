@@ -848,7 +848,7 @@ def needs_board(request):
     return render(
         request,
         "market/needs.html",
-        {**board, "my_units": needs.my_units(request.member), "member": request.member},
+        {**board, "member": request.member},
     )
 
 

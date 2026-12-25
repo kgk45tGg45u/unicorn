@@ -92,6 +92,7 @@ NOT_FOR_THE_LIST = {
     "units:timer": "a button on Enter my hours",
     "tickets:flag": "opened from the thing that is reported",
     "catalogue:item_search": "part of a form",
+    "catalogue:offer_again": "a button on Offer my work",
     "ledger:open_books_csv": "a download on the open books",
     "ledger:fingerprints_json": "a download on the open books",
     "ledger:my_uniq_csv": "a download on My UNIQ",
@@ -148,11 +149,11 @@ def test_my_units_come_first_and_say_when_they_are_not_in_the_market(client):
     client.force_login(member.user)
     page = client.get(reverse("units:list")).content.decode()
     assert page.index("Byte Help") < page.index("Aaa Bakery")  # mine first, though later in the alphabet
-    assert "Not in the market yet" in page and reverse("market:work", args=[unit.slug]) in page
+    assert "Nothing in the market yet" in page and reverse("market:work", args=[unit.slug]) in page
     item = catalogue.create_item("Computer help", "service", "service")
     offer = catalogue.create_offer(member, unit, item, duration_minutes=60, capacity=1)
     catalogue.publish_offer(offer, member)
     page = client.get(reverse("units:list")).content.decode()
-    assert "1 offer in the market" in page and "Not in the market yet" not in page
+    assert "1 offer in the market" in page and "Nothing in the market yet" not in page
     home = client.get("/").content.decode()
     assert "Byte Help" in home and other.name not in home

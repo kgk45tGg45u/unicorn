@@ -177,6 +177,13 @@ hr { border-color: var(--line); opacity: 1; }
 .day-parts input { width: 4rem; }
 .day-parts label:last-child input { width: 5.4rem; }
 .day-parts select { width: 9.6rem; padding-right: 2rem; }
+.time-parts { display: flex; flex-wrap: wrap; gap: .5rem 1.1rem; }
+.time-parts label { display: inline-flex; align-items: center; gap: .5rem; }
+.time-parts input { width: 4.6rem; }
+.time-parts select { width: 5.6rem; padding-right: 2rem; }
+.with-measure { flex-wrap: nowrap; max-width: 20rem; }
+.with-measure .form-control { flex: 0 1 6rem; min-width: 4.5rem; }
+.with-measure .measure { flex: 1 1 8rem; }
 .number-card { max-width: 40rem; margin: 1.2rem 0; padding: 1rem 1.2rem; border: 1.5px dashed var(--leaf); border-radius: 1.4rem; background: var(--card); }
 .number-card b { display: block; font-family: var(--head); font-size: 1.8rem; font-weight: 600; letter-spacing: .03em; }
 .number-card p { margin: .3rem 0 0; color: var(--soft); }
@@ -201,6 +208,30 @@ hr { border-color: var(--line); opacity: 1; }
 .chips label:has(input:checked) { border-color: var(--leaf); background: var(--leaf); color: #fff; }
 .chips label:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
 
+/* Names that exist already: a press fills them in. */
+.known { max-width: 40rem; }
+.known p { margin: .6rem 0 .35rem; color: var(--soft); }
+.known .chips { max-height: 13rem; overflow-y: auto; padding: .2rem; }
+.known button { min-height: 2.75rem; padding: .45rem .95rem; border: 2px solid var(--line); border-radius: 1rem; background: var(--card); color: var(--ink); font-weight: 700; text-align: left; }
+.known button:hover { border-color: var(--leaf); }
+.known button span { display: block; color: var(--soft); font-size: 1rem; font-weight: 400; }
+
+/* Things that are needed, each with its buttons. */
+.need { max-width: 40rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; padding: .8rem 1rem; border: 1.5px solid var(--line); border-radius: 1.2rem; background: var(--card); }
+.need b { display: block; line-height: 1.3; }
+.need .line { display: block; color: var(--soft); font-size: 1.05rem; line-height: 1.4; }
+.need .problem { display: block; color: var(--red); font-weight: 700; }
+.need.has-problem { border-color: var(--red); }
+.need-buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+/* The answers of a path, each with "Change". */
+.answers { max-width: 40rem; margin: 0 0 1.8rem; }
+.answers > div { display: grid; grid-template-columns: 6.5rem 1fr auto; gap: .2rem 1rem; padding: .7rem 0; border-bottom: 1.5px solid var(--line); }
+.answers dt { color: var(--soft); font-weight: 600; }
+.answers dd { margin: 0; }
+@media (max-width: 420px) { .answers > div { grid-template-columns: 1fr auto; } .answers dt { grid-column: 1 / -1; } }
+.offer-card { max-width: 40rem; border-bottom-width: 5px; }
+
 /* Where am I in this path? */
 .steps { max-width: 40rem; margin-bottom: 1.4rem; }
 .steps p { margin-bottom: .35rem; color: var(--soft); font-weight: 600; }
@@ -211,7 +242,7 @@ hr { border-color: var(--line); opacity: 1; }
 .step-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; max-width: 40rem; margin-top: 1.8rem; }
 
 /* A tip, with a small lamp. */
-.tip { display: flex; gap: .7rem; max-width: 44rem; margin: 0 0 1.4rem; padding: .85rem 1.05rem; border-radius: 1.2rem; background: var(--sand); }
+.tip { display: flex; gap: .7rem; max-width: 40rem; margin: 0 0 1.4rem; padding: .85rem 1.05rem; border-radius: 1.2rem; background: var(--sand); }
 .tip p:last-child { margin-bottom: 0; }
 .tip .icon { color: #8A4B0B; }
 
@@ -229,6 +260,7 @@ hr { border-color: var(--line); opacity: 1; }
 /* The card a link from "Waiting for you" leads to. */
 :target { scroll-margin-top: 1rem; }
 .card:target, li:target, div:target { border-radius: 1.4rem; box-shadow: 0 0 0 4px var(--apricot); }
+#form:target { box-shadow: none; } /* the form one has just opened needs no frame */
 
 .links { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1.3rem; padding: 0; list-style: none; }
 .links a { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; padding: .35rem .95rem .35rem .7rem; border: 1.5px solid var(--line); border-radius: 2rem; background: var(--card); color: var(--ink); font-weight: 600; text-decoration: none !important; }
@@ -278,6 +310,7 @@ hr { border-color: var(--line); opacity: 1; }
 .big-tiles .tile:active { transform: none; }
 
 .price { font-family: var(--head); font-size: 1.9rem; font-weight: 600; line-height: 1.2; }
+.price small { color: var(--soft); font-size: 1.2rem; font-weight: 500; }
 
 .facts { display: grid; gap: .1rem 1rem; margin: 0 0 1.2rem; }
 .facts dt { color: var(--soft); font-weight: 600; }

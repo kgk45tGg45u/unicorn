@@ -3,13 +3,12 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
-from apps.core.decorators import sensitive_action
-
 from . import services
-from .models import Item, Offer, OfferInput, OfferTool, UnitOfMeasure, ValueRun
+from .models import Item, Offer, OfferInput, OfferTool, ValueRun
 
 
 def item_page(request, pk):
@@ -19,16 +18,18 @@ def item_page(request, pk):
 
 
 def item_search(request):
-    """HTMX endpoint: a list of items matching `q`, used by the recipe editor and by "Add a service or product"."""
+    """HTMX endpoint: the items whose name fits what is typed, as buttons that fill in the name ("Offer my work" and
+    the needed things of an offer)."""
     text = request.GET.get("q") or request.GET.get("name", "")
-    unit_slug = request.GET.get("for_unit", "")
-    if unit_slug:  # choosing what a unit offers: each existing item is a link to its next step
-        return render(
-            request,
-            "catalogue/_item_choices.html",
-            {"items": services.find_items(text), "unit_slug": unit_slug},
-        )
-    return render(request, "catalogue/_item_results.html", {"items": services.find_items(text)})
+    kind = request.GET.get("kind")  # only sent by the question "What do you want to offer?"
+    kinds = ("product",) if kind == "product" else ("service",) if kind else ("service", "product")
+    items = [i for i in services.find_items(text) if i.kind in kinds]
+    made = set(Offer.objects.filter(item__in=items, status="active").values_list("item_id", flat=True))
+    for item in items:
+        item.made_here = item.pk in made
+    typed = text.strip().casefold()  # the same words once more only help if somebody makes it
+    items = [i for i in items if i.made_here or i.name.casefold() != typed]
+    return render(request, "catalogue/_item_results.html", {"items": items[:8], "offering": bool(kind)})
 
 
 # --- Creating an offer and editing its recipe ---
@@ -43,186 +44,81 @@ def _editable_offer(request, pk):
     return offer
 
 
-def _template_id(request):
-    return request.POST.get("template") or request.GET.get("template") or ""
-
-
-def _templates_for(item):
-    from apps.bodies.models import RecipeTemplate
-
-    return RecipeTemplate.objects.filter(item=item, union__status="active").select_related("union")
-
-
-def _union_template(request, item):
-    """The union template the member chose ("Start from a union template"), or None."""
-    from apps.bodies.models import RecipeTemplate
-
-    chosen = _template_id(request)
-    if not chosen:
-        return None
-    return RecipeTemplate.objects.filter(pk=chosen, item=item, union__status="active").first()
-
-
-@login_required
-def offer_start(request, slug):
-    """Add a service or product, step 1: what is it? Then the offer's cycle, then what it needs (P15.T20)."""
-    from django.urls import reverse
-
+def _need_form(request, offer, data=None, row=None):
     from apps.units import services as unit_services
-    from apps.units.models import Unit
 
-    from .forms import OfferStartForm
+    from . import offering
+    from .offer_forms import NeedForm
 
-    unit = get_object_or_404(Unit, slug=slug)
-    if not unit_services.can_edit_unit(request.member, unit):
-        messages.error(request, _("Only the unit's responsible or council can add what the unit offers."))
-        return redirect("units:unit", slug=slug)
-    form = OfferStartForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        data = form.cleaned_data
-        try:
-            booking = data.get("booking") or "sessions"
-            item = services.item_for_offer(
-                request.member,
-                unit,
-                data["name"],
-                data["kind"],
-                data.get("uom") or "",
-                data.get("description") or "",
-                data.get("shelf_life_days"),
-                per_hour=data["kind"] == "service" and booking in ("ask", "free_time"),
-            )
-        except services.CatalogueError as e:
-            form.add_error(None, str(e))
-        else:
-            mode = f"&mode={booking}" if item.uom_id == "h" else ""
-            return redirect(reverse("catalogue:offer_new", args=[unit.slug]) + f"?item={item.pk}{mode}")
-    return render(request, "catalogue/offer_start.html", {"unit": unit, "form": form})
+    return NeedForm(
+        data,
+        counted_in="job" if offer.is_job else "session" if offer.is_service else "batch",
+        need=offering.need_of(row) if row is not None else {"name": "", "provided_by": request.member.pk},
+        workers=[w.member for w in unit_services.workers(offer.unit)],
+    )
 
 
-@login_required
-def offer_new(request, slug):
-    from apps.units.models import Unit
+def _recipe_page(request, offer, form, row=None):
+    from apps.units import services as unit_services
 
-    from .forms import JobOfferForm, ProductOfferForm, ServiceOfferForm
-
-    unit = get_object_or_404(Unit, slug=slug)
-    item = get_object_or_404(Item, pk=request.GET.get("item") or request.POST.get("item"))
-    by_hour = item.kind == "service" and item.uom_id == "h"  # a service counted per hour is sold as jobs
-    if by_hour:
-        mode = request.GET.get("mode")
-        form = JobOfferForm(request.POST or None, initial={"booking_mode": mode} if mode == "free_time" else None)
-    else:
-        form = (ProductOfferForm if item.kind == "product" else ServiceOfferForm)(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        if by_hour:
-            data = form.offer_fields()
-        else:
-            data = {k: v for k, v in form.cleaned_data.items() if v not in (None, "")}
-        try:
-            template = _union_template(request, item)
-            if template is not None:
-                from apps.bodies import duties
-
-                offer = duties.apply_template(request.member, unit, template, **data)
-            else:
-                offer = services.create_offer(request.member, unit, item, **data)
-        except services.CatalogueError as e:
-            form.add_error(None, str(e))
-        else:
-            return redirect("catalogue:recipe", pk=offer.pk)
+    rows = list(offer.inputs.select_related("item", "item__uom", "provided_by"))
     return render(
         request,
-        "catalogue/offer_new.html",
+        "catalogue/recipe_editor.html",
         {
-            "unit": unit,
-            "item": item,
-            "by_hour": by_hour,
+            "offer": offer,
             "form": form,
-            "templates": _templates_for(item),
-            "template_id": _template_id(request),
+            "row": row,  # the thing that is being changed
+            "rows": rows,
+            "adding": row is not None or form.is_bound or request.GET.get("add"),
+            "tools": offer.tools.select_related("tool_item"),
+            "problems": services.validate_recipe(offer),
+            "price": services.preview(offer),
+            "free": offer.unit.kind == "social",
+            "switchable": {r.pk for r in rows if services.can_switch(r)},
+            "workers": [w.member for w in unit_services.workers(offer.unit)],
         },
     )
 
 
 @login_required
 def recipe_editor(request, pk):
+    """What an offer needs, with the same questions as in "Offer my work" (P15.T33)."""
     offer = _editable_offer(request, pk)
-    return render(
-        request,
-        "catalogue/recipe_editor.html",
-        {
-            "offer": offer,
-            "inputs": offer.inputs.select_related("item", "item__uom", "provided_by"),
-            "tools": offer.tools.select_related("tool_item"),
-            "uoms": UnitOfMeasure.objects.all(),
-            "problems": services.validate_recipe(offer),
-            "preview": services.preview(offer),
-            "switchable": {r.pk for r in offer.inputs.select_related("item") if services.can_switch(r)},
-            "workers": [w.member for w in unit_services_workers(offer.unit)],
-            "supplier_choices": {},
-        },
-    )
+    change = request.GET.get("change", "")
+    row = offer.inputs.select_related("item").filter(pk=change).first() if change.isdigit() else None
+    return _recipe_page(request, offer, _need_form(request, offer, row=row), row)
 
 
-def unit_services_workers(unit):
-    from apps.units import services as unit_services
+def _keep_need(request, offer, row=None):
+    from . import offering
 
-    return unit_services.workers(unit)
+    form = _need_form(request, offer, request.POST, row)
+    if form.is_valid():
+        try:
+            if row is None:
+                offering.add_to(request.member, offer, form.row())
+            else:
+                offering.change_row(request.member, row, form.row())
+        except services.CatalogueError as e:
+            form.add_error(None, str(e))
+        else:
+            return redirect(reverse("catalogue:recipe", args=[offer.pk]) + "#list")
+    return _recipe_page(request, offer, form, row)
 
 
 @login_required
 @require_POST
 def recipe_add_input(request, pk):
-    from decimal import Decimal, InvalidOperation
-
-    offer = _editable_offer(request, pk)
-    p = request.POST
-    try:
-        extra = {}
-        if p.get("source") == "buy_outside":
-            extra["euro_price_estimate"] = Decimal(p.get("euro_price_estimate") or "0")
-        if p.get("source") == "own_free":
-            extra["provided_by_id"] = int(p.get("provided_by") or 0) or None
-        if p.get("source") == "unicorn" and p.get("preferred_supplier"):
-            extra["preferred_supplier_id"] = int(p["preferred_supplier"])
-        if p.get("per") == "job":
-            extra["per_job"] = True
-        services.add_input(
-            request.member,
-            offer,
-            p.get("name", ""),
-            p.get("uom", ""),
-            Decimal(p.get("quantity") or "0"),
-            p.get("source", ""),
-            rhythm=p.get("rhythm", ""),
-            lasts_for=p.get("lasts_for") or None,
-            **extra,
-        )
-    except (services.CatalogueError, InvalidOperation, ValueError) as e:
-        messages.error(request, str(e) if isinstance(e, services.CatalogueError) else _("Please check the numbers."))
-    return redirect("catalogue:recipe", pk=pk)
+    return _keep_need(request, _editable_offer(request, pk))
 
 
 @login_required
 @require_POST
 def change_input(request, pk):
-    """Change how much work one thing is for, how much is needed, or its price in a shop (P15.T29)."""
+    """Change a thing an offer needs: how much, how often, for how much work, or its price in a shop (P15.T29)."""
     row = get_object_or_404(OfferInput.objects.select_related("item", "offer__item", "offer__unit"), pk=pk)
-    _editable_offer(request, row.offer_id)
-    p = request.POST
-    try:
-        services.update_input(
-            request.member,
-            row,
-            quantity=p.get("quantity") or None,
-            euro_price_estimate=p.get("euro_price_estimate") or None,
-            lasts_for=p.get("lasts_for") or None,
-        )
-        messages.success(request, _("Changed."))
-    except services.CatalogueError as e:
-        messages.error(request, str(e))
-    return redirect("catalogue:recipe", pk=row.offer_id)
+    return _keep_need(request, _editable_offer(request, row.offer_id), row)
 
 
 @login_required
@@ -264,16 +160,13 @@ def recipe_add_tool(request, pk):
     return redirect("catalogue:recipe", pk=pk)
 
 
-@sensitive_action
+@login_required
 @require_POST
 def recipe_publish(request, pk):
     offer = _editable_offer(request, pk)
     try:
         offer = services.publish_offer(offer, request.member)
-        if offer.status == "active":
-            messages.success(request, _("The offer is published."))
-        else:
-            messages.info(request, _("The offer is waiting for random confirmers to look at it."))
+        return redirect("catalogue:offer_done", pk=offer.pk)
     except services.RecipeBlocked as e:
         for m in e.messages:
             messages.error(request, m)

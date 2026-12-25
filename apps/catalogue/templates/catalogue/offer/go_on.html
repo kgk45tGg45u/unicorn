@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Offer my work" %} · Unicorn{% endblock %}
+{% block content %}
+<h1>{% translate "Offer my work" %}</h1>
+<p class="lead reading">{% blocktranslate with what=draft.answers.name %}You have begun with “{{ what }}”.{% endblocktranslate %} {% if ready %}{% translate "All questions are answered." %}{% else %}{% translate "A few questions are still open." %}{% endif %}</p>
+<p class="step-buttons"><a class="btn btn-primary btn-lg" href="{% url 'catalogue:offer_step' next %}">{% if ready %}{% translate "Look at it" %}{% else %}{% translate "Go on" %}{% endif %}</a></p>
+<details class="more"{% if item or unit %} open{% endif %}><summary>{% translate "I want something else" %}</summary>
+<form method="post" action="{% url 'catalogue:offer_again' %}">{% csrf_token %}
+  {% if item %}<input type="hidden" name="item" value="{{ item.pk }}">{% endif %}{% if unit %}<input type="hidden" name="unit" value="{{ unit.slug }}">{% endif %}
+  <p>{% blocktranslate with what=draft.answers.name %}Both buttons throw away your answers about “{{ what }}”.{% endblocktranslate %}</p>
+  <p class="d-flex flex-wrap gap-2"><button class="btn btn-outline-primary" type="submit">{% if item %}{% blocktranslate with what=item.name %}Offer {{ what }}{% endblocktranslate %}{% else %}{% translate "Offer something else" %}{% endif %}</button>
+  <button class="btn btn-outline-secondary" type="submit" name="stop" value="1">{% translate "Offer nothing for now" %}</button></p>
+</form></details>
+{% endblock %}

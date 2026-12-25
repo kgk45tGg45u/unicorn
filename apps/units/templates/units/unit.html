@@ -30,7 +30,7 @@
 </ul>
 {% else %}<p class="text-muted">{% translate "Nothing yet." %}</p>{% endif %}
 {% if is_worker and not in_market %}<div class="alert alert-info">{% translate "This unit is not in the market yet. The market lists what units offer, not the units themselves: add a service or product and publish it." %}</div>{% endif %}
-{% if can_edit %}<p><a class="btn btn-primary" href="{% url 'catalogue:offer_start' unit.slug %}">{% translate "Add a service or product" %}</a></p>{% endif %}
+{% if can_edit %}<p><a class="btn btn-primary" href="{% url 'catalogue:offer_work' %}?unit={{ unit.slug }}">{% if offers %}{% translate "Offer something more" %}{% else %}{% translate "Offer my work" %}{% endif %}</a></p>{% endif %}
 {% if postings or can_edit %}
 <h2 class="h5">{% translate "Looking for people" %}</h2>
 {% for p in postings %}<div class="card mb-2"><div class="card-body py-2">{% include "units/_posting.html" with p=p %}

@@ -23,6 +23,7 @@ TABLES = [
     ("units.UnitMembership", ["member"]),
     ("units.JoinRequest", ["member"]),
     ("units.PeopleWanted", ["opened_by"]),
+    ("catalogue.WorkDraft", ["member"]),
     ("units.CouncilVote", ["member"]),
     ("units.Responsibility", ["member"]),
     ("units.HoursEntry", ["member"]),

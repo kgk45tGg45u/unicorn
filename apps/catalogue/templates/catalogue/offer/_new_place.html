@@ -1,0 +1,5 @@
+{% load i18n ui_tags %}  {% if form.reason %}{% ask form.reason %}{% translate "This work needs a licence of its own" as reason_example %}{% ask form.reason_words show_if="reason=other" example=reason_example needed=True %}{% endif %}
+  {% ask form.unit_name css="middle" needed=True %}
+  {% translate "So that people nearby find you. Others see the town, never your street." as post_hint %}{% ask form.postcode css="short" hint=post_hint %}
+  {% ask form.town css="middle" %}
+  {% if form.mode %}<details class="more"{% if form.mode.errors %} open{% endif %}><summary>{% translate "Show more" %}</summary>{% ask form.mode %}</details>{% endif %}

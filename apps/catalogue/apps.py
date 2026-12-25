@@ -9,9 +9,10 @@ class CatalogueConfig(AppConfig):
     def ready(self):
         from apps.core.management.commands import daily
 
-        from . import jobs, services, waiting  # noqa: F401
+        from . import jobs, offering, services, waiting  # noqa: F401
 
         waiting.register()
+        offering.register()
 
         for entry in (
             ("catalogue.ask_own_free", {}),

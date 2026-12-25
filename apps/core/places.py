@@ -64,6 +64,9 @@ PAGES = [
          _("Their rights when they buy from us: returns, contact, delivery."),
          "book", "all", "withdrawal consumer law"),
     # --- My work
+    Page(WORK, "catalogue:offer_work", _("Offer my work"),
+         _("Say what you can do or make for others, in six small steps."),
+         "plus", "member", "offer service product sell publish recipe add market", True),
     Page(WORK, "units:my_hours", _("Enter my hours"),
          _("Write down how long you worked, so that it is counted."),
          "clock", "verified", "timer work time hours record", True),
@@ -244,7 +247,8 @@ for _page in PAGES:
 _PLACE_OF = {
     "market:work": WORK, "market:work_action": WORK, "market:sale": WORK, "market:unit_reviews": WORK,
     "units:list": WORK, "units:unit": MARKET,
-    "catalogue:recipe": WORK, "catalogue:offer_start": WORK, "catalogue:offer_new": WORK, "catalogue:join_forces": WORK,
+    "catalogue:recipe": WORK, "catalogue:change_input": WORK, "catalogue:add_input": WORK,
+    "catalogue:offer_step": WORK, "catalogue:offer_done": WORK, "catalogue:join_forces": WORK,
     "ledger:my_uniq_csv": ME,
 }  # fmt: skip
 _PLACE_OF_APP = {

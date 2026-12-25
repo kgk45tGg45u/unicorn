@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views
+from . import offer_views, views
 
 app_name = "catalogue"
 
@@ -10,8 +10,12 @@ urlpatterns = [
     path("open-books/io-table/offers.csv", views.io_offers_csv, name="io_offers_csv"),
     path("open-books/io-table/inputs.csv", views.io_inputs_csv, name="io_inputs_csv"),
     path("open-books/io-table/tools.csv", views.io_tools_csv, name="io_tools_csv"),
-    path("units/<slug:slug>/offers/add/", views.offer_start, name="offer_start"),
-    path("units/<slug:slug>/offers/new/", views.offer_new, name="offer_new"),
+    path("offer/", offer_views.offer_work, name="offer_work"),
+    path("offer/again/", offer_views.offer_again, name="offer_again"),
+    path("offer/done/<int:pk>/", offer_views.offer_done, name="offer_done"),
+    path("offer/<slug:step>/", offer_views.offer_step, name="offer_step"),
+    path("units/<slug:slug>/offers/add/", offer_views.old_start, name="offer_start"),
+    path("units/<slug:slug>/offers/new/", offer_views.old_start, name="offer_new"),
     path("offers/<int:pk>/", views.offer_page, name="offer"),
     path("offers/<int:pk>/recipe/", views.recipe_editor, name="recipe"),
     path("offers/<int:pk>/recipe/input/", views.recipe_add_input, name="add_input"),

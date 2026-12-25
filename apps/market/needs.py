@@ -301,17 +301,6 @@ def needs_board(member=None):
     }
 
 
-def my_units(member):
-    """Units the member works in, where "I can make this" can add an offer."""
-    if member is None:
-        return []
-    return [
-        w.unit
-        for w in member.unit_memberships.filter(left_at__isnull=True).select_related("unit")
-        if w.unit.kind != "coordination" and w.unit.status in ("trial", "open")
-    ]
-
-
 # --- When an offer is published ---
 
 

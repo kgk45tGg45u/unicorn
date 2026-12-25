@@ -1,4 +1,4 @@
-"""The monthly question to those who bring something for free (P15.T31)."""
+"""The monthly question to those who bring something for free (P15.T31), and work that is not published yet (T33)."""
 
 from django.urls import reverse
 from django.utils.translation import gettext as _
@@ -6,6 +6,7 @@ from django.utils.translation import gettext as _
 from apps.core import waiting
 from apps.core.waiting import WORK, Waiting
 
+from . import offering
 from .models import OwnFreeConfirmation
 
 
@@ -28,5 +29,21 @@ def still_free(member):
         )
 
 
+def my_offer(member):
+    """The answers of "Offer my work" that wait for the next question, or only for the last button."""
+    draft = offering.draft_of(member)
+    if draft is None or not draft.answers.get("name"):
+        return
+    words, ready = {"what": draft.answers["name"]}, offering.next_step(draft) == offering.LOOK
+    yield Waiting(
+        (_("Your offer “%(what)s” is ready") if ready else _("Go on with your offer “%(what)s”")) % words,
+        reverse("catalogue:offer_work"),
+        _("Look at it once more, then press “Publish”.") if ready else _("A few questions are still open."),
+        WORK,
+        "pen",
+    )
+
+
 def register():
     waiting.register(still_free)
+    waiting.register(my_offer)

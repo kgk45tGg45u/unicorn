@@ -1,4 +1,5 @@
 {% load i18n %}<ul class="tiles">
+  {% if request.member.work_draft %}{% translate "Go on with your offer" as t %}{% blocktranslate with what=request.member.work_draft.answers.name asvar l %}{{ what }}. Only you can see it.{% endblocktranslate %}{% else %}{% translate "Prepare your work now" as t %}{% translate "Say what you can do. Later you only press “Publish”" as l %}{% endif %}{% url 'catalogue:offer_work' as u %}{% include "partials/tile.html" with url=u pic="offer" title=t line=l %}
   {% translate "Look around" as t %}{% translate "See what members make and do" as l %}{% url 'market:index' as u %}{% include "partials/tile.html" with url=u pic="find" title=t line=l %}
   {% translate "Read along" as t %}{% translate "See what members ask, suggest and decide" as l %}{% url 'core:decide' as u %}{% include "partials/tile.html" with url=u pic="say" title=t line=l %}
   {% translate "Log in without a code" as t %}{% translate "Next time with your face, your finger or your phone lock" as l %}{% url 'mfa_index' as u %}{% include "partials/tile.html" with url=u pic="phone" title=t line=l %}

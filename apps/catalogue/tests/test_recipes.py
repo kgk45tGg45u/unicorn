@@ -50,8 +50,8 @@ def test_buy_outside_needs_a_price_and_own_free_needs_a_worker():
     other = make_member("o@x.org", "Out")
     services.add_input(m, offer, "Eggs", "pc", D(10), "own_free", provided_by=other)
     msgs = services.validate_recipe(offer)
-    assert any("estimate the price" in x for x in msgs)
-    assert sum("which worker" in x for x in msgs) == 2
+    assert "Please write what Salt costs in a shop, about." in msgs
+    assert "Please say who has Oven power." in msgs and "Please say who has Eggs." in msgs
 
 
 def test_a_to_buy_tool_blocks_publishing():
@@ -59,7 +59,7 @@ def test_a_to_buy_tool_blocks_publishing():
     services.add_tool(m, offer, "Big oven", "to_buy", D(1), D(1000))
     with pytest.raises(services.RecipeBlocked) as e:
         services.publish_offer(offer, m)
-    assert "Buy the tool first: ask the trade fund" in e.value.messages[0]
+    assert "Big oven has to be bought first" in e.value.messages[0]
     offer.refresh_from_db()
     assert offer.status == "draft"
 
@@ -129,7 +129,7 @@ def test_the_editor_page(client):
     assert client.get(reverse("catalogue:recipe", args=[offer.pk])).status_code == 200
     r = client.post(
         reverse("catalogue:add_input", args=[offer.pk]),
-        {"name": "Salt", "quantity": "0.5", "uom": "kg", "source": "buy_outside", "euro_price_estimate": "0.6"},
+        {"name": "Salt", "quantity": "0.5", "uom": "kg", "source": "buy_outside", "price": "0.6", "often": "each"},
     )
     assert r.status_code == 302 and offer.inputs.count() == 1
     client.force_login(make_member("z@x.org", "Zed").user)

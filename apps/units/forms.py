@@ -29,7 +29,6 @@ class OpenUnitForm(forms.Form):
         label=_("When does it work?"),
         initial="on_order",
     )
-    item = forms.IntegerField(required=False, widget=forms.HiddenInput)  # "I can make this" on the needs board
     description = forms.CharField(
         widget=forms.Textarea(attrs={"rows": 3}), label=_("What will you do?"), required=False
     )

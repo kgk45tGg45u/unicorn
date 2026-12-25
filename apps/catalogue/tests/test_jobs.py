@@ -101,29 +101,24 @@ def test_a_job_has_no_sessions():
         market.create_slot(me, offer, timezone.now() + timedelta(days=1))
 
 
-def test_adding_a_job_from_the_unit_page(client):
+def test_a_job_with_free_times_from_the_path(client):
     me = make_member()
     unit = units.open_unit(me, {"name": "Byte Help", "kind": "service"})
     client.force_login(me.user)
-    r = client.post(
-        reverse("catalogue:offer_start", args=[unit.slug]),
-        {"name": "Computer help at home", "kind": "service", "booking": "free_time"},
-    )
-    item = Item.objects.get(name="Computer help at home")
-    assert item.uom_id == "h" and r["Location"].endswith(f"?item={item.pk}&mode=free_time")
-    page = client.get(r["Location"]).content.decode()
-    assert "How many hours does a job take?" in page
-    r = client.post(
-        r["Location"],
-        {"item": item.pk, "booking_mode": "free_time", "min_hours": "1", "max_hours": "3.5", "place": "customer",
-         "travel_minutes": "20"},
-    )  # fmt: skip
-    offer = Offer.objects.get(item=item)
+    for step, data in (
+        ("what", {"kind": "service", "name": "Computer help at home"}),
+        ("where", {"where": unit.pk}),
+        ("how", {"booking": "free_time", "place": "customer", "travel_h": "", "travel_m": "20"}),
+        ("time", {"least_h": "1", "least_m": "0", "most_h": "3", "most_m": "30"}),
+        ("needs", {"do": "next"}),
+        ("look", {"insured": "no"}),
+    ):
+        assert client.post(reverse("catalogue:offer_step", args=[step]), data).status_code == 302, step
+    offer = Offer.objects.get(item__name="Computer help at home", item__uom="h")
     assert (offer.booking_mode, offer.job_min_minutes, offer.job_max_minutes) == ("free_time", 60, 210)
     assert (offer.duration_minutes, offer.capacity, offer.travel_minutes) == (60, 1, 20)
-    page = client.get(reverse("catalogue:recipe", args=[offer.pk])).content.decode()
-    assert "once per job" in page
-    services.publish_offer(offer, me)
+    page = client.get(reverse("catalogue:offer_done", args=[offer.pk])).content.decode()
+    assert "Write down when you are free" in page
     services.recompute_values()
     page = client.get(reverse("catalogue:offer", args=[offer.pk])).content.decode()
     assert "UNIQ an hour" in page and "A job takes 1 to 3.5 hours" in page

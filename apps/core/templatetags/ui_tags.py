@@ -99,12 +99,14 @@ def place_links(context, place):
 
 
 @register.inclusion_tag("partials/field.html")
-def ask(bound, css="", show_if="", unit="", example="", label="", hint="", mode=""):
+def ask(bound, css="", show_if="", unit="", example="", label="", hint="", mode="", quiet=False, needed=False):
     """One field: a large label, the hint in simple words, the problem if there is one, then the field itself.
 
     `show_if`: "source=buy_outside" shows it only for that answer (static/js/unicorn.js; without scripts it is always
     there). `unit`: a word after the field ("euros"). Choices become cards; a choice may have a second line after a
     line break. `label` and `hint` replace the field's own words. `mode`: the keyboard a phone shows ("numeric").
+    `quiet`: the page's title asks the question already, so the label is only read out. `needed`: the form asks for it
+    only in some cases, and this is one of them, so the page does not say that it can stay empty.
     """
     widget = bound.field.widget
     kind = getattr(widget, "input_type", "")
@@ -131,6 +133,8 @@ def ask(bound, css="", show_if="", unit="", example="", label="", hint="", mode=
         "unit": unit,
         "example": example,
         "css": css,
+        "quiet": quiet,
+        "optional": not (needed or bound.field.required),
     }
     attrs = {"aria-describedby": described} if described else {}
     if mode:

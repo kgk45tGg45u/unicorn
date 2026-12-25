@@ -1,5 +1,2 @@
-{% load i18n %}
-<ul class="list-group">
-{% for i in items %}<li class="list-group-item" data-item-id="{{ i.pk }}" data-uom="{{ i.uom_id }}">{{ i.name }} <span class="text-muted">({{ i.uom.name }}){% if i.status == "placeholder" %} · {% translate "not made in Unicorn" %}{% endif %}</span></li>
-{% empty %}<li class="list-group-item text-muted">{% translate "No item found. You can type a new name." %}</li>{% endfor %}
-</ul>
+{% load i18n %}{% if items %}<p>{% if offering %}{% translate "Others use these names already. Press one if you mean the same:" %}{% else %}{% translate "Do you mean one of these? Press it:" %}{% endif %}</p>
+<div class="chips">{% for i in items %}<button type="button" data-pick="{{ i.name }}" data-uom="{{ i.uom_id }}"{% if i.made_here %} data-made="1"{% endif %}>{{ i.name }}{% if not offering %}<span>{% if i.made_here %}{% translate "made in Unicorn" %}{% else %}{% translate "not made in Unicorn" %}{% endif %}</span>{% endif %}</button>{% endfor %}</div>{% endif %}

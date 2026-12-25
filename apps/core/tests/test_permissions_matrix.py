@@ -72,8 +72,8 @@ MATRIX = {
     "units:edit": MEMBER,
     # --- the catalogue and the market
     "catalogue:join_forces": MEMBER,
-    "catalogue:offer_start": MEMBER,
-    "catalogue:offer_new": MEMBER,
+    "catalogue:offer_step": LOGIN,  # applicants prepare their work; only members can publish it (the view checks)
+    "catalogue:offer_again": LOGIN,  # their own answers
     "catalogue:add_input": MEMBER,
     "catalogue:add_tool": MEMBER,
     "catalogue:remove_row": MEMBER,

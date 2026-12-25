@@ -107,6 +107,7 @@ def declared_hours(offer) -> Decimal:
 
 
 OFFER_FIELDS = (
+    "description",
     "batch_size",
     "min_batch",
     "cycle_days",
@@ -202,29 +203,32 @@ def validate_recipe(offer) -> list[str]:
         if r.source == "unicorn":
             if r.item.status == "placeholder":
                 problems.append(
-                    _("%(item)s is not made in Unicorn yet. Choose 'I provide it free' or 'Buy it from outside'.")
+                    _("%(item)s is not made in Unicorn yet. Do you have it, or does it have to be bought in a shop?")
                     % {"item": name}
                 )
             elif not active_offers_of(r.item).exists():
                 problems.append(
-                    _("Nobody in Unicorn makes %(item)s yet. Choose 'I provide it free' or 'Buy it from outside'.")
+                    _("Nobody in Unicorn makes %(item)s yet. Do you have it, or does it have to be bought in a shop?")
                     % {"item": name}
                 )
         if r.preferred_supplier_id and (r.source != "unicorn" or r.preferred_supplier.item_id != r.item_id):
             problems.append(_("The preferred supplier of %(item)s must be an offer of that item.") % {"item": name})
         if r.source == "buy_outside":
             if not r.euro_price_estimate or r.euro_price_estimate <= 0:
-                problems.append(_("Please estimate the price in euros of %(item)s.") % {"item": name})
+                problems.append(_("Please write what %(item)s costs in a shop, about.") % {"item": name})
             if r.currency != "EUR":
                 problems.append(_("For now, outside prices can only be given in euros (%(item)s).") % {"item": name})
         if r.source == "own_free" and (r.provided_by_id is None or r.provided_by_id not in workers):
-            problems.append(_("Please say which worker of the unit provides %(item)s free.") % {"item": name})
+            problems.append(_("Please say who has %(item)s.") % {"item": name})
     for t in offer.tools.select_related("tool_item"):
         name = t.tool_item.name
         if t.source == "to_buy":
-            problems.append(_("Buy the tool first: ask the trade fund (%(item)s).") % {"item": name})
+            problems.append(
+                _("%(item)s has to be bought first. Ask for it on the page “Ask for something from a shop”.")
+                % {"item": name}
+            )
         if t.source == "own_free" and (t.provided_by_id is None or t.provided_by_id not in workers):
-            problems.append(_("Please say which worker of the unit provides %(item)s free.") % {"item": name})
+            problems.append(_("Please say who has %(item)s.") % {"item": name})
         if t.source == "unicorn_owned" and not (t.value_uniq > 0 or t.euro_price > 0):
             problems.append(_("Please give the value or the price of the tool %(item)s.") % {"item": name})
     return problems
@@ -292,6 +296,8 @@ def add_input(member, offer, name, uom, quantity, source, rhythm="", lasts_for=N
     )
     Item.objects.filter(pk=item.pk).update(last_used_at=timezone.now())
     audit.record(member.number, "offer.input_added", offer, item=item.pk, source=source, rhythm=rhythm)
+    if offer.status == "active":
+        request_recompute()
     return row
 
 
@@ -345,7 +351,11 @@ def correct_lasts_for(unit, item, rhythm, factor, actor_ref) -> int:
 
 def remove_input(member, row):
     _need_editor(member, row.offer)
-    row.delete()
+    with transaction.atomic():
+        audit.record(member.number, "offer.input_removed", row.offer, item=row.item_id, source=row.source)
+        row.delete()
+        if row.offer.status == "active":
+            request_recompute()
 
 
 def add_tool(member, offer, name, source, uses_per_batch, lifetime_uses, **extra):
@@ -414,7 +424,12 @@ def publish_offer(offer, member, approved_by=None):
                 member_services.has_verified_licence(w.member, unit.licence_kind_required)
                 for w in unit_services.workers(unit)
             ):
-                problems.append(_("This trade needs a licence by law, and nobody in the unit has a verified one."))
+                problems.append(
+                    _(
+                        "The law asks for a licence for this work, and nobody at this workplace has shown one yet. "
+                        "You can add yours on the page “What I can do”."
+                    )
+                )
         if problems:
             raise RecipeBlocked(problems)
         result = plan_check.check(
@@ -777,18 +792,21 @@ class Preview:
     euro_per_job: Decimal = Decimal(0)
 
 
-def preview(offer) -> Preview:
-    """What the recipe would cost, one level deep, using today's values of the inputs' offers."""
+def preview(offer, inputs=None) -> Preview:
+    """What the recipe would cost, one level deep, using today's values of the inputs' offers.
+
+    `inputs`: the rows of a recipe that is not saved yet ("Offer my work", P15.T33); it has no tools of its own.
+    """
     direct = declared_hours(offer)
     q = Decimal(str(_quantity(offer)))
     indirect = euro = Decimal(0)
-    for t in offer.tools.all():
+    for t in offer.tools.all() if inputs is None else ():
         if t.source == "unicorn_owned":
             indirect += t.value_uniq / t.lifetime_uses * t.uses_per_batch / q
             euro += t.euro_price / t.lifetime_uses * t.uses_per_batch / q
     job_hours = Decimal(offer.travel_minutes) / 60 if offer.is_job and offer.place == "customer" else Decimal(0)
     job_euro = Decimal(0)
-    for r in offer.inputs.all():
+    for r in offer.inputs.all() if inputs is None else inputs:
         once = offer.is_job and r.per_job
         if r.source == "buy_outside":
             if once:

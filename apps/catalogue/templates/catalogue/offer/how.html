@@ -1,0 +1,20 @@
+{% extends "catalogue/offer/step.html" %}
+{% load i18n ui_tags %}
+{% block step %}
+{% if a.kind == "product" %}
+<h1>{% blocktranslate with what=a.name %}{{ what }}: how do you count it?{% endblocktranslate %}</h1>
+<form method="post" novalidate>{% csrf_token %}
+  {% ask form.uom css="middle" quiet=True %}
+  {% translate "5 for bread" as keeps_example %}{% translate "days" as days_word %}{% ask form.keeps css="short" unit=days_word example=keeps_example mode="numeric" %}
+  {% include "catalogue/offer/_go_on.html" %}
+</form>
+{% else %}
+<h1>{% blocktranslate with what=a.name %}{{ what }}: how do people get it?{% endblocktranslate %}</h1>
+<form method="post" novalidate>{% csrf_token %}
+  {% ask form.booking quiet=True %}
+  {% ask form.place %}
+  {% ask form.travel show_if="place=customer" %}
+  {% include "catalogue/offer/_go_on.html" %}
+</form>
+{% endif %}
+{% endblock %}

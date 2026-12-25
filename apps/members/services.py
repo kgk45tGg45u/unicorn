@@ -647,6 +647,9 @@ def erase_traces(member, old_email=""):
     Job.objects.filter(customer=member).update(note="", dispute_text="")  # their own words (P15.T23)
     Skill.objects.filter(member=member).delete()
     Availability.objects.filter(member=member).delete()
+    from apps.catalogue.models import WorkDraft
+
+    WorkDraft.objects.filter(member=member).delete()  # work they never published (P15.T33)
     root = Path(settings.PRIVATE_MEDIA_ROOT)
     for pf in PrivateFile.objects.filter(owner=member).exclude(path=""):
         (root / pf.path).unlink(missing_ok=True)

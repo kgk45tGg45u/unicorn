@@ -1,5 +1,0 @@
-{% load i18n %}{% if items %}
-<p class="mb-1 text-muted">{% translate "Already in Unicorn. Choose one to make your own offer of it, or go on with your own name:" %}</p>
-<ul class="list-group">
-{% for i in items %}<li class="list-group-item"><a href="{% url 'catalogue:offer_new' unit_slug %}?item={{ i.pk }}">{{ i.name }}</a> <span class="text-muted">({{ i.get_kind_display }}, {{ i.uom.name }}){% if i.status == "placeholder" %} · {% translate "not made in Unicorn yet" %}{% endif %}</span></li>{% endfor %}
-</ul>{% endif %}

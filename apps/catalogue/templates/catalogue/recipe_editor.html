@@ -1,98 +1,48 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "What does it need?" %} · {{ offer.item.name }}{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% blocktranslate with item=offer.item.name %}{{ item }}: what do you need for it?{% endblocktranslate %} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'units:unit' offer.unit.slug %}">{% icon "back" %}{{ offer.unit.name }}</a>{% endblock %}
 {% block content %}
-<h1>{% blocktranslate with item=offer.item.name %}{{ item }}: what does it need?{% endblocktranslate %}</h1>
-<p><a href="{% url 'units:unit' offer.unit.slug %}">{% translate "Back to the unit" %}</a> · <a href="{% url 'catalogue:offer' offer.pk %}">{% translate "See the offer as buyers see it" %}</a></p>
-{% include "catalogue/_steps.html" with step=3 %}
-<p class="text-muted">{{ offer.get_status_display|capfirst }}{% if offer.status_note %} · {{ offer.status_note }}{% endif %} · {% blocktranslate with h=offer.declared_hours_per_unit %}{{ h }} hours of your own work per unit{% endblocktranslate %}</p>
-{% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}
-{% if problems %}<div class="alert alert-warning"><strong>{% translate "Before you can publish:" %}</strong><ul class="mb-0">{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
+<h1>{% blocktranslate with item=offer.item.name %}{{ item }}: what do you need for it?{% endblocktranslate %}</h1>
+<p>{% if offer.status == "active" %}{% translate "This offer is in the market." %}{% elif offer.status == "draft" %}{% translate "This offer is not in the market yet." %}{% else %}{{ offer.get_status_display|capfirst }}.{% endif %}{% if offer.status_note %} {{ offer.status_note|capfirst }}.{% endif %} <a href="{% url 'catalogue:offer' offer.pk %}">{% translate "See it as others see it" %}</a></p>
+{% if problems %}<div class="alert alert-warning"><b>{% translate "Something is still missing:" %}</b><ul class="mb-0">{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
+{% if rows %}<h2 class="h4" id="list">{% translate "Your list" %}</h2>
+<ul class="rows mb-4">
+{% for r in rows %}  <li class="need"><span><b>{{ r.item.name }}</b><span class="line">{% include "catalogue/_need_line.html" %}</span></span>
+    <span class="need-buttons">{% if r.source == "own_free" and r.provided_by == request.member %}<form method="post" action="{% url 'catalogue:confirm_free' r.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "I still have it" %}<span class="visually-hidden">: {{ r.item.name }}</span></button></form>{% endif %}
+    {% if r.pk in switchable %}<form method="post" action="{% url 'catalogue:switch_input' r.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-primary" type="submit">{% translate "Now made in Unicorn: take it from there" %}</button></form>{% endif %}
+    <a class="btn btn-sm btn-outline-primary" href="?change={{ r.pk }}#form">{% translate "Change" %}<span class="visually-hidden"> {{ r.item.name }}</span></a>
+    <form method="post" action="{% url 'catalogue:remove_row' offer.pk 'input' r.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Remove" %}<span class="visually-hidden"> {{ r.item.name }}</span></button></form></span></li>
+{% endfor %}</ul>
+{% else %}<p>{% translate "Nothing yet. Tools, materials, or the work of others: put it on the list if you need it." %}</p>{% endif %}
+{% if adding %}
+<section class="card mb-4" id="form"><div class="card-body">
+  <h2 class="h4">{% if row %}{% translate "Change it" %}{% else %}{% translate "Add something" %}{% endif %}</h2>
+  <form method="post" action="{% if row %}{% url 'catalogue:change_input' row.pk %}{% else %}{% url 'catalogue:add_input' offer.pk %}{% endif %}" novalidate>{% csrf_token %}
+  {% include "catalogue/_need_form.html" %}
+  <p class="mb-0 d-flex flex-wrap align-items-center gap-3"><button class="btn btn-primary" type="submit">{% if row %}{% translate "Keep the change" %}{% else %}{% translate "Put it on the list" %}{% endif %}</button><a href="{% url 'catalogue:recipe' offer.pk %}">{% translate "Cancel" %}</a></p></form>
+</div></section>
+{% else %}<p><a class="btn btn-outline-primary" href="?add=1#form">{% icon "plus" %} {% translate "Add something" %}</a></p>{% endif %}
 
-<div class="card mb-4"><div class="card-body">
-  <p class="mb-2">{% translate "List what this work uses up (materials, other units' work) and the tools it uses again and again. For each one, say where it comes from:" %}</p>
-  <ul class="mb-0">
-    <li><strong>{% translate "Made in Unicorn" %}</strong>: {% translate "another unit makes it or does it. When someone orders from you, Unicorn asks that unit for it, and its hours become part of your price. Units never pay each other." %}</li>
-    <li><strong>{% translate "I provide it free" %}</strong>: {% translate "you already have it (your computer, your car, flour from your garden). It adds nothing to the price." %}</li>
-    <li><strong>{% translate "Buy it from outside" %}</strong>: {% translate "Unicorn's trade fund buys it with euros when it is needed. It adds euros, never UNIQ, to the price." %}</li>
-  </ul>
-  <p class="small text-muted mt-2 mb-0">{% translate "Nothing needed? Then publish it as it is." %}</p>
-</div></div>
+<h2>{% if offer.status == "active" %}{% translate "The price" %}{% else %}{% translate "The price will be" %}{% endif %}</h2>
+<section class="card offer-card mb-4"><div class="card-body">{% include "catalogue/offer/_price.html" %}</div></section>
+{% if offer.status != "active" and offer.status != "value_error" %}<form method="post" action="{% url 'catalogue:publish' offer.pk %}">{% csrf_token %}<p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit"{% if problems %} disabled{% endif %}>{% translate "Publish" %}</button></p></form>{% endif %}
 
-<h2 class="h5">{% if offer.is_job %}{% translate "What it uses up, for each hour of work or once per job" %}{% elif offer.is_service %}{% translate "What it uses up, for one session" %}{% else %}{% translate "What it uses up, for one batch" %}{% endif %}</h2>
-<ul class="list-group mb-3">
-{% for r in inputs %}
-  <li class="list-group-item d-flex justify-content-between align-items-start">
-    <span>{{ r.quantity_per_batch|floatformat:"-4" }} {{ r.item.uom.name }} {{ r.item.name }} · {{ r.how_often }} · {{ r.get_source_display }}
-      {% if r.source == "buy_outside" %}· €{{ r.euro_price_estimate|floatformat:"-4" }} {% translate "each" %}{% endif %}
-      {% if r.source == "own_free" and r.provided_by %}· {{ r.provided_by.display_name }}
-        {% if r.provided_by == request.member %}<form method="post" action="{% url 'catalogue:confirm_free' r.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary">{% translate "I still provide it" %}</button></form>{% endif %}{% endif %}
-      {% if r.rhythm %}<form method="post" action="{% url 'catalogue:change_input' r.pk %}" class="d-flex flex-wrap gap-2 align-items-center mt-2">{% csrf_token %}
-        <label class="small" for="lf-{{ r.pk }}">{% if r.rhythm == "lasting" %}{% translate "One lasts for about" %}{% elif r.rhythm == "month" %}{% translate "Work with it in a month, about" %}{% else %}{% translate "Work with it in a year, about" %}{% endif %}</label>
-        <input class="form-control form-control-sm w-auto" id="lf-{{ r.pk }}" name="lasts_for" inputmode="decimal" size="6" value="{{ r.lasts_for|floatformat:"-2u" }}">
-        <span class="small">{% if r.counted_in == "job" %}{% translate "jobs" %}{% elif r.counted_in == "hour" %}{% translate "hours of work" %}{% elif r.counted_in == "session" %}{% translate "sessions" %}{% else %}{% translate "batches" %}{% endif %}</span>
-        <button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Change" %}</button></form>{% endif %}</span>
-    {% if r.pk in switchable %}<form method="post" action="{% url 'catalogue:switch_input' r.pk %}" class="me-2">{% csrf_token %}<button class="btn btn-sm btn-outline-primary">{% translate "Now made in Unicorn: switch" %}</button></form>{% endif %}
-    <form method="post" action="{% url 'catalogue:remove_row' offer.pk 'input' r.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-danger">{% translate "Remove" %}</button></form>
-  </li>
-{% empty %}<li class="list-group-item text-muted">{% translate "Nothing yet." %}</li>{% endfor %}
-</ul>
-<form method="post" action="{% url 'catalogue:add_input' offer.pk %}" class="row g-2 mb-4 border rounded p-2">{% csrf_token %}
-  <div class="col-12"><strong>{% translate "Add something it uses up" %}</strong></div>
-  <div class="col-12 col-md-4"><label class="form-label" for="in-name">{% translate "What is it? (type a new name if it does not exist)" %}</label>
-    <input class="form-control" id="in-name" name="name" required hx-get="{% url 'catalogue:item_search' %}" hx-trigger="keyup changed delay:300ms" hx-target="#in-results" autocomplete="off" aria-describedby="in-results">
-    <div id="in-results" class="small" aria-live="polite"></div></div>
-  <div class="col-6 col-md-2"><label class="form-label" for="in-q">{% translate "How much?" %}</label><input class="form-control" id="in-q" name="quantity" inputmode="decimal" required></div>
-  {% if offer.is_job %}<div class="col-6 col-md-2"><label class="form-label" for="in-per">{% translate "Needed" %}</label><select class="form-select" id="in-per" name="per"><option value="job">{% translate "once per job" %}</option><option value="hour">{% translate "for each hour" %}</option></select></div>{% endif %}
-  <div class="col-6 col-md-2"><label class="form-label" for="in-uom">{% translate "Measured in" %}</label><select class="form-select" id="in-uom" name="uom">{% for u in uoms %}<option value="{{ u.code }}">{{ u.name }}</option>{% endfor %}</select></div>
-  <div class="col-12 col-md-4"><label class="form-label" for="in-often">{% translate "How often do you need a new one?" %}</label>
-    <select class="form-select" id="in-often" name="rhythm" aria-describedby="in-often-hint">
-      <option value="">{% translate "every time" %}</option>
-      <option value="lasting">{% translate "one lasts for several, until it is finished" %}</option>
-      <option value="month">{% translate "once a month" %}</option>
-      <option value="year">{% translate "once a year" %}</option></select>
-    <div class="form-text" id="in-often-hint">{% translate "For example: a bin bag every time, a brush lasts for several, a program is paid every month, an insurance every year." %}</div></div>
-  <div class="col-12 col-md-4"><label class="form-label" for="in-lasts">{% translate "If not every time: for how much work?" %}</label>
-    <input class="form-control" id="in-lasts" name="lasts_for" inputmode="decimal" aria-describedby="in-lasts-hint">
-    <div class="form-text" id="in-lasts-hint">{% translate "Your best guess. For example 20, if a brush lasts for about 20 jobs, or if you expect about 20 jobs in a month. Count all your work that uses it. The real use corrects the number later." %}</div></div>
-  <div class="col-12 col-md-4"><span class="form-label d-block">{% translate "Where does it come from?" %}</span>
-    <div class="form-check"><input class="form-check-input" type="radio" name="source" id="s1" value="unicorn" checked><label class="form-check-label" for="s1">{% translate "Made in Unicorn (by another unit)" %}</label></div>
-    <div class="form-check"><input class="form-check-input" type="radio" name="source" id="s2" value="own_free"><label class="form-check-label" for="s2">{% translate "I provide it free" %}</label></div>
-    <div class="form-check"><input class="form-check-input" type="radio" name="source" id="s3" value="buy_outside"><label class="form-check-label" for="s3">{% translate "Buy it from outside (the trade fund pays euros)" %}</label></div></div>
-  <div class="col-6 col-md-3"><label class="form-label" for="in-p">{% translate "If bought outside: euros for each one" %}</label><input class="form-control" id="in-p" name="euro_price_estimate" inputmode="decimal"></div>
-  <div class="col-6 col-md-3"><label class="form-label" for="in-w">{% translate "If free: who provides it?" %}</label><select class="form-select" id="in-w" name="provided_by"><option value="">–</option>{% for w in workers %}<option value="{{ w.pk }}">{{ w.display_name }}</option>{% endfor %}</select></div>
-  <div class="col-12 col-md-2 align-self-end"><button class="btn btn-primary w-100" type="submit">{% translate "Add" %}</button></div>
-</form>
-
-<h2 class="h5">{% translate "Tools it uses again and again" %}</h2>
-<ul class="list-group mb-3">
-{% for t in tools %}
-  <li class="list-group-item d-flex justify-content-between"><span>{{ t.tool_item.name }} · {{ t.get_source_display }} · {{ t.uses_per_batch|floatformat:"-4" }} {% translate "uses per batch, lasts" %} {{ t.lifetime_uses|floatformat:"-4" }}</span>
-  <form method="post" action="{% url 'catalogue:remove_row' offer.pk 'tool' t.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-danger">{% translate "Remove" %}</button></form></li>
-{% empty %}<li class="list-group-item text-muted">{% translate "No tools yet." %}</li>{% endfor %}
-</ul>
-<form method="post" action="{% url 'catalogue:add_tool' offer.pk %}" class="row g-2 mb-4 border rounded p-2">{% csrf_token %}
-  <div class="col-12"><strong>{% translate "Add a tool" %}</strong></div>
-  <div class="col-12 col-md-3"><label class="form-label" for="t-name">{% translate "Tool" %}</label><input class="form-control" id="t-name" name="name" required></div>
-  <div class="col-12 col-md-3"><label class="form-label" for="t-src">{% translate "Where does it come from?" %}</label><select class="form-select" id="t-src" name="source"><option value="own_free">{% translate "I provide it free" %}</option><option value="unicorn_owned">{% translate "Owned by Unicorn" %}</option><option value="to_buy">{% translate "Not there yet: must be bought" %}</option></select></div>
-  <div class="col-6 col-md-2"><label class="form-label" for="t-u">{% translate "Uses per batch" %}</label><input class="form-control" id="t-u" name="uses_per_batch" value="1"></div>
-  <div class="col-6 col-md-2"><label class="form-label" for="t-l">{% translate "Lasts for this many uses" %}</label><input class="form-control" id="t-l" name="lifetime_uses" value="1000"></div>
-  <div class="col-6 col-md-2"><label class="form-label" for="t-w">{% translate "Who provides it?" %}</label><select class="form-select" id="t-w" name="provided_by"><option value="">–</option>{% for w in workers %}<option value="{{ w.pk }}">{{ w.display_name }}</option>{% endfor %}</select></div>
-  <div class="col-6 col-md-3"><label class="form-label" for="t-v">{% translate "Value in UNIQ (Unicorn-owned)" %}</label><input class="form-control" id="t-v" name="value_uniq"></div>
-  <div class="col-6 col-md-3"><label class="form-label" for="t-e">{% translate "Price in euros (bought with euros)" %}</label><input class="form-control" id="t-e" name="euro_price"></div>
-  <div class="col-12 col-md-2 align-self-end"><button class="btn btn-primary w-100" type="submit">{% translate "Add tool" %}</button></div>
-</form>
-
-<h2 class="h5">{% translate "Publish it in the market" %}</h2>
-{% if offer.is_job %}
-<div class="alert alert-secondary">{% blocktranslate with t=preview.total|floatformat:2 d=preview.direct|floatformat:2 i=preview.indirect|floatformat:2 e=preview.euro|floatformat:2 %}With this, an hour would cost about {{ t }} UNIQ ({{ d }} h of your work + {{ i }} h inside what it uses), and €{{ e }} of it is bought from outside.{% endblocktranslate %}
-  {% blocktranslate with j=preview.per_job|floatformat:2 je=preview.euro_per_job|floatformat:2 %}Once per job: {{ j }} UNIQ for travel and what is needed once, and €{{ je }} bought from outside.{% endblocktranslate %}</div>
-{% else %}
-<div class="alert alert-secondary">{% blocktranslate with t=preview.total|floatformat:2 d=preview.direct|floatformat:2 i=preview.indirect|floatformat:2 e=preview.euro|floatformat:2 %}With this, one unit would cost about {{ t }} UNIQ ({{ d }} h direct + {{ i }} h indirect), and €{{ e }} of it is bought from outside.{% endblocktranslate %}</div>
-{% endif %}
-{% if offer.status == "active" %}
-<p>{% translate "This offer is in the market." %}</p>
-{% else %}
-<form method="post" action="{% url 'catalogue:publish' offer.pk %}">{% csrf_token %}<button class="btn btn-success" type="submit">{% translate "Publish it in the market" %}</button></form>
-{% endif %}
+<details class="more"{% if tools %} open{% endif %}><summary>{% translate "Show more: machines that belong to everyone" %}</summary>
+<p class="reading">{% translate "Some machines belong to all of us together. A small part of the work inside them goes into each thing that is made with them." %}</p>
+{% if tools %}<ul class="rows mb-3">
+{% for t in tools %}  <li class="need"><span><b>{{ t.tool_item.name }}</b><span class="line">{% if t.source == "unicorn_owned" %}{% translate "belongs to everyone" %}{% elif t.source == "own_free" %}{% if t.provided_by %}{% blocktranslate with who=t.provided_by.display_name %}{{ who }} has it{% endblocktranslate %}{% endif %}{% else %}{% translate "has to be bought first" %}{% endif %} · {% blocktranslate with n=t.uses_per_batch|floatformat:"-4" l=t.lifetime_uses|floatformat:"-4" %}used {{ n }} times each time, lasts for {{ l }} uses{% endblocktranslate %}</span></span>
+  <span class="need-buttons"><form method="post" action="{% url 'catalogue:remove_row' offer.pk 'tool' t.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Remove" %}<span class="visually-hidden"> {{ t.tool_item.name }}</span></button></form></span></li>
+{% endfor %}</ul>{% endif %}
+<form method="post" action="{% url 'catalogue:add_tool' offer.pk %}" class="card"><div class="card-body">{% csrf_token %}
+  <h3 class="h5">{% translate "Add a machine" %}</h3>
+  <div class="ask"><label class="form-label" for="t-name">{% translate "What is it?" %}</label><input class="form-control middle" id="t-name" name="name" maxlength="120" required></div>
+  <div class="ask"><label class="form-label" for="t-src">{% translate "Whose is it?" %}</label><select class="form-select middle" id="t-src" name="source"><option value="unicorn_owned">{% translate "It belongs to everyone" %}</option><option value="own_free">{% translate "One of us has it" %}</option><option value="to_buy">{% translate "It has to be bought first" %}</option></select></div>
+  <div class="ask" data-show-if="source=own_free"><label class="form-label" for="t-w">{% translate "Who has it?" %}</label><select class="form-select middle" id="t-w" name="provided_by">{% for w in workers %}<option value="{{ w.pk }}"{% if w == request.member %} selected{% endif %}>{{ w.display_name }}</option>{% endfor %}</select></div>
+  <div class="ask"><label class="form-label" for="t-u">{% translate "How often do you use it each time?" %}</label><div class="form-text" id="t-u-hint">{% translate "For example 4, if you saw four boards for one table." %}</div><input class="form-control short" id="t-u" name="uses_per_batch" inputmode="decimal" value="1" aria-describedby="t-u-hint"></div>
+  <div class="ask"><label class="form-label" for="t-l">{% translate "How many uses does it last?" %}</label><div class="form-text" id="t-l-hint">{% translate "Your best guess, for example 1000." %}</div><input class="form-control short" id="t-l" name="lifetime_uses" inputmode="decimal" value="1000" aria-describedby="t-l-hint"></div>
+  <div class="ask" data-show-if="source=unicorn_owned"><label class="form-label" for="t-v">{% translate "What did it cost in UNIQ?" %}</label><div class="form-text" id="t-v-hint">{% translate "If it was made in Unicorn. Otherwise leave it empty." %}</div><input class="form-control short" id="t-v" name="value_uniq" inputmode="decimal" aria-describedby="t-v-hint"></div>
+  <div class="ask" data-show-if="source=unicorn_owned"><label class="form-label" for="t-e">{% translate "What did it cost in euros?" %}</label><div class="form-text" id="t-e-hint">{% translate "If it was bought in a shop. Otherwise leave it empty." %}</div><input class="form-control short" id="t-e" name="euro_price" inputmode="decimal" aria-describedby="t-e-hint"></div>
+  <button class="btn btn-outline-primary" type="submit">{% translate "Add the machine" %}</button>
+</div></form></details>
 {% endblock %}

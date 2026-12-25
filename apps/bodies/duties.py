@@ -175,36 +175,35 @@ def _publish_template(decision):
     return {"template": template.pk}
 
 
-def apply_template(member, unit, template, **offer_data):
-    """Start a new draft offer from a template. The unit edits and publishes it as usual; nothing else changes."""
-    from apps.catalogue import services as catalogue
+def template_needs(template, size) -> list[dict]:
+    """The template's rows as needed things for one go of `size` ("Offer my work", P15.T33). It only suggests: every
+    row can be changed or removed, and it brings no price. A tool that has to be bought lasts for several goes."""
     from apps.catalogue.models import Item
 
-    with transaction.atomic():
-        offer = catalogue.create_offer(member, unit, template.item, **offer_data)
-        size = offer.batch_size or Decimal(1)
-        for row in template.inputs:
-            item = Item.objects.get(pk=row["item"])
-            catalogue.add_input(
-                member,
-                offer,
-                item.name,
-                item.uom_id,
-                Decimal(str(row["quantity"])) * size,
-                row.get("source", "unicorn"),
+    names = {i.pk: i for i in Item.objects.filter(pk__in=[r["item"] for r in [*template.inputs, *template.tools]])}
+    rows = []
+    for row in template.inputs:
+        item = names[row["item"]]
+        quantity = Decimal(str(row["quantity"])) * size
+        rows.append(
+            {
+                "name": item.name,
+                "source": row.get("source", "unicorn"),
+                "uom": item.uom_id,
+                "quantity": f"{quantity.normalize():f}",
+                "rhythm": "",
+            }
+        )
+    for row in template.tools:
+        item = names[row["item"]]
+        need = {"name": item.name, "source": "own_free", "uom": item.uom_id, "quantity": "1", "rhythm": ""}
+        if row.get("source") == "to_buy":
+            goes = max(Decimal(1), Decimal(str(row["lifetime_uses"])) / (Decimal(str(row["uses"])) * size))
+            need.update(
+                source="buy_outside", rhythm="lasting", lasts_for=f"{goes.quantize(Decimal('0.01')).normalize():f}"
             )
-        for row in template.tools:
-            item = Item.objects.get(pk=row["item"])
-            catalogue.add_tool(
-                member,
-                offer,
-                item.name,
-                row.get("source", "unicorn_owned"),
-                Decimal(str(row["uses"])) * size,
-                Decimal(str(row["lifetime_uses"])),
-            )
-        audit.record(member.number, "union.template_used", template.union, template=template.pk, offer=offer.pk)
-        return offer
+        rows.append(need)
+    return rows
 
 
 # --- Training ---

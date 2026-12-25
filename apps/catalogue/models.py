@@ -79,6 +79,8 @@ class Offer(models.Model):
     item = models.ForeignKey(Item, on_delete=models.PROTECT, related_name="offers")
     status = models.CharField(max_length=12, choices=STATUSES, default="draft")
     status_note = models.CharField(max_length=120, blank=True)
+    # What this workplace does exactly, in its own words: several can offer the same item (P15.T33)
+    description = models.CharField(max_length=1500, blank=True, default="", db_default="")
 
     # product cycle
     batch_size = models.DecimalField(max_digits=14, decimal_places=4, null=True, blank=True)
@@ -333,3 +335,21 @@ class JoinForcesSuggestion(models.Model):
 
     def __str__(self):
         return f"{self.offer_high} vs {self.offer_low} ({self.status})"
+
+
+class WorkDraft(models.Model):
+    """The answers of "Offer my work" until the last button is pressed (owner, 2026-12-25, P15.T33).
+
+    Only the member sees them. Nobody else can find, order or approve anything of it, and no unit, item or offer
+    exists yet, so people who are not verified may prepare their work too (HF-13). Answering is no action in the books
+    of Unicorn; pressing "Publish" is, and it is recorded.
+    """
+
+    member = models.OneToOneField("members.Member", on_delete=models.CASCADE, related_name="work_draft")
+    answers = models.JSONField(default=dict, blank=True)
+    done = models.JSONField(default=list, blank=True)  # the steps that are answered
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"work draft of {self.member.number}"

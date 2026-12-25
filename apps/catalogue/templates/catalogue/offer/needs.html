@@ -1,0 +1,25 @@
+{% extends "catalogue/offer/step.html" %}
+{% load i18n ui_tags %}
+{% block step %}
+<h1>{% blocktranslate with what=a.name %}{{ what }}: what do you need for it?{% endblocktranslate %}</h1>
+{% if not rows and not adding %}<p class="lead reading">{% translate "Tools, materials, or the work of others." %}</p>
+<p class="reading">{% blocktranslate %}For example: garden scissors, flour, petrol, a phone plan, or somebody who paints what you have built. Put also the things on the list that you have already.{% endblocktranslate %}</p>{% endif %}
+{% if rows %}<h2 class="h4" id="list">{% translate "Your list" %}</h2>
+<ul class="rows mb-4">
+{% for r in rows %}  <li class="need{% if r.problem %} has-problem{% endif %}"><span><b>{{ r.item.name }}</b><span class="line">{% include "catalogue/_need_line.html" %}</span>{% if r.problem %}<span class="problem">{{ r.problem }}</span>{% endif %}</span>
+    <span class="need-buttons"><a class="btn btn-sm btn-outline-primary" href="?change={{ forloop.counter0 }}#form">{% translate "Change" %}<span class="visually-hidden"> {{ r.item.name }}</span></a>
+    <form method="post">{% csrf_token %}<input type="hidden" name="do" value="remove"><input type="hidden" name="index" value="{{ forloop.counter0 }}"><button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Remove" %}<span class="visually-hidden"> {{ r.item.name }}</span></button></form></span></li>
+{% endfor %}</ul>{% endif %}
+{% if lists and not adding %}<div class="tip">{% icon "bulb" %}<div>{% for t in lists %}<form method="post">{% csrf_token %}<input type="hidden" name="do" value="list"><input type="hidden" name="list" value="{{ t.pk }}">
+  <p>{% blocktranslate with union=t.union.name %}{{ union }} wrote down what people usually need for this.{% endblocktranslate %}</p><button class="btn btn-sm btn-outline-primary" type="submit">{% translate "Begin with their list" %}</button></form>{% endfor %}</div></div>{% endif %}
+{% if adding %}
+<section class="card mb-4" id="form"><div class="card-body">
+  <h2 class="h4">{% if index is not None %}{% translate "Change it" %}{% else %}{% translate "Add something" %}{% endif %}</h2>
+  <form method="post" action="?#form" novalidate>{% csrf_token %}<input type="hidden" name="do" value="add">{% if index is not None %}<input type="hidden" name="index" value="{{ index }}">{% endif %}
+  {% include "catalogue/_need_form.html" %}
+  <p class="mb-0 d-flex flex-wrap align-items-center gap-3"><button class="btn btn-primary" type="submit">{% if index is not None %}{% translate "Keep the change" %}{% else %}{% translate "Put it on the list" %}{% endif %}</button><a href="{% url 'catalogue:offer_step' 'needs' %}">{% translate "Cancel" %}</a></p></form>
+</div></section>
+{% else %}<p><a class="btn btn-outline-primary btn-lg" href="?add=1#form">{% icon "plus" %} {% translate "Add something" %}</a></p>{% endif %}
+{% if not adding %}<form method="post" action="?">{% csrf_token %}<input type="hidden" name="do" value="next">
+<p class="step-buttons mt-3"><button class="btn {% if rows %}btn-primary{% else %}btn-outline-primary{% endif %} btn-lg" type="submit">{% if rows %}{% translate "That is all, go on" %}{% else %}{% translate "I need nothing" %}{% endif %}</button></p></form>{% endif %}
+{% endblock %}

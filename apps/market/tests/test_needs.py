@@ -225,10 +225,11 @@ def test_needs_that_match_my_skills_and_i_can_make_this(world, client):
     client.force_login(me.user)
     text = board(client)
     assert "Needs that match your skills" in text
-    assert "/units/open/?item=" in text  # no unit yet: open one for it
+    link = f"{reverse('catalogue:offer_work')}?item={item.pk}"
+    assert link in text and "I can make this" in text  # the path asks where (P15.T33)
     client.force_login(world.baker.user)
     text = board(client)
-    assert f"/units/bakery/offers/new/?item={item.pk}" in text and "I can make this in Bakery" in text
+    assert link in text
     assert "Needs that match your skills" not in text  # the baker has no such skill
 
 

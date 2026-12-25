@@ -242,9 +242,17 @@ def test_the_opening_page_shows_the_place_one_has_and_asks_for_the_reason(client
     bread = makes(bo, bakery, "Rye bread")
     client.force_login(ada.user)
     url = reverse("units:open")
-    page = client.get(f"{url}?item={bread.pk}").content.decode()
-    assert "Perhaps you would like to work together" in page and "Bakery" in page
+    page = client.get(url).content.decode()
+    assert "Do you work alone?" in page and reverse("catalogue:offer_work") in page
     assert "Why can this work not be done" not in page  # a first unit needs no reason
+    # "I can make this": the path shows who makes it nearby (P15.T33)
+    link = client.get(f"{url}?item={bread.pk}")["Location"]
+    assert link == f"{reverse('catalogue:offer_work')}?item={bread.pk}"
+    what = client.get(link)["Location"]
+    where = client.post(what, {"kind": "product", "name": "Rye bread"})["Location"]
+    page = client.get(where).content.decode()
+    assert "Or work together with others?" in page and "Bakery" in page and "Makes Rye bread" in page
+    client.post(reverse("catalogue:offer_again"), {"stop": "1"})
     data = {"name": "Clean Team", "kind": "service", "mode": "on_order"}
     client.post(url, data)
     page = client.get(url).content.decode()

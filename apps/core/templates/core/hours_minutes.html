@@ -1,0 +1,4 @@
+{% load i18n %}<div class="time-parts">
+  <label><input class="form-control" type="text" inputmode="decimal" maxlength="5" name="{{ name }}_h" id="id_{{ name }}_h" value="{{ hours }}"><span>{% translate "hours" %}</span></label>
+  <label><select class="form-select" name="{{ name }}_m" id="id_{{ name }}_m">{% for m in steps %}<option value="{{ m }}"{% if m == minutes %} selected{% endif %}>{{ m }}</option>{% endfor %}</select><span>{% translate "minutes" %}</span></label>
+</div>

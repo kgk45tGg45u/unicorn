@@ -7,7 +7,7 @@
 <h2>{% translate "What do you want to do?" %}</h2>
 <ul class="tiles">
   {% translate "Find something" as t %}{% translate "Help, repairs, bread, lessons" as l %}{% url 'market:index' as u %}{% include "partials/tile.html" with url=u pic="find" title=t line=l %}
-  {% translate "Offer my work" as t %}{% translate "Say what you can do for others" as l %}{% url 'units:open' as u %}{% include "partials/tile.html" with url=u pic="offer" title=t line=l %}
+  {% translate "Offer my work" as t %}{% translate "Say what you can do for others" as l %}{% url 'catalogue:offer_work' as u %}{% include "partials/tile.html" with url=u pic="offer" title=t line=l %}
   {% translate "Enter my hours" as t %}{% translate "So that your work is counted" as l %}{% url 'units:my_hours' as u %}{% include "partials/tile.html" with url=u pic="hours" title=t line=l %}
   {% translate "Have a say" as t %}{% translate "Questions, ideas, votes" as l %}{% url 'core:decide' as u %}{% include "partials/tile.html" with url=u pic="say" title=t line=l %}
 </ul>

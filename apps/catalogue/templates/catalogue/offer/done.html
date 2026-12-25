@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Published" %} · Unicorn{% endblock %}
+{% block content %}
+<div class="hello">{% if waits %}{% picture "look" "picture-lg" %}<h1>{% translate "Some members look at it first" %}</h1>
+<p>{% blocktranslate with what=offer.item.name %}“{{ what }}” does not quite fit the plan of this year. So a few members chosen at random look at it. You get a message as soon as they have decided.{% endblocktranslate %}</p>
+{% else %}{% picture "done" "picture-lg" %}<h1>{% translate "Well done! It is in the market." %}</h1>
+<p>{% blocktranslate with what=offer.item.name %}Everyone can find “{{ what }}” now. Its price is worked out in the next minutes, then people can order it.{% endblocktranslate %}</p>{% endif %}</div>
+<h2>{% translate "What happens next" %}</h2>
+<ul class="rows mb-4">
+{% if offer.booking_mode == "free_time" and offer.item.kind == "service" %}  <li><a class="row-link" href="{% url 'market:work' offer.unit.slug %}">{% icon "calendar" %}<span><b>{% translate "Write down when you are free" %}</b><span class="line">{% translate "People can only choose from the times you enter." %}</span></span>{% icon "next" %}</a></li>
+{% elif offer.booking_mode == "sessions" and offer.item.kind == "service" %}  <li><a class="row-link" href="{% url 'market:work' offer.unit.slug %}">{% icon "calendar" %}<span><b>{% translate "Enter the dates" %}</b><span class="line">{% translate "People can only book the dates you enter." %}</span></span>{% icon "next" %}</a></li>
+{% else %}  <li><div class="row-link">{% icon "bell" %}<span><b>{% translate "Somebody orders from you" %}</b><span class="line">{% translate "You see it on the first page, and you get a message." %}</span></span></div></li>{% endif %}
+  <li><a class="row-link" href="{% url 'catalogue:offer' offer.pk %}">{% icon "eye" %}<span><b>{% translate "See your offer" %}</b><span class="line">{% translate "The way others see it." %}</span></span>{% icon "next" %}</a></li>
+  <li><a class="row-link" href="{% url 'catalogue:offer_work' %}">{% icon "plus" %}<span><b>{% translate "Offer something else" %}</b><span class="line">{% blocktranslate with name=offer.unit.name %}You can do it at {{ name }} too.{% endblocktranslate %}</span></span>{% icon "next" %}</a></li>
+</ul>
+<p><a class="btn btn-primary btn-lg" href="{% url 'core:home' %}">{% translate "Back to the start" %}</a></p>
+{% endblock %}

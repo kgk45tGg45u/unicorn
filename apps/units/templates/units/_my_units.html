@@ -1,19 +1,12 @@
-{% load i18n %}
+{% load i18n ui_tags %}
 {% if mine %}
-<ul class="list-group mb-3">
+<ul class="rows mb-3">
 {% for u in mine %}
-  <li class="list-group-item">
-    <div class="d-flex flex-wrap justify-content-between gap-2">
-      <span><a href="{% url 'units:unit' u.slug %}"><strong>{{ u.name }}</strong></a> <span class="text-muted small">{{ u.get_kind_display }} · {{ u.get_status_display }}</span></span>
-      <a class="btn btn-sm btn-outline-primary" href="{% url 'market:work' u.slug %}">{% translate "Work to do" %}</a>
-    </div>
-    <div class="small mt-1">
-      {% if u.in_market %}{% blocktranslate count n=u.in_market %}{{ n }} offer in the market{% plural %}{{ n }} offers in the market{% endblocktranslate %}{% else %}<span class="text-danger">{% translate "Not in the market yet: add what this unit offers and publish it." %}</span>{% endif %}
-      {% if u.drafts %} · {% blocktranslate count n=u.drafts %}{{ n }} draft not published yet{% plural %}{{ n }} drafts not published yet{% endblocktranslate %}{% endif %}
-    </div>
-  </li>
+  <li><div class="row-link">{% icon "people" %}<span><b><a href="{% url 'units:unit' u.slug %}">{{ u.name }}</a></b>
+    <span class="line">{% if u.in_market %}{% blocktranslate count n=u.in_market %}{{ n }} offer in the market{% plural %}{{ n }} offers in the market{% endblocktranslate %}{% else %}{% translate "Nothing in the market yet" %}{% endif %}{% if u.drafts %} · {% blocktranslate count n=u.drafts %}{{ n }} not published yet{% plural %}{{ n }} not published yet{% endblocktranslate %}{% endif %}</span></span>
+    <a class="btn btn-sm btn-outline-primary ms-auto" href="{% url 'market:work' u.slug %}">{% translate "Open" %}<span class="visually-hidden"> {{ u.name }}</span></a></div></li>
 {% endfor %}
 </ul>
 {% else %}
-<p class="text-muted">{% translate "You do not work in a unit yet. Open your own, or ask to join one below." %}</p>
+<p class="text-muted">{% translate "You have no workplace yet." %} <a href="{% url 'catalogue:offer_work' %}">{% translate "Offer my work" %}</a> {% translate "makes one for you." %}</p>
 {% endif %}

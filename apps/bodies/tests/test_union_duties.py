@@ -109,51 +109,53 @@ def _template(union, people, solo_member, chair, board, saw):
     return RecipeTemplate.objects.get(union=union)
 
 
-def test_a_template_creates_a_draft_offer_and_changes_nothing_else():
+def test_a_template_only_suggests_what_is_needed():
     union, crew, people, solo, solo_member = active_union()
     chair = catalogue.create_item("Oak chair", "product", "pc", trade_code="wood")
     board = catalogue.create_item("Oak board", "product", "pc", trade_code="wood")
     saw = catalogue.create_item("Saw", "product", "pc", trade_code="wood")
     template = _template(union, people, solo_member, chair, board, saw)
-    before = (Offer.objects.count(), template.inputs, template.tools, chair.status)
-    offer = duties.apply_template(
-        people[0], crew, template, batch_size=Decimal(4), direct_minutes_per_batch=240, cycle_days=3
-    )
-    assert offer.status == "draft" and offer.item == chair and offer.unit == crew
-    assert offer.value_total == 0  # a template never sets a price
-    row = OfferInput.objects.get(offer=offer)
-    assert row.item == board and row.quantity_per_batch == Decimal("2.0000") and row.source == "unicorn"
-    assert offer.tools.get().uses_per_batch == Decimal("1.0000")
-    assert Offer.objects.count() == before[0] + 1
+    before = (Offer.objects.count(), template.inputs, template.tools)
+    plank, tool = duties.template_needs(template, Decimal(4))  # for four chairs in one go
+    assert (plank["name"], plank["source"], plank["quantity"], plank["uom"]) == ("Oak board", "unicorn", "2", "pc")
+    assert (tool["name"], tool["source"]) == ("Saw", "own_free")
+    assert "price" not in plank and "price" not in tool  # a template never sets a price
+    template.tools = [{"item": saw.pk, "source": "to_buy", "uses": "0.25", "lifetime_uses": 4000}]
+    tool = duties.template_needs(template, Decimal(4))[1]
+    assert (tool["source"], tool["rhythm"], tool["lasts_for"]) == ("buy_outside", "lasting", "4000")
     template.refresh_from_db()
-    assert (template.inputs, template.tools) == (before[1], before[2])
-    with pytest.raises(catalogue.CatalogueError, match="responsible or council"):
-        duties.apply_template(make_member("z@x.org", "Z"), crew, template, batch_size=1, direct_minutes_per_batch=60)
+    assert (Offer.objects.count(), template.inputs, template.tools) == before
 
 
-def test_the_offer_form_offers_a_union_template(client):
+def test_the_path_offers_the_list_of_a_union(client):
     union, crew, people, solo, solo_member = active_union()
     chair = catalogue.create_item("Oak chair", "product", "pc", trade_code="wood")
     board = catalogue.create_item("Oak board", "product", "pc", trade_code="wood")
     saw = catalogue.create_item("Saw", "product", "pc", trade_code="wood")
     template = _template(union, people, solo_member, chair, board, saw)
+    made = catalogue.create_offer(solo_member, solo, board, batch_size=1, direct_minutes_per_batch=30)
+    catalogue.publish_offer(made, solo_member)
     client.force_login(people[0].user)
-    page = client.get(f"/units/{crew.slug}/offers/new/?item={chair.pk}").content.decode()
-    assert "Start from a union template" in page and "A simple chair" in page
-    response = client.post(
-        f"/units/{crew.slug}/offers/new/",
-        {
-            "item": chair.pk,
-            "template": template.pk,
-            "batch_size": "4",
-            "direct_minutes_per_batch": "240",
-            "cycle_days": "3",
-            "setup_minutes": "0",
-        },
-    )
+    step = "/offer/{}/".format
+    for name, data in (
+        ("what", {"kind": "product", "name": "Oak chair"}),
+        ("where", {"where": crew.pk}),
+        ("how", {"uom": "pc"}),
+        ("time", {"go": "4", "work_h": "4", "work_m": "0", "days": "3"}),
+    ):
+        assert client.post(step(name), data).status_code == 302, name
+    page = client.get(step("needs")).content.decode()
+    assert "wrote down what people usually need for this" in page
+    client.post(step("needs"), {"do": "list", "list": template.pk})
+    page = client.get(step("needs")).content.decode()
+    assert "Oak board" in page and "Saw" in page and "wrote down what people usually need" not in page
+    client.post(step("needs"), {"do": "next"})
+    response = client.post(step("look"), {"insured": "no"})
     assert response.status_code == 302, response.content.decode()[-1500:]
     offer = Offer.objects.get(unit=crew, item=chair)
-    assert offer.inputs.count() == 1 and offer.tools.count() == 1
+    row = OfferInput.objects.get(offer=offer, item=board)
+    assert row.quantity_per_batch == Decimal("2.0000") and row.source == "unicorn"
+    assert OfferInput.objects.get(offer=offer, item=saw).provided_by == people[0]
 
 
 def test_a_template_with_bad_numbers_is_refused_when_opened():

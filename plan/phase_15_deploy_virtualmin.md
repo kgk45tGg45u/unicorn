@@ -662,7 +662,7 @@ The owner asked for pages that people with little computer experience can use: t
 
 ---
 
-### - [ ] P15.T33 — "Offer my work": one guided path
+### - [x] P15.T33 — "Offer my work": one guided path
 
 **Read:** P15.T20, T22, T29, T30; docs/11 (2026-12-25).
 **Files:** `apps/catalogue/` (model `WorkDraft`; `offering.py`; forms, views, pages), `apps/privacy/exporters.py`, the data map, the permission matrix, tests

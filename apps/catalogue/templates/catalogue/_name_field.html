@@ -1,0 +1,8 @@
+{% load i18n %}<div class="ask{% if field.errors %} has-problem{% endif %}">
+    <label class="form-label" for="id_name">{{ field.label }}</label>
+    <div class="form-text" id="hint-id_name">{{ field.help_text }} {% blocktranslate %}For example: {{ example }}{% endblocktranslate %}</div>
+    {% for e in field.errors %}<p class="problem" id="problem-id_name">{{ e }}</p>{% endfor %}
+    <input class="form-control middle" type="text" name="name" id="id_name" maxlength="120" value="{{ field.value|default_if_none:'' }}" autocomplete="off" aria-describedby="hint-id_name{% if field.errors %} problem-id_name{% endif %}"
+      hx-get="{% url 'catalogue:item_search' %}" hx-trigger="input changed delay:300ms"{% if with_kind %} hx-include="[name=kind]"{% endif %} hx-target="#known-things">
+    <div id="known-things" class="known" aria-live="polite"></div>
+  </div>

@@ -8,14 +8,6 @@
     {% if c.hours is not None %}<p class="mb-1 small">{% blocktranslate with h=c.hours %}It would give about {{ h }} hours of work a month.{% endblocktranslate %}</p>{% endif %}
     {% if c.euros_per_month is not None %}<p class="mb-1 small">{% blocktranslate count n=c.units with e=c.euros_per_month %}Unicorn spends about €{{ e }} a month on it, in {{ n }} unit.{% plural %}Unicorn spends about €{{ e }} a month on it, in {{ n }} units.{% endblocktranslate %}</p>{% endif %}
     {% if c.makers %}<p class="mb-1 small text-muted">{% translate "Made near you by:" %} {% for o in c.makers %}<a href="{% url 'catalogue:offer' o.pk %}">{{ o.unit.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
-    {% if member %}
-      <div class="mt-2">
-        {% if my_units %}
-          {% for u in my_units %}<a class="btn btn-sm btn-outline-primary me-1 mb-1" href="{% url 'catalogue:offer_new' u.slug %}?item={{ c.item.pk }}">{% blocktranslate with name=u.name %}I can make this in {{ name }}{% endblocktranslate %}</a>{% endfor %}
-        {% else %}
-          <a class="btn btn-sm btn-outline-primary" href="{% url 'units:open' %}?item={{ c.item.pk }}">{% translate "I can make this" %}</a>
-        {% endif %}
-      </div>
-    {% endif %}
+    {% if member %}<div class="mt-2"><a class="btn btn-sm btn-outline-primary" href="{% url 'catalogue:offer_work' %}?item={{ c.item.pk }}">{% if c.item.kind == "service" %}{% translate "I can do this" %}{% else %}{% translate "I can make this" %}{% endif %}</a></div>{% endif %}
   </div></div>
 </div>

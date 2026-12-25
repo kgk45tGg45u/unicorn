@@ -222,15 +222,17 @@ def decline_turn(request, slug):
 
 @login_required
 def open_unit(request):
+    """A workplace for several people. Somebody who works alone gets one in "Offer my work" (P15.T33)."""
     from django.urls import reverse
 
-    from apps.catalogue.models import Item
+    from apps.catalogue import offering
 
     from .forms import OpenUnitForm
 
-    initial = {"item": request.GET.get("item")} if (request.GET.get("item") or "").isdigit() else {}
+    if request.GET.get("item", "").isdigit():  # an old link of "I can make this"
+        return redirect(f"{reverse('catalogue:offer_work')}?item={request.GET['item']}")
     mine = services.works_in(request.member)
-    form = OpenUnitForm(request.POST or None, initial=initial, second=bool(mine))
+    form = OpenUnitForm(request.POST or None, second=bool(mine))
     if request.method == "POST" and form.is_valid():
         try:
             unit = services.open_unit(request.member, form.cleaned_data)
@@ -238,14 +240,13 @@ def open_unit(request):
             form.add_error(None, str(e))
         else:
             if unit.status == "paused":
-                messages.info(request, _("Your unit is waiting for random confirmers to look at it."))
-            item = Item.objects.filter(pk=form.cleaned_data.get("item") or 0).exclude(status="retired").first()
-            if item is not None:  # "I can make this": go on to the offer of that item (P15.T20)
-                return redirect(reverse("catalogue:offer_new", args=[unit.slug]) + f"?item={item.pk}")
+                messages.info(request, _("Some members chosen at random look at your workplace first."))
+            draft = offering.work_here(request.member, unit)  # they came from "Offer my work": back to it
+            if draft is not None:
+                messages.success(request, _("Your workplace is open. Now go on with your offer."))
+                return redirect("catalogue:offer_step", step=offering.next_step(draft))
             return redirect("units:unit", slug=unit.slug)
-    item = Item.objects.filter(pk=initial.get("item") or 0).first()
-    suggestions = finding.suggest(request.member, item.name, item.kind, item=item) if item is not None else []
-    return render(request, "units/open.html", {"form": form, "item": item, "mine": mine, "suggestions": suggestions})
+    return render(request, "units/open.html", {"form": form, "mine": mine})
 
 
 @login_required

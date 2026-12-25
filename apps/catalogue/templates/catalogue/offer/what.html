@@ -1,0 +1,13 @@
+{% extends "catalogue/offer/step.html" %}
+{% load i18n ui_tags %}
+{% block step %}
+<h1>{% translate "What do you want to offer?" %}</h1>
+<form method="post" novalidate>{% csrf_token %}
+  {% ask form.kind quiet=True %}
+  {% translate "Garden help, or rye bread" as name_example %}{% include "catalogue/_name_field.html" with field=form.name example=name_example with_kind=True %}
+  {% translate "I cut hedges and mow lawns. I bring my own tools. Taking the cut branches away costs extra time." as words_example %}{% ask form.description example=words_example %}
+  {% include "catalogue/offer/_go_on.html" %}
+</form>
+{% if request.member.status == "member" %}<details class="more"><summary>{% translate "I want to deliver things for others" %}</summary>
+<p class="reading">{% translate "Bringing orders to people is a workplace of its own kind. You enter once where you go, and orders come to you by themselves." %} <a href="{% url 'units:open' %}">{% translate "Open a workplace for deliveries" %}</a></p></details>{% endif %}
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "catalogue/offer/step.html" %}
+{% load i18n ui_tags catalogue_tags %}
+{% block step %}
+<h1>{% if verified %}{% translate "Look at it, then publish" %}{% else %}{% translate "Your offer is ready" %}{% endif %}</h1>
+<p class="reading">{% translate "This is what others will see in the market:" %}</p>
+<section class="card offer-card mb-4"><div class="card-body">
+  <h2 class="h3">{{ a.name }}</h2>
+  <p class="text-muted mb-2">{{ offer.unit.name }}{% if offer.unit.town %} · {{ offer.unit.town }}{% elif a.town and new_place %} · {{ a.town }}{% endif %}</p>
+  {% if a.description %}<p class="ws-pre-line">{{ a.description }}</p>{% endif %}
+  {% include "catalogue/offer/_price.html" %}
+</div></section>
+{% if problems %}<div class="alert alert-warning"><b>{% translate "Something is still missing:" %}</b><ul class="mb-0">{% for p in problems %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
+<h2 class="h4">{% translate "Your answers" %}</h2>
+<dl class="answers">
+  <div><dt>{% translate "What" %}</dt><dd>{{ a.name }}</dd><dd><a href="{% url 'catalogue:offer_step' 'what' %}">{% translate "Change" %}<span class="visually-hidden"> {% translate "what you offer" %}</span></a></dd></div>
+  <div><dt>{% translate "Where" %}</dt><dd>{{ offer.unit.name }}{% if new_place %} <span class="text-muted">({% translate "a new workplace" %})</span>{% endif %}</dd><dd><a href="{% url 'catalogue:offer_step' 'where' %}">{% translate "Change" %}<span class="visually-hidden"> {% translate "where you do it" %}</span></a></dd></div>
+  <div><dt>{% translate "How" %}</dt><dd>{% include "catalogue/offer/_how_words.html" %}</dd><dd><a href="{% url 'catalogue:offer_step' 'how' %}">{% translate "Change" %}<span class="visually-hidden"> {% translate "how people get it" %}</span></a></dd></div>
+  <div><dt>{% translate "How long" %}</dt><dd>{% include "catalogue/offer/_time_words.html" %}</dd><dd><a href="{% url 'catalogue:offer_step' 'time' %}">{% translate "Change" %}<span class="visually-hidden"> {% translate "how long it takes" %}</span></a></dd></div>
+  <div><dt>{% translate "Needed" %}</dt><dd>{% for r in sketch.rows %}{{ r.item.name }}{% if not forloop.last %}, {% endif %}{% empty %}{% translate "nothing" %}{% endfor %}</dd><dd><a href="{% url 'catalogue:offer_step' 'needs' %}">{% translate "Change" %}<span class="visually-hidden"> {% translate "what you need" %}</span></a></dd></div>
+</dl>
+<form method="post" novalidate>{% csrf_token %}
+{% if verified %}
+  {% if new_place %}<h2 class="h4">{% translate "Two last questions" %}</h2>{% ask form.licence css="middle" needed=True %}{% ask form.insured css="choices-2" %}{% endif %}
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit"{% if problems %} disabled{% endif %}>{% translate "Publish" %}</button></p>
+{% else %}
+  <div class="tip">{% icon "lock" %}<div><p><b>{% translate "Only you can see this." %}</b> {% translate "You can publish it as soon as you are a member. We keep it for you, and we write to you when it is time." %}</p><p><a href="{% url 'members:join_next' %}">{% translate "What is still missing?" %}</a></p></div></div>
+  <p class="step-buttons"><a class="btn btn-primary btn-lg" href="{% url 'core:home' %}">{% translate "Good, back to the start" %}</a></p>
+{% endif %}
+</form>
+{% endblock %}

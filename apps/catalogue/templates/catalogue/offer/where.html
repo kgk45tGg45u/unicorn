@@ -1,0 +1,19 @@
+{% extends "catalogue/offer/step.html" %}
+{% load i18n ui_tags %}
+{% block step %}
+<h1>{% if form.where %}{% translate "Where will you do this work?" %}{% else %}{% translate "Your workplace" %}{% endif %}</h1>
+{% if form.where %}<p class="lead reading">{% translate "It is easiest where you work already." %}</p>{% else %}<p class="lead reading">{% translate "In Unicorn all work belongs to a workplace, also when you work alone. Yours is made when you publish." %}</p>{% endif %}
+<form method="post" novalidate>{% csrf_token %}
+  {% if form.where %}{% ask form.where quiet=True %}
+  <div data-show-if="where=new">{% include "catalogue/offer/_new_place.html" %}</div>
+  {% else %}{% include "catalogue/offer/_new_place.html" %}{% endif %}
+  {% include "catalogue/offer/_go_on.html" %}
+</form>
+{% if others %}
+<section class="mt-5"><h2>{% translate "Or work together with others?" %}</h2>
+<p class="reading">{% if verified %}{% translate "These people do the same kind of work. Look at their page and ask them." %}{% else %}{% translate "These people do the same kind of work. You can ask them as soon as you are a member." %}{% endif %}</p>
+<ul class="rows">{% for s in others %}<li><a class="row-link" href="{% url 'units:unit' s.unit.slug %}">{% icon "people" %}<span><b>{{ s.unit.name }}</b><span class="line">{% if s.posting %}{% blocktranslate with what=s.posting.what %}Looking for people: {{ what }}{% endblocktranslate %}{% else %}{% blocktranslate with what=s.items.0 %}Makes {{ what }}{% endblocktranslate %}{% endif %}{% if s.unit.town %} · {{ s.unit.town }}{% endif %}{% if s.km %} · {% blocktranslate with km=s.km %}{{ km }} km from you{% endblocktranslate %}{% endif %}</span></span>{% icon "next" %}</a></li>{% endfor %}</ul></section>
+{% endif %}
+{% if verified %}<details class="more"><summary>{% translate "We are several people who begin together" %}</summary>
+<p class="reading">{% translate "Then one of you opens a workplace for all, and the others ask to join it. Afterwards you go on here." %} <a href="{% url 'units:open' %}">{% translate "Open a workplace for several people" %}</a></p></details>{% endif %}
+{% endblock %}
