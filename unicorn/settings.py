@@ -98,6 +98,7 @@ INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "django.contrib.messages",
+    "django.contrib.humanize",  # the login library's page with a member's passkeys uses it
     "django.contrib.staticfiles",
     "allauth",
     "allauth.account",

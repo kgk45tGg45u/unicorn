@@ -1,9 +1,12 @@
 import csv
 
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.utils.translation import gettext as _
 
+from apps.core.decorators import sensitive_action
 from apps.ledger.services import current_period
 from apps.rules.models import Parameter
 
@@ -60,75 +63,63 @@ def tax_explanation():
     return tax.EXPLANATION or _("")
 
 
+@login_required
 def my_world(request):
     """Optional: "I have a capitalist job" and "my net hourly wage", for the world tracker and attractiveness."""
-    from django.contrib import messages
-    from django.contrib.auth.decorators import login_required
-    from django.shortcuts import redirect
+    from decimal import Decimal, InvalidOperation
 
-    @login_required
-    def view(request):
-        from decimal import Decimal, InvalidOperation
+    from apps.members import services as member_services
 
-        from apps.members import services as member_services
-
-        member = request.member
-        if request.method == "POST":
-            choice = request.POST.get("has_job", "")
-            member.has_capitalist_job = {"yes": True, "no": False}.get(choice)
-            member.save(update_fields=["has_capitalist_job"])
-            wage = request.POST.get("wage", "").replace(",", ".").strip()
-            try:
-                member_services.set_private(member, net_hourly_wage_eur=str(Decimal(wage)) if wage else "")
-                messages.success(request, _("Thank you. This is saved."))
-            except InvalidOperation:
-                messages.error(request, _("Please enter the wage as a number, for example 17.50."))
-            return redirect("macro:my_world")
-        private = member_services.get_private(member)
-        return render(
-            request,
-            "macro/my_world.html",
-            {"member": member, "wage": private.get("net_hourly_wage_eur", "")},
-        )
-
-    return view(request)
+    member = request.member
+    if request.method == "POST":
+        choice = request.POST.get("has_job", "")
+        member.has_capitalist_job = {"yes": True, "no": False}.get(choice)
+        member.save(update_fields=["has_capitalist_job"])
+        wage = request.POST.get("wage", "").replace(",", ".").strip()
+        try:
+            member_services.set_private(member, net_hourly_wage_eur=str(Decimal(wage)) if wage else "")
+            messages.success(request, _("Thank you. This is saved."))
+        except InvalidOperation:
+            messages.error(request, _("Please enter the wage as a number, for example 17.50."))
+        return redirect("macro:my_world")
+    private = member_services.get_private(member)
+    return render(
+        request,
+        "macro/my_world.html",
+        {"member": member, "wage": private.get("net_hourly_wage_eur", "")},
+    )
 
 
+@login_required
+@sensitive_action(allow_get=True)
 def retirement_payout(request):
     """After pension age: start or stop a payout plan from the retirement account (docs/03 section 5)."""
-    from django.contrib import messages
-    from django.contrib.auth.decorators import login_required
-    from django.shortcuts import redirect
-
-    from apps.core.decorators import sensitive_action
     from apps.ledger import services as ledger
+    from apps.ledger.models import Account
     from apps.members import services as member_services
 
     from . import retirement
     from .models import RetirementPlan
 
-    @login_required
-    @sensitive_action(allow_get=True)
-    def view(request):
-        member = request.member
-        if request.method == "POST":
-            try:
-                if request.POST.get("do") == "stop":
-                    retirement.stop_plan(member)
-                else:
-                    retirement.start_plan(member)
-                messages.success(request, _("Done."))
-            except ledger.LedgerError as e:
-                messages.error(request, str(e))
-            return redirect("macro:retirement_payout")
-        return render(
-            request,
-            "macro/retirement_payout.html",
-            {
-                "plan": RetirementPlan.objects.filter(member=member).first(),
-                "at_age": member_services.has_reached_pension_age(member),
-                "balance": ledger.balance(ledger.retirement_account(member)),
-            },
-        )
-
-    return view(request)
+    member = request.member
+    if not Account.objects.filter(kind=Account.RETIREMENT, member=member).exists():
+        return render(request, "ledger/no_account.html")  # it opens when they become a member
+    if request.method == "POST":
+        try:
+            if request.POST.get("do") == "stop":
+                retirement.stop_plan(member)
+            else:
+                retirement.start_plan(member)
+            messages.success(request, _("Done."))
+        except ledger.LedgerError as e:
+            messages.error(request, str(e))
+        return redirect("macro:retirement_payout")
+    return render(
+        request,
+        "macro/retirement_payout.html",
+        {
+            "plan": RetirementPlan.objects.filter(member=member).first(),
+            "at_age": member_services.has_reached_pension_age(member),
+            "balance": ledger.balance(ledger.retirement_account(member)),
+        },
+    )
