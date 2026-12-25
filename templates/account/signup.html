@@ -1,0 +1,15 @@
+{% extends "account/base_entrance.html" %}
+{% load i18n allauth ui_tags member_tags %}
+{% block head_title %}{% translate "Join" %}{% endblock head_title %}
+{% block content %}
+{% steps 1 5 %}
+<h1>{% translate "What is your email address?" %}</h1>
+{% trial_year_ends as ends %}{% if ends %}<div class="alert alert-warning reading">{% blocktranslate with date=ends|date:"j F Y" %}New members can join from {{ date }}. Until then you can put yourself on the waiting list: write your email address here, then the code we send you.{% endblocktranslate %}</div>{% endif %}
+<form method="post" action="{% url 'account_signup' %}" novalidate>{% csrf_token %}
+  {{ form.non_field_errors }}
+  {% translate "Your email address" as l %}{% translate "We send a code to it. Later you log in with it too, so there is no password to remember." as h %}{% ask form.email label=l hint=h css="middle" mode="email" %}
+  {{ redirect_field }}
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Send me the code" %}</button></p>
+</form>
+<p class="mt-4">{% translate "Are you a member already?" %} <a href="{{ login_url }}">{% translate "Log in" %}</a></p>
+{% endblock content %}

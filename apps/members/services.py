@@ -740,7 +740,7 @@ def joining_steps(member) -> list[dict]:
             "url": "",
         },
         {
-            "title": _("Sign the contract"),
+            "title": _("The contract is signed") if member.joined_at else _("Sign the contract"),
             "line": _("It says what you and Unicorn promise each other."),
             "done": member.joined_at is not None,
             "url": reverse("members:contract"),
@@ -750,7 +750,9 @@ def joining_steps(member) -> list[dict]:
         return steps
     steps.append(
         {
-            "title": _("%(n)s members confirm that they know you") % {"n": needed},
+            "title": _("%(n)s members confirm that they know you") % {"n": needed}
+            if vouches < needed
+            else _("%(n)s members have confirmed that they know you") % {"n": needed},
             "line": _("%(have)s of %(n)s did so far. Give them your member number: %(number)s")
             % {"have": min(vouches, needed), "n": needed, "number": member.number},
             "done": vouches >= needed,
@@ -760,7 +762,7 @@ def joining_steps(member) -> list[dict]:
     if get_param("membership.in_person_check"):
         steps.append(
             {
-                "title": _("Meet a member who checks IDs"),
+                "title": _("Your ID was checked") if seen else _("Meet a member who checks IDs"),
                 "line": _("In person, with your ID card. They only write down that they saw you, never its number."),
                 "done": seen,
                 "url": "",

@@ -1,0 +1,17 @@
+{% load i18n ui_tags %}<h1>{% translate "Look into your email" %}</h1>
+<p class="lead reading">{% blocktranslate %}We have sent a code to <b>{{ email }}</b>. It has 8 figures. Write it here.{% endblocktranslate %}</p>
+<form method="post" action="{{ action_url }}" novalidate>{% csrf_token %}
+  {{ verify_form.non_field_errors }}
+  {% translate "The code" as l %}{% ask verify_form.code label=l example="1234-5678" css="code" mode="numeric" %}
+  {{ redirect_field }}
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{{ go_on }}</button></p>
+</form>
+<div class="tip mt-4">{% icon "bulb" %}<div><p>{% translate "Is there no email? Wait a minute. Then look into the folder for spam or advertising." %}</p>
+{% if can_resend %}<form method="post" action="{{ action_url }}">{% csrf_token %}{{ redirect_field }}<input type="hidden" name="action" value="resend"><button class="btn btn-sm btn-outline-primary" type="submit">{% translate "Send me a new code" %}</button></form>{% endif %}</div></div>
+{% if can_change %}<details class="more"{% if change_form.errors %} open{% endif %}><summary>{% translate "This is not my email address" %}</summary>
+<form method="post" action="{{ action_url }}" novalidate>{% csrf_token %}
+  {% translate "The right address" as l %}{% ask change_form.email label=l css="middle" mode="email" %}
+  {{ redirect_field }}<input type="hidden" name="action" value="change">
+  <button class="btn btn-outline-primary" type="submit">{% translate "Send the code there" %}</button>
+</form></details>
+{% else %}<p><a href="{% url 'account_login' %}">{% translate "Use another email address" %}</a></p>{% endif %}

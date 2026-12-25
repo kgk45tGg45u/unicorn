@@ -7,7 +7,7 @@
       <a class="round" href="{% url 'core:everything' %}" aria-label="{% translate 'Help, and everything in Unicorn' %}" title="{% translate 'Help, and everything in Unicorn' %}">{% icon "help" %}</a>
       {% if request.member %}{% unread_notifications as unread %}
       <a class="round" href="{% url 'tickets:notifications' %}" aria-label="{% if unread %}{% blocktranslate count n=unread %}News for me: {{ n }} new{% plural %}News for me: {{ n }} new{% endblocktranslate %}{% else %}{% translate 'News for me' %}{% endif %}">{% icon "bell" %}{% if unread %}<span class="dot" aria-hidden="true">{% if unread > 99 %}99+{% else %}{{ unread }}{% endif %}</span>{% endif %}</a>
-      {% elif not user.is_authenticated %}
+      {% elif not user.is_authenticated and "account_" not in request.resolver_match.view_name %}
       <a class="btn btn-primary btn-sm" href="{% url 'account_signup' %}">{% translate "Join" %}</a>
       {% endif %}
     </div>

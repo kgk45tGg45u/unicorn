@@ -1,0 +1,15 @@
+{% load i18n %}{% autoescape off %}{% if code %}{% blocktranslate %}Hello!
+
+This is your code for Unicorn:
+
+    {{ code }}
+
+Write it on the page where you entered your email address. It works for 30 minutes.
+
+Did you not ask for it? Then you can delete this email. Nothing happens.{% endblocktranslate %}{% else %}{% blocktranslate %}Hello!
+
+Somebody wrote this email address in Unicorn. If it was you, please open this page:
+
+{{ activate_url }}
+
+If it was not you, you can delete this email. Nothing happens.{% endblocktranslate %}{% endif %}{% endautoescape %}

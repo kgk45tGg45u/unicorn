@@ -1,0 +1,5 @@
+{% load i18n %}<div class="day-parts">
+  <label><span>{% translate "Day" %}</span><input class="form-control" type="text" inputmode="numeric" maxlength="2" name="{{ name }}_day" id="id_{{ name }}_day" value="{{ day }}" autocomplete="bday-day"></label>
+  <label><span>{% translate "Month" %}</span><select class="form-select" name="{{ name }}_month" id="id_{{ name }}_month" autocomplete="bday-month"><option value="">{% translate "Month" %}</option>{% for n, m in months %}<option value="{{ n }}"{% if n == month %} selected{% endif %}>{{ m }}</option>{% endfor %}</select></label>
+  <label><span>{% translate "Year" %}</span><input class="form-control" type="text" inputmode="numeric" maxlength="4" name="{{ name }}_year" id="id_{{ name }}_year" value="{{ year }}" autocomplete="bday-year"></label>
+</div>

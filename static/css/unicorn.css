@@ -171,7 +171,15 @@ hr { border-color: var(--line); opacity: 1; }
 .short { max-width: 9rem; }
 .middle { max-width: 20rem; }
 .with-unit { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
-fieldset[disabled] { opacity: 1; }
+.code { max-width: 12rem; font-size: 1.5rem; letter-spacing: .06em; }
+.day-parts { display: flex; flex-wrap: wrap; gap: .55rem; }
+.day-parts label span { display: block; margin-bottom: .15rem; font-weight: 600; }
+.day-parts input { width: 4rem; }
+.day-parts label:last-child input { width: 5.4rem; }
+.day-parts select { width: 9.6rem; padding-right: 2rem; }
+.number-card { max-width: 40rem; margin: 1.2rem 0; padding: 1rem 1.2rem; border: 1.5px dashed var(--leaf); border-radius: 1.4rem; background: var(--card); }
+.number-card b { display: block; font-family: var(--head); font-size: 1.8rem; font-weight: 600; letter-spacing: .03em; }
+.number-card p { margin: .3rem 0 0; color: var(--soft); }
 
 /* Choices as cards: the whole card can be pressed. */
 .choices { display: grid; gap: .65rem; }
@@ -180,7 +188,7 @@ fieldset[disabled] { opacity: 1; }
 .choice:has(input:checked) { border-color: var(--leaf); background: var(--leaf-soft); }
 .choice:has(input:focus-visible) { outline: 3px solid var(--ink); outline-offset: 2px; }
 .choice input { flex: none; margin: 0; }
-.choice b { display: block; font-size: 1.15rem; line-height: 1.3; }
+.choice b { display: block; color: var(--ink); font-size: 1.15rem; line-height: 1.3; }
 .choice span { color: var(--soft); }
 .choice .picture { width: 2.9rem; height: 2.9rem; margin-left: auto; }
 @media (min-width: 700px) { .choices-2 { grid-template-columns: 1fr 1fr; } .choices-3 { grid-template-columns: repeat(3, 1fr); } }

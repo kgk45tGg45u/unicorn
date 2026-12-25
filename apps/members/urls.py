@@ -7,6 +7,7 @@ app_name = "members"
 urlpatterns = [
     path("me/", views.my_account, name="my_account"),
     path("join/", views.join_about, name="join_about"),
+    path("join/private/", views.join_private, name="join_private"),
     path("join/next/", views.join_next, name="join_next"),
     path("launch/", views.launch, name="launch"),
     path("contract/", views.contract, name="contract"),

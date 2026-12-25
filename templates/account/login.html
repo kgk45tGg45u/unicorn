@@ -1,21 +1,23 @@
 {% extends "account/base_entrance.html" %}
-{% load i18n allauth account %}
+{% load i18n allauth account ui_tags %}
 {% block head_title %}{% translate "Log in" %}{% endblock head_title %}
 {% block content %}
-    {% element h1 %}{% translate "Log in to Unicorn" %}{% endelement %}
-    <div class="d-grid gap-2 my-3">
-        {% if PASSKEY_LOGIN_ENABLED %}
-            <button type="submit" form="mfa_login" id="passkey_login" class="btn btn-primary btn-lg">
-                {% translate "Log in with a passkey" %}
-            </button>
-        {% endif %}
-        {% if LOGIN_BY_CODE_ENABLED %}
-            <a href="{{ request_login_code_url }}" class="btn btn-outline-primary btn-lg">
-                {% translate "Send me a login code by email" %}
-            </a>
-        {% endif %}
-    </div>
-    <p>{% translate "New here?" %} <a href="{{ signup_url }}">{% translate "Create an account" %}</a></p>
+<h1>{% translate "Log in to Unicorn" %}</h1>
+{% if LOGIN_BY_CODE_ENABLED %}
+<form method="post" action="{{ request_login_code_url }}" novalidate>{% csrf_token %}
+  <div class="ask"><label class="form-label" for="id_email">{% translate "Your email address" %}</label>
+    <div class="form-text" id="hint-id_email">{% translate "We send you a login code. You do not need a password." %}</div>
+    <input class="form-control middle" type="email" inputmode="email" autocomplete="email" name="email" id="id_email" aria-describedby="hint-id_email" required></div>
+  {{ redirect_field }}
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Send me the code" %}</button></p>
+</form>
+{% endif %}
+{% if PASSKEY_LOGIN_ENABLED %}
+<h2 class="h4">{% translate "Or without a code" %}</h2>
+<p class="text-muted reading">{% translate "With your face, your finger or the lock of your phone. This works if you have set it up before (it is also called a passkey)." %}</p>
+<p><button type="submit" form="mfa_login" id="passkey_login" class="btn btn-outline-primary btn-lg">{% translate "Log in without a code" %}</button></p>
+{% endif %}
+<p class="mt-4">{% translate "Are you new here?" %} <a href="{{ signup_url }}">{% translate "Join" %}</a></p>
 {% endblock content %}
 {% block extra_body %}
     {{ block.super }}

@@ -10,9 +10,11 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_POST
 
-from . import crypto, services
+from apps.core.markdown import render as markdown
+
+from . import contract_words, crypto, services
 from .assist import assist_never
-from .forms import AboutYouForm
+from .forms import OthersSeeForm, PrivateForm
 from .models import (
     Availability,
     ContractTemplate,
@@ -83,7 +85,7 @@ def _parts(template):
     parts = []
     for chunk in template.body_md.split("## ")[1:]:
         title, _sep, text = chunk.partition("\n")
-        parts.append({"title": title.strip(), "text": text.strip()})
+        parts.append({"title": title.strip(), "text": markdown(text.strip())})
     return parts
 
 
@@ -97,6 +99,8 @@ def contract(request):
     if template is None:
         raise Http404
     parts = _parts(template)
+    for i, line in enumerate(contract_words.simple_lines(template)[: len(parts)]):
+        parts[i]["simple"] = line
     already = bool(member) and Signature.objects.filter(member=member, template=template).exists()
     error = False
     if request.method == "POST" and readonly:
@@ -107,10 +111,19 @@ def contract(request):
             messages.success(request, _("Thank you. You have signed the contract."))
             return redirect("members:join_next")
         error = True
+        for i, part in enumerate(parts):  # keep the ticks, and show where one is missing
+            part["ticked"] = bool(request.POST.get(f"accept_{i}"))
     return render(
         request,
         "members/contract.html",
-        {"template": template, "parts": parts, "already": already, "error": error, "readonly": readonly},
+        {
+            "template": template,
+            "parts": parts,
+            "already": already,
+            "error": error,
+            "readonly": readonly,
+            "joining": member is not None and member.joined_at is None,
+        },
     )
 
 
@@ -181,8 +194,12 @@ NOTICE_BENEFITS = gettext_lazy(
 )
 
 
+JOINING = "joining"  # where the session keeps the first answers until the person is an applicant
+
+
 @login_required
 def join_about(request):
+    """Joining, step 3: how others see you. Steps 1 and 2, the email and its code, belong to the login library."""
     if request.member is not None:
         return redirect("members:join_next")
     state_trial = services.in_trial_year()
@@ -193,15 +210,31 @@ def join_about(request):
             messages.success(request, _("You are on the waiting list. We will email you when Unicorn opens."))
             return redirect("core:home")
         return render(request, "members/join_trial.html", {"ends": ends})
-    form = AboutYouForm(request.POST or None)
+    form = OthersSeeForm(request.POST or None, initial=request.session.get(JOINING))
+    if request.method == "POST" and form.is_valid():
+        request.session[JOINING] = form.cleaned_data  # until the next step; the private answers never go in there
+        return redirect("members:join_private")
+    return render(request, "members/join_about.html", {"form": form})
+
+
+@login_required
+def join_private(request):
+    """Joining, step 4: the name in the ID, the birthday, the phone. With it the applicant is made."""
+    if request.member is not None:
+        return redirect("members:join_next")
+    others_see = request.session.get(JOINING)
+    if not others_see or services.in_trial_year():
+        return redirect("members:join_about")
+    form = PrivateForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         try:
-            services.create_member_from_about(request.user, form.cleaned_data)
+            services.create_member_from_about(request.user, {**others_see, **form.cleaned_data})
         except services.TooYoung as e:
             form.add_error("birth_date", str(e))
         else:
+            del request.session[JOINING]
             return redirect("members:contract")
-    return render(request, "members/join_about.html", {"form": form})
+    return render(request, "members/join_private.html", {"form": form, "name": others_see["display_name"]})
 
 
 @login_required
@@ -214,6 +247,8 @@ def join_next(request):
         notices.append(NOTICE_FOREIGN)
     if member.receives_benefits:
         notices.append(NOTICE_BENEFITS)
+    context = {"member": member, "notices": notices, "steps": services.joining_steps(member)}
+    return render(request, "members/join_next.html", context)
     return render(request, "members/join_next.html", {"member": member, "notices": notices})
 
 

@@ -99,20 +99,22 @@ def place_links(context, place):
 
 
 @register.inclusion_tag("partials/field.html")
-def ask(bound, css="", show_if="", unit="", example=""):
+def ask(bound, css="", show_if="", unit="", example="", label="", hint="", mode=""):
     """One field: a large label, the hint in simple words, the problem if there is one, then the field itself.
 
     `show_if`: "source=buy_outside" shows it only for that answer (static/js/unicorn.js; without scripts it is always
     there). `unit`: a word after the field ("euros"). Choices become cards; a choice may have a second line after a
-    line break.
+    line break. `label` and `hint` replace the field's own words. `mode`: the keyboard a phone shows ("numeric").
     """
     widget = bound.field.widget
     kind = getattr(widget, "input_type", "")
     many = kind == "radio" or (kind == "checkbox" and hasattr(widget, "choices"))
+    grouped = getattr(widget, "is_group", False)  # several small fields for one answer, such as a day
+    hint = hint or bound.help_text
     described = " ".join(
         i
         for i in (
-            f"hint-{bound.id_for_label or bound.name}" if bound.help_text or example else "",
+            f"hint-{bound.id_for_label or bound.name}" if hint or example else "",
             f"problem-{bound.id_for_label or bound.name}" if bound.errors else "",
         )
         if i
@@ -120,7 +122,10 @@ def ask(bound, css="", show_if="", unit="", example=""):
     data = {
         "field": bound,
         "key": bound.id_for_label or bound.name,
+        "label": label or bound.label,
+        "hint": hint,
         "many": many,
+        "set": many or grouped,  # drawn with a legend, because it has more than one field
         "single": kind == "checkbox" and not many,
         "show_if": show_if,
         "unit": unit,
@@ -128,6 +133,11 @@ def ask(bound, css="", show_if="", unit="", example=""):
         "css": css,
     }
     attrs = {"aria-describedby": described} if described else {}
+    if mode:
+        attrs["inputmode"] = mode
+    if "placeholder" in widget.attrs:  # the label says it, and grey words in a field look as if it was filled in
+        attrs["placeholder"] = ""
+    data["described"] = described
     if many:
         chosen = [str(v) for v in (bound.value() if isinstance(bound.value(), list | tuple) else [bound.value()])]
         data["choices"] = []
@@ -145,7 +155,8 @@ def ask(bound, css="", show_if="", unit="", example=""):
                 }
             )
         data["type"] = kind
-        data["described"] = described
+    elif grouped:
+        data["input"] = bound.as_widget()
     elif data["single"]:
         data["input"] = bound.as_widget(attrs={"class": "form-check-input", **attrs})
     else:

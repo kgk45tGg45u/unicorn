@@ -81,6 +81,7 @@ NOT_FOR_THE_LIST = {
     "core:sw": "for the browser",
     "core:security_txt": "for security researchers",
     "members:join_about": "a step of joining; the home page leads there",
+    "members:join_private": "a step of joining",
     "members:mediator_toggle": "a button on Me",
     "members:notify_toggle": "a button on Me",
     "members:offer_contact": "a button on Me",

@@ -1,0 +1,5 @@
+{% load i18n %}<ul class="tiles">
+  {% translate "Look around" as t %}{% translate "See what members make and do" as l %}{% url 'market:index' as u %}{% include "partials/tile.html" with url=u pic="find" title=t line=l %}
+  {% translate "Read along" as t %}{% translate "See what members ask, suggest and decide" as l %}{% url 'core:decide' as u %}{% include "partials/tile.html" with url=u pic="say" title=t line=l %}
+  {% translate "Log in without a code" as t %}{% translate "Next time with your face, your finger or your phone lock" as l %}{% url 'mfa_index' as u %}{% include "partials/tile.html" with url=u pic="phone" title=t line=l %}
+</ul>

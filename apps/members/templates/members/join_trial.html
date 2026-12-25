@@ -1,12 +1,14 @@
 {% extends "base.html" %}
 {% load i18n %}
 {% block content %}
-<h1>{% translate "Unicorn is in its founders' trial year" %}</h1>
-<p>{% blocktranslate with date=ends|date:"j F Y" %}Unicorn is in its founders' trial year until {{ date }}. After that, new members can join.{% endblocktranslate %}</p>
-<form method="post">
-  {% csrf_token %}
+<div class="reading">
+<h1>{% blocktranslate with date=ends|date:"j F Y" %}You can join from {{ date }}{% endblocktranslate %}</h1>
+<p class="lead">{% translate "Unicorn is in its founders' trial year: its first members are trying everything out." %}</p>
+<p>{% translate "Put yourself on the waiting list, and we write to you when you can join." %}</p>
+<form method="post">{% csrf_token %}
   <input type="hidden" name="waitlist" value="1">
-  <button class="btn btn-primary" type="submit">{% translate "Put me on the waiting list" %}</button>
+  <p><button class="btn btn-primary btn-lg" type="submit">{% translate "Put me on the waiting list" %}</button></p>
 </form>
-<p class="small text-muted mt-3">{% translate "We keep only your email, and delete it after your invitation or after 24 months." %}</p>
+<p class="text-muted">{% translate "We keep only your email address. We delete it when we have invited you, or after 24 months." %}</p>
+</div>
 {% endblock %}

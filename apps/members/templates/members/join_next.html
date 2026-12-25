@@ -1,13 +1,19 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "What happens next" %} · Unicorn{% endblock %}
+{% block back %}{% endblock %}
 {% block content %}
+{% if member.status == "applicant" %}
 <h1>{% translate "What happens next" %}</h1>
+<p class="lead reading">{% translate "We want to know that behind every member there is one real person. So other members have to confirm you." %}</p>
+{% include "members/_steps_to_go.html" %}
+<div class="number-card"><span>{% translate "Your member number" %}</span><b>{{ member.number }}</b>
+<p>{% translate "Give it to two members who know you. In Unicorn they press Me, then Confirm that I know someone." %}</p></div>
+{% else %}
+<div class="hello"><h1>{% blocktranslate with name=member.display_name %}Welcome, {{ name }}!{% endblocktranslate %}</h1>
+<p>{% translate "You are a member of Unicorn now." %}</p></div>
+{% endif %}
 {% for notice in notices %}<div class="alert alert-warning">{{ notice }}</div>{% endfor %}
-<p>{% blocktranslate with number=member.number %}Your member number is {{ number }}.{% endblocktranslate %}</p>
-<ol>
-  <li>{% translate "Ask two verified members who know you to vouch for you. They need your member number." %}</li>
-  <li>{% translate "Meet an identity helper in person, with an official ID. The helper records only that they saw you, never your ID number." %}</li>
-  <li>{% translate "When both are done, you become a verified member." %}</li>
-</ol>
-<a class="btn btn-primary" href="{% url 'members:my_account' %}">{% translate "Go to my account" %}</a>
+<h2>{% if member.status == "applicant" %}{% translate "What you can do already" %}{% else %}{% translate "What do you want to do first?" %}{% endif %}</h2>
+{% include "members/_first_tiles.html" %}
 {% endblock %}

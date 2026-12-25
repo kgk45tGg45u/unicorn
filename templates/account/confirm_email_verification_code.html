@@ -1,0 +1,8 @@
+{% extends "account/base_entrance.html" %}
+{% load i18n ui_tags %}
+{% block head_title %}{% translate "The code from your email" %}{% endblock head_title %}
+{% block content %}
+{% if not request.user.is_authenticated %}{% steps 2 5 %}{% endif %}
+{% url 'account_email_verification_sent' as action_url %}{% translate "Go on" as go_on %}
+{% include "account/_code.html" %}
+{% endblock content %}

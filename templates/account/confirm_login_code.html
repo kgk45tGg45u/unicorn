@@ -1,0 +1,7 @@
+{% extends "account/base_entrance.html" %}
+{% load i18n %}
+{% block head_title %}{% translate "The code from your email" %}{% endblock head_title %}
+{% block content %}
+{% url 'account_confirm_login_code' as action_url %}{% translate "Log in" as go_on %}
+{% include "account/_code.html" %}
+{% endblock content %}

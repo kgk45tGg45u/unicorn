@@ -32,6 +32,7 @@ PUBLIC, PUBLIC_READ, LOGIN, MEMBER, OPERATOR = "public", "public_read", "login",
 MATRIX = {
     # --- members
     "members:join_about": LOGIN,  # an applicant takes the first step of joining
+    "members:join_private": LOGIN,  # and the second one
     "members:launch": MEMBER,
     "members:contract": PUBLIC_READ,  # anyone reads the contract; signing needs an account
     "members:mediator_toggle": LOGIN,  # own setting; mediators are drawn only from verified members

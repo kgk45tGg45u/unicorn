@@ -1,0 +1,13 @@
+{% extends "account/base_entrance.html" %}
+{% load i18n ui_tags %}
+{% block head_title %}{% translate "Log in" %}{% endblock head_title %}
+{% block content %}
+<h1>{% translate "Log in to Unicorn" %}</h1>
+<form method="post" action="{{ request_login_code_url }}" novalidate>{% csrf_token %}
+  {{ form.non_field_errors }}
+  {% translate "Your email address" as l %}{% translate "We send you a login code. You do not need a password." as h %}{% ask form.email label=l hint=h css="middle" mode="email" %}
+  {{ redirect_field }}
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Send me the code" %}</button></p>
+</form>
+<p class="mt-4"><a href="{{ login_url }}">{% translate "Log in another way" %}</a></p>
+{% endblock content %}

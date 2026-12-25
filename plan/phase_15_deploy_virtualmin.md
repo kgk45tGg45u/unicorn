@@ -647,7 +647,7 @@ The owner asked for pages that people with little computer experience can use: t
 
 ---
 
-### - [ ] P15.T32 — Joining in small steps
+### - [x] P15.T32 — Joining in small steps
 
 **Read:** P01.T01, P01.T03, P01.T05; `members.views.join_about`, allauth's sign-up pages.
 **Files:** `templates/account/`, `templates/mfa/`, `apps/members/` (forms, views, pages), `apps/core/countries.py`, `apps/testworld/joining.py`, tests

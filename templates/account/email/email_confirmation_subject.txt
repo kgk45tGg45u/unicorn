@@ -1,0 +1,1 @@
+{% load i18n %}{% autoescape off %}{% if code %}{% blocktranslate %}{{ code }} is your code for Unicorn{% endblocktranslate %}{% else %}{% translate "Please confirm your email address" %}{% endif %}{% endautoescape %}

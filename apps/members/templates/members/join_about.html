@@ -1,21 +1,17 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "How others see you" %} · Unicorn{% endblock %}
+{% block back %}{% endblock %}
 {% block content %}
-<h1>{% translate "About you" %}</h1>
-<p>{% translate "Your legal name, date of birth and phone are stored encrypted. Other members see only your member number and display name." %}</p>
-<form method="post" novalidate data-bootstrap-fields>
-  {% csrf_token %}
+{% steps 3 5 %}
+<h1>{% translate "How others see you" %}</h1>
+<form method="post" novalidate>{% csrf_token %}
   {{ form.non_field_errors }}
-  {% for field in form %}
-    <div class="mb-3">
-      {% if field.field.widget.input_type == "checkbox" %}
-        <div class="form-check">{{ field }} <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label></div>
-      {% else %}
-        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
-      {% endif %}
-      {% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
-    </div>
-  {% endfor %}
-  <button class="btn btn-primary" type="submit">{% translate "Continue to the contract" %}</button>
+  {% translate "Anna" as name_example %}{% ask form.display_name example=name_example css="middle" %}
+  {% ask form.country css="middle" %}
+  {% ask form.postcode css="short" %}
+  <details class="more"{% if form.currency.errors %} open{% endif %}><summary>{% translate "I use other money than most people in my country" %}</summary>
+  {% ask form.currency css="middle" %}</details>
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Go on" %}</button></p>
 </form>
 {% endblock %}
