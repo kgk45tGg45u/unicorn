@@ -19,6 +19,7 @@ def helping(member):
                 _("Read what it is about, then sign it or say no."),
                 ME,
                 "heart",
+                do=_("Read"),
             )
     if member.is_identity_helper:
         for c in svc.waiting_for_witness(member):
@@ -29,6 +30,7 @@ def helping(member):
                 _("%(helper)s wants to help them. Ask %(who)s, then confirm it.") % words,
                 ME,
                 "eye",
+                do=_("Answer"),
             )
 
 

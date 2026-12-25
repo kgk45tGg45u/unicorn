@@ -24,6 +24,7 @@ def open_votes(member):
             DECIDE,
             "decide",
             r.closes_at,
+            do=_("Vote"),
         )
 
 

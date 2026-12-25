@@ -26,6 +26,7 @@ def still_free(member):
             _("For %(offer)s. Say yes once a month.") % words,
             WORK,
             "check",
+            do=_("Answer"),
         )
 
 
@@ -41,6 +42,7 @@ def my_offer(member):
         _("Look at it once more, then press “Publish”.") if ready else _("A few questions are still open."),
         WORK,
         "pen",
+        do=_("Look at it") if ready else _("Go on"),
     )
 
 

@@ -1,0 +1,3 @@
+{% load i18n ui_tags %}<h2>{{ title }}</h2>
+<div class="table-responsive"><table class="table"><thead><tr><th>{{ first }}</th><th>{% translate "You worked" %}</th><th>{% translate "You got" %}</th><th>{% translate "Your share for everyone (tax)" %}</th></tr></thead>
+<tbody>{% for name, minutes, gross, tax, net in rows %}<tr><td>{{ name }}</td><td>{{ minutes|hm }}</td><td>{{ net|uniq }} UNIQ</td><td>{{ tax|uniq }} UNIQ</td></tr>{% endfor %}</tbody></table></div>

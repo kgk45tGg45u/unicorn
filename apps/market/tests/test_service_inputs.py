@@ -8,6 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.catalogue import services as cat
+from apps.core.templatetags.ui_tags import hm
 from apps.market import hourly
 from apps.market import services as market
 from apps.market.models import InputRequest, PurchaseNeed
@@ -133,9 +134,10 @@ def test_the_work_page_shows_the_work_asked_and_takes_the_hours(client):
     job = w.agreed_job()
     logo = InputRequest.objects.get(job=job, item__name="Logo design")
     client.force_login(w.designer.user)
-    page = client.get(reverse("market:work", args=["logos"]))
-    assert "Work for Byte-Help: Logo design, 1 h" in page.content.decode()
-    client.post(reverse("market:work_action", args=["logos", "deliver_service_input"]), {"id": logo.pk, "hours": "1.5"})
+    page = client.get(reverse("market:work", args=["logos"])).content.decode()
+    assert "Logo design for Byte-Help" in page and f"Asked for: {hm(60)}." in page
+    hours = {"id": logo.pk, "time_h": "1", "time_m": "30"}
+    client.post(reverse("market:work_action", args=["logos", "deliver_service_input"]), hours)
     logo.refresh_from_db()
     assert logo.status == "delivered"
     assert HoursEntry.objects.get(ref_type="input_request", ref_id=str(logo.pk)).minutes == 90

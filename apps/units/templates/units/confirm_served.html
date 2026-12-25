@@ -1,19 +1,19 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Confirm hours" %} · Unicorn{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Is this right?" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "Confirm hours" %}</h1>
-<p>{% blocktranslate with who=entry.member.display_name unit=entry.unit.name day=entry.date|date:"Y-m-d" minutes=entry.minutes %}{{ who }} says they worked {{ minutes }} minutes for you at {{ unit }} on {{ day }}.{% endblocktranslate %}</p>
-{% if entry.note %}<p class="text-muted">{{ entry.note }}</p>{% endif %}
+<h1>{% blocktranslate with who=entry.member.display_name long=entry.minutes|long_hm %}Did {{ who }} work {{ long }} for you?{% endblocktranslate %}</h1>
+<p class="lead">{{ entry.date|day|capfirst }} · {{ entry.unit.name }}{% if entry.note %}<br>{{ entry.note }}{% endif %}</p>
 {% if waiting %}
-<p>{% translate "Nobody buys this work: everyone pays it through the flat tax, so your answer matters. If it did not happen like this, say what is wrong: two random members will then look at it." %}</p>
-<form method="post" class="mb-2">{% csrf_token %}<button class="btn btn-primary" name="answer" value="yes">{% translate "Yes, this is right" %}</button></form>
+<p class="reading">{% translate "Everyone pays this work together, so your answer matters." %}</p>
+<form method="post" class="mb-3">{% csrf_token %}<button class="btn btn-primary btn-lg" name="answer" value="yes">{% translate "Yes, this is right" %}</button></form>
+<details class="more"><summary>{% translate "No, this is not right" %}</summary>
 <form method="post">{% csrf_token %}
-  <label class="form-label" for="reason">{% translate "What is wrong?" %}</label>
-  <input class="form-control mb-2" id="reason" name="reason" maxlength="200" required>
-  <button class="btn btn-outline-danger" name="answer" value="no">{% translate "No, this is not right" %}</button>
-</form>
+  <div class="ask"><label class="form-label" for="reason">{% translate "What is wrong?" %}</label><div class="form-text" id="reason-hint">{% translate "In a few words. For example: it was only one hour. Two members chosen at random look at it then." %}</div>
+  <input class="form-control" id="reason" name="reason" maxlength="200" required aria-describedby="reason-hint"></div>
+  <button class="btn btn-outline-danger" name="answer" value="no">{% translate "Send" %}</button>
+</form></details>
 {% else %}
-<p class="text-muted">{% translate "These hours are no longer waiting for your answer." %}</p>
+<p class="text-muted">{% translate "This does not wait for your answer any more." %}</p>
 {% endif %}
 {% endblock %}

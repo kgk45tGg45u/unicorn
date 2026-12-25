@@ -4,6 +4,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.core.templatetags.ui_tags import hm
 from apps.ledger.models import Period
 from apps.units import services
 from apps.units.models import HoursEntry, TimerSession
@@ -97,9 +98,10 @@ def test_pages(client):
     client.force_login(a.user)
     r = client.post(
         reverse("units:my_hours"),
-        {"unit": unit.pk, "date": today().isoformat(), "hours": 2, "minutes": 30, "activity": "shift"},
+        {"unit": unit.pk, "date": today().isoformat(), "time_h": 2, "time_m": 30, "note": "A visit"},
     )
     assert r.status_code == 302
     assert HoursEntry.objects.get().minutes == 150
-    assert "150 min" in client.get(reverse("units:my_hours")).content.decode()
+    page = client.get(reverse("units:my_hours")).content.decode()
+    assert hm(150) in page and "Today · A visit" in page and "150 min" not in page
     assert client.get(reverse("units:unit_hours", args=[unit.slug])).status_code == 200

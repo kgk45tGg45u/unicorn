@@ -88,6 +88,19 @@ def hours(minutes):
         return minutes
 
 
+@register.simple_tag
+def first_try(job) -> dict:
+    """The day and the time a customer wished for, as a first answer to "When will you do it?"."""
+    clocks = {"morning": "09:00", "afternoon": "14:00", "evening": "18:00"}
+    late = job.wished_date is not None and job.wished_date < services.today()
+    return {
+        "key": f"job-{job.pk}",
+        "other": f"job-{job.pk}-other",
+        "day": job.wished_date.isoformat() if job.wished_date and not late else "",
+        "clock": clocks.get(job.wished_time, ""),
+    }
+
+
 @register.inclusion_tag("market/_waiting_box.html", takes_context=True)
 def waiting_list_box(context, item):
     """'Tell me when it is available', offered when no offer can deliver within 30 days."""

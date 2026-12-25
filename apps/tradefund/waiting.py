@@ -23,6 +23,7 @@ def to_pay(member):
             ME,
             "euro",
             start_of(p.due_date),
+            do=_("Look at it"),
         )
 
 
@@ -39,6 +40,7 @@ def to_confirm(member):
                 _("Look at your bank account, then say yes here."),
                 ME,
                 "euro",
+                do=_("Answer"),
             )
 
 
@@ -51,6 +53,7 @@ def shopping(member):
             _("Then take a photo of the bill and write down the price."),
             WORK,
             "euro",
+            do=_("Look at it"),
         )
     units = member.unit_memberships.filter(left_at__isnull=True).values("unit_id")
     rows = PurchaseRequest.objects.filter(status="bought").select_related("deliver_to_unit")
@@ -62,6 +65,7 @@ def shopping(member):
                 _("Say yes when you have it."),
                 WORK,
                 "box",
+                do=_("Answer"),
             )
 
 

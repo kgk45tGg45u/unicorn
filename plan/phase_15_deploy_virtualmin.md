@@ -677,7 +677,7 @@ The owner asked for pages that people with little computer experience can use: t
 
 ---
 
-### - [ ] P15.T34 — My work, and entering hours
+### - [x] P15.T34 — My work, and entering hours
 
 **Read:** docs/06 sections 3 and 4; P15.T21, T23; `units.views.my_hours`, `market.views.unit_work`.
 **Files:** `apps/units/` and `apps/market/` (the place "My work", my hours, the Work page), tests

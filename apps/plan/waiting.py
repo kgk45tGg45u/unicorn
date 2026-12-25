@@ -22,6 +22,7 @@ def seat(member):
             DECIDE,
             "calendar",
             start_of(until) if until else None,
+            do=_("Answer"),
         )
 
 

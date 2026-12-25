@@ -1,9 +1,11 @@
 from django import forms
 from django.utils.translation import gettext_lazy as _
 
+from apps.core.fields import DurationField
 from apps.members.models import Licence
 
 from .models import Unit
+from .services import today
 
 
 class OpenUnitForm(forms.Form):
@@ -116,3 +118,44 @@ class UnitProfileForm(forms.ModelForm):
             "insurance_confirmed": _("Not required. Buyers see on each offer whether it is insured."),
         }
         widgets = {"description": forms.Textarea(attrs={"rows": 3})}
+
+
+class HandHoursForm(forms.Form):
+    """Work that nobody ordered: help that is free for everyone, and projects of the yearly plan (P15.T21, T34)."""
+
+    unit = forms.ChoiceField(label=_("Where did you work?"))
+    date = forms.DateField(
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        label=_("On which day?"),
+        error_messages={"required": _("Please choose the day."), "invalid": _("Please choose the day.")},
+    )
+    time = DurationField(step=15, label=_("How long did it take?"))
+    note = forms.CharField(
+        max_length=300,
+        required=False,
+        label=_("What did you do?"),
+    )
+    served = forms.CharField(
+        max_length=12,
+        required=False,
+        label=_("Who did you help?"),
+        help_text=_(
+            "Their member number. They are asked whether your hours are right. Without a number, two members chosen "
+            "at random look at them."
+        ),
+    )
+
+    def __init__(self, *args, units, alone, **kwargs):
+        """`alone`: nobody else works in one of these units, so nobody there can look at the hours."""
+        super().__init__(*args, **kwargs)
+        self.fields["date"].widget.attrs["max"] = today().isoformat()
+        self.units = {str(u.pk): u for u in units}
+        self.fields["unit"].choices = [(pk, u.name) for pk, u in self.units.items()]
+        if len(units) == 1:
+            self.fields["unit"].widget = forms.HiddenInput()
+            self.initial["unit"] = units[0].pk
+        if not alone:
+            del self.fields["served"]
+
+    def clean_unit(self):
+        return self.units[self.cleaned_data["unit"]]

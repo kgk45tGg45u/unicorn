@@ -238,7 +238,7 @@ def test_only_workers_open_the_work_page(world, client):
     client.logout()
     assert get(client, "market:work", world.bakery_unit.slug).status_code == 302
     client.force_login(world.baker.user)
-    assert "Production orders" in page(client, "market:work", world.bakery_unit.slug)
+    assert "Nothing has to be done here now" in page(client, "market:work", world.bakery_unit.slug)
 
 
 def test_the_work_page_walks_an_order_from_start_to_hand_over(world, client):
@@ -246,16 +246,21 @@ def test_the_work_page_walks_an_order_from_start_to_hand_over(world, client):
     line = services.place_order(buyer, world.bread, D(2))
     client.force_login(world.baker.user)
     text = page(client, "market:work", "bakery")
-    assert "2 × Bread" in text and "Start" in text and "Flour" in text and "0.025" in text  # inputs and salt to buy
+    assert "To make" in text and "2 × Bread" in text and "Start" in text
+    assert "What you wait for" in text and "1.2 kilograms" in text  # flour from the mill
+    assert "To be bought in a shop" in text and "0.025 kilograms, needed from" in text  # salt
     po = line.production_order
     post(client, world.bakery_unit, "start", id=po.pk)
     po.refresh_from_db()
     assert po.status == "started"
-    post(client, world.bakery_unit, "hours", id=po.pk, minutes="30")
-    assert po.offer.unit.hours.filter(ref_type="production_order", ref_id=str(po.pk)).count() == 1
+    assert "How long did you work on it?" in page(client, "market:work", "bakery")
+    post(client, world.bakery_unit, "hours", id=po.pk, time_h="", time_m="30")
+    entry = po.offer.unit.hours.get(ref_type="production_order", ref_id=str(po.pk))
+    assert (entry.minutes, entry.note) == (30, "Bread")
     post(client, world.bakery_unit, "complete", id=po.pk, quantity_done="2")
     line.refresh_from_db()
-    assert line.status == "ready" and "Ready to hand over" in page(client, "market:work", "bakery")
+    text = page(client, "market:work", "bakery")
+    assert line.status == "ready" and "To hand over" in text and "Buyer has it now" in text
     post(client, world.bakery_unit, "hand_over", id=line.pk)
     line.refresh_from_db()
     assert line.status == "handed_over"
@@ -264,13 +269,14 @@ def test_the_work_page_walks_an_order_from_start_to_hand_over(world, client):
 def test_the_work_page_handles_inputs_between_units(world, client):
     services.place_order(world.buyer(), world.bread, D(2))
     client.force_login(world.miller.user)
-    assert "Deliver 1.2 Flour to Bakery" in page(client, "market:work", "mill")
+    text = page(client, "market:work", "mill")
+    assert "To bring" in text and "Flour" in text and "1.2 kilograms for Bakery, until" in text
     from apps.market.models import InputRequest
 
     request = InputRequest.objects.get(item__name="Flour")
     post(client, world.mill_unit, "deliver_input", id=request.pk)
     client.force_login(world.baker.user)
-    assert "Received" in page(client, "market:work", "bakery")
+    assert "It is here" in page(client, "market:work", "bakery")
     post(client, world.bakery_unit, "receive_input", id=request.pk)
     request.refresh_from_db()
     assert request.status == "received"
@@ -278,18 +284,19 @@ def test_the_work_page_handles_inputs_between_units(world, client):
 
 def test_the_work_page_offers_sessions_and_marks_them_performed(salon, client):
     client.force_login(salon.provider.user)
-    start = (timezone.now() + timedelta(days=2)).astimezone(services.BERLIN).strftime("%Y-%m-%d 10:00")
-    post(client, salon.unit, "new_slots", offer=salon.offer.pk, starts_at=start, weeks="3")
+    day = (timezone.now() + timedelta(days=2)).astimezone(services.BERLIN).strftime("%Y-%m-%d")
+    post(client, salon.unit, "new_slots", offer=salon.offer.pk, day=day, clock="10:00", weeks="3")
     assert salon.offer.slots.count() == 3
-    text = page(client, "market:work", "hair")
-    assert "Cancel the session" in text
+    assert salon.offer.slots.first().starts_at.astimezone(services.BERLIN).strftime("%Y-%m-%d %H:%M") == f"{day} 10:00"
+    assert page(client, "market:work", "hair").count("Cancel this date") == 3
     customer = salon.customer()
     slot = salon.offer.slots.first()
     booking = services.book(customer, slot)
     with freeze_time(slot.starts_at + timedelta(hours=2)):
         client.logout()  # the days in between ended the session (P14.T06)
         client.force_login(salon.provider.user)
-        assert "The session took place" in page(client, "market:work", "hair")
+        text = page(client, "market:work", "hair")
+        assert "Yes, it took place" in text and "Customer did not come" in text
         post(client, salon.unit, "no_show", id=booking.pk)
         post(client, salon.unit, "performed", id=slot.pk)
     booking.refresh_from_db()
@@ -305,6 +312,7 @@ def test_bad_input_on_the_work_page_shows_a_message_not_an_error(world, client):
     client.force_login(world.baker.user)
     for name, data in (
         ("new_slots", {"offer": world.bread.pk, "starts_at": "tomorrow", "weeks": "x"}),
+        ("new_slots", {"offer": world.bread.pk, "day": "", "clock": "", "weeks": "1"}),
         ("hours", {"id": 1, "minutes": "abc"}),
         ("advance", {"offer": world.bread.pk, "quantity": "-3"}),
         ("weekly_plan", {"offer": world.bread.pk, "quantity": "5", "reason": ""}),
@@ -324,7 +332,7 @@ def test_the_work_page_makes_ahead_on_own_initiative_and_sets_a_weekly_plan(clie
         "own_initiative",
     ]
     text = page(client, "market:work", "bakery")
-    assert "Propose a weekly plan" in text and "Make ahead" in text
+    assert "Suggest this plan" in text and "Make them ahead" in text and "Make them at our own risk" in text
     post(client, world.bakery_unit, "weekly_plan", offer=world.bread.pk, quantity="40", reason="Usual week")
     assert WeeklyPlan.objects.get().quantity_per_week == 40
 

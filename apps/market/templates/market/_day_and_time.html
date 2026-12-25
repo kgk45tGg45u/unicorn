@@ -1,0 +1,3 @@
+{% load i18n %}<fieldset class="ask"><legend class="form-label">{{ label }}</legend><div class="day-and-time">
+  <label for="{{ key }}-day"><span>{% translate "Day" %}</span><input class="form-control" type="date" id="{{ key }}-day" name="day" min="{% now 'Y-m-d' %}" value="{{ day0|default:'' }}" required></label>
+  <label for="{{ key }}-clock"><span>{% translate "Time" %}</span><input class="form-control" type="time" id="{{ key }}-clock" name="clock" value="{{ clock0|default:'' }}" required></label></div></fieldset>

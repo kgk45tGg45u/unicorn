@@ -18,12 +18,13 @@ def sales(member):
         if line.order.paid_at is None:
             title = _("Did the euros arrive for %(things)s?") % {"things": things}
             text = _("Look in your bank account for %(ref)s.") % {"ref": services.reference_of(line.order)}
+            word = _("Answer")
         elif line.status in ("ready", "from_stock"):
             title = _("Hand over %(things)s to your outside customer") % {"things": things}
-            text = _("Press the button when they have it.")
+            text, word = _("Press the button when they have it."), _("Look at it")
         else:
             continue
-        yield Waiting(title, reverse("outside:seller"), text, WORK, "euro")
+        yield Waiting(title, reverse("outside:seller"), text, WORK, "euro", do=word)
 
 
 def register():

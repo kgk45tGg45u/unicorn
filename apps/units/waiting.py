@@ -21,14 +21,16 @@ def hours(member):
             _("Since %(when)s. Stop it when you are finished.") % {"when": daytime(timer.started_at)},
             WORK,
             "clock",
+            do=_("Look at it"),
         )
     for e in HoursEntry.objects.filter(member=member, status="draft").select_related("unit")[:10]:
         yield Waiting(
-            _("%(long)s for %(unit)s are not handed in yet") % {"long": hm(e.minutes), "unit": e.unit.name},
-            reverse("units:my_hours"),
-            _("From %(day)s. Look at them and hand them in.") % {"day": day(e.date)},
+            _("%(long)s for %(unit)s are not sent yet") % {"long": hm(e.minutes), "unit": e.unit.name},
+            reverse("units:my_hours") + f"#draft-{e.pk}",
+            _("From %(day)s. Look at them and send them.") % {"day": day(e.date)},
             WORK,
             "clock",
+            do=_("Look at them"),
         )
     served = HoursEntry.objects.filter(served_member=member, status="submitted", check_ticket__isnull=True)
     for e in served.select_related("unit", "member"):
@@ -39,11 +41,12 @@ def hours(member):
             _("On %(day)s. Say yes or no.") % words,
             BUY,
             "check",
+            do=_("Answer"),
         )
 
 
 def council(member):
-    for unit in services.works_in(member):
+    for unit in services.works_in(member, ending=True):
         n = services.waiting_for(member, unit).count()
         if n:
             title = ngettext(
@@ -55,6 +58,7 @@ def council(member):
                 _("Your colleagues wrote down their hours. Are they right?"),
                 WORK,
                 "check",
+                do=_("Look at them"),
             )
         if services.can_decide_joins(member, unit):
             for r in JoinRequest.objects.filter(unit=unit, status="open").select_related("member"):
@@ -64,6 +68,7 @@ def council(member):
                     _("At %(unit)s. Read the message, then say yes or no.") % {"unit": unit.name},
                     WORK,
                     "people",
+                    do=_("Answer"),
                 )
         if services.is_council_member(member, unit):
             decisions = CouncilDecision.objects.filter(unit=unit, status="open").exclude(votes__member=member)
@@ -75,6 +80,7 @@ def council(member):
                     DECIDE,
                     "decide",
                     d.closes_at,
+                    do=_("Vote"),
                 )
 
 

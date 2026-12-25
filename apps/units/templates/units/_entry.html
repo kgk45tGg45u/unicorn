@@ -1,0 +1,1 @@
+{% load ui_tags %}<li class="need"><span><b>{{ e.minutes|hm }}</b><span class="line">{{ e.date|day|capfirst }} · {% firstof e.note e.get_activity_display %} · {{ e.unit.name }}</span></span><span class="text-muted">{% include "units/_entry_status.html" %}</span></li>

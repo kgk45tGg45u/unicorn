@@ -9,6 +9,7 @@ from django.utils import timezone
 from freezegun import freeze_time
 
 from apps.catalogue import services as cat
+from apps.core.templatetags.ui_tags import hm
 from apps.market import hourly
 from apps.market.models import Job
 from apps.market.services import BERLIN, MarketError
@@ -110,10 +111,10 @@ def test_asking_is_refused_for_a_free_time_offer_and_the_pages_work(client):
     assert job.starts_at.astimezone(BERLIN).strftime("%H:%M") == "11:15" and job.minutes == 90
     client.force_login(w.provider.user)
     page = client.get(reverse("market:work", args=[w.unit.slug])).content.decode()
-    assert "My free times for jobs" in page and "booked 11:15" in page
+    assert "When I am free" in page and f"taken: 11:15, {hm(90)}" in page
     start = (w.start + timedelta(days=2)).astimezone(BERLIN)
     client.post(
         reverse("market:work_action", args=[w.unit.slug, "free_time_add"]),
-        {"offer": w.offer.pk, "starts_at": f"{start:%Y-%m-%d} 14:00", "ends": "18:00", "weeks": "2"},
+        {"offer": w.offer.pk, "day": f"{start:%Y-%m-%d}", "clock": "14:00", "ends": "18:00", "weeks": "2"},
     )
     assert len(hourly.open_free_times(w.offer, days=30)) == 3

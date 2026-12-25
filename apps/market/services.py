@@ -678,12 +678,27 @@ def record_production_hours(member, po, date, minutes, note=""):
             date,
             minutes,
             activity=activity,
-            note=note or _("Production order %(id)s") % {"id": po.pk},
+            note=note or po.offer.item.name,
             ref_type="production_order",
             ref_id=po.pk,
         )
     except unit_services.UnitError as e:
         raise MarketError(str(e)) from None
+
+
+def enter_batch(member, po, day, minutes=None, made=None):
+    """The answers of "Enter my hours" about a batch (P15.T34): the hours, and how many were made if it is finished.
+    Both are written down, or neither."""
+    if minutes is None and made is None:
+        raise MarketError(_("Please say how long, in hours and minutes."))
+    with transaction.atomic():
+        if minutes is not None:
+            record_production_hours(member, po, day, minutes)
+        if made is not None:
+            if po.status == "open":  # they began without saying so
+                po = start_production(po, member)
+            po = complete_production(po, member, made)
+    return po
 
 
 # --- The weekly plan of a continuous unit ---

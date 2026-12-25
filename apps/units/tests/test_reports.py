@@ -3,6 +3,7 @@ from decimal import Decimal
 import pytest
 from django.urls import reverse
 
+from apps.core.templatetags.ui_tags import hm
 from apps.units import services
 
 from .conftest import make_member, make_unit
@@ -44,8 +45,8 @@ def test_the_public_page_shows_no_names_next_to_hours(client):
     monthly, count = services.public_numbers(unit)
     assert monthly[0][1] == 210 and count == 2
     page = client.get(reverse("units:unit", args=[unit.slug])).content.decode()
-    assert "210 min" in page and "Ada" in page  # the workers are listed, but only by display name...
-    line = [ln for ln in page.splitlines() if "210 min" in ln][0]
+    assert hm(210) in page and "Ada" in page  # the workers are listed, but only by display name...
+    line = [ln for ln in page.splitlines() if hm(210) in ln][0]
     assert "Ada" not in line and "Bo" not in line  # ...and never next to the hours
 
 

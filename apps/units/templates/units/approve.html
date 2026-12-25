@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n ui_tags %}
 {% block title %}{% translate "Approve hours" %} · Unicorn{% endblock %}
 {% block content %}
 <h1>{% blocktranslate with name=unit.name %}Hours waiting for approval at {{ name }}{% endblocktranslate %}</h1>
@@ -11,7 +11,7 @@
     <thead><tr><th></th><th>{% translate "Day" %}</th><th>{% translate "Worker" %}</th><th>{% translate "Time" %}</th><th>{% translate "Note" %}</th></tr></thead>
     <tbody>{% for e in entries %}<tr>
       <td><input class="form-check-input" type="checkbox" name="entry" value="{{ e.pk }}" aria-label="{% translate 'Select' %}"></td>
-      <td>{{ e.date|date:"Y-m-d" }}</td><td>{{ e.member.display_name }}</td><td>{{ e.minutes }} min{% if e.needs_extra_approval %} · <strong>{% translate "over the weekly limit" %}</strong>{% endif %}</td><td>{{ e.note }}</td></tr>{% endfor %}</tbody>
+      <td>{{ e.date|day|capfirst }}</td><td>{{ e.member.display_name }}</td><td>{{ e.minutes|hm }}{% if e.needs_extra_approval %} · <strong>{% translate "over the weekly limit" %}</strong>{% endif %}</td><td>{{ e.note }}</td></tr>{% endfor %}</tbody>
   </table></div>
   <label class="form-label" for="reason">{% translate "Reason (needed for hours over the limit, and to reject)" %}</label>
   <input class="form-control mb-2" id="reason" name="reason" maxlength="300">

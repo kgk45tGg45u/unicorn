@@ -297,53 +297,64 @@ def _served_member(request):
 @assist_allowed("hours_entry")
 @login_required
 def my_hours(request):
-    """My hours. Hours are typed in by hand only in social units and plan projects (owner, 2026-12-20)."""
-    from datetime import date as date_cls
-
+    """ "Enter my hours": everything that waits for its hours, each with one question (P15.T34). Hours are typed in
+    freely only for work that nobody buys: in social units and plan projects (owner, 2026-12-20)."""
+    from . import to_enter
+    from .forms import HandHoursForm
     from .models import HoursEntry, TimerSession
 
     member = request.member
-    my_units = [m.unit for m in member.unit_memberships.filter(left_at__isnull=True).select_related("unit")]
     hand_units = services.hand_units(member)
+    alone = any(services.works_alone(u) for u in hand_units)
+    posted = request.POST if request.method == "POST" and hand_units else None
+    form = HandHoursForm(posted, units=hand_units, alone=alone, initial={"date": services.today()})
     if request.method == "POST":
-        try:
-            unit = next(u for u in hand_units if str(u.pk) == request.POST.get("unit"))
-            minutes = int(request.POST.get("hours") or 0) * 60 + int(request.POST.get("minutes") or 0)
-            day = date_cls.fromisoformat(request.POST.get("date", ""))
-            entry = services.record_hours_by_hand(
-                member, unit, day, minutes, note=request.POST.get("note", ""), served=_served_member(request)
-            )
-            if entry.status == "paid":
-                messages.success(request, _("Your hours were approved and paid."))
-            elif entry.served_member_id and not entry.check_ticket_id:
-                messages.success(request, _("Your hours were sent. The member you served is asked to confirm them."))
-            elif entry.check_ticket_id:
-                messages.success(request, _("Your hours were sent. Two random members will check them."))
+        if form.is_valid():
+            data = form.cleaned_data
+            try:
+                entry = services.record_hours_by_hand(
+                    member, data["unit"], data["date"], data["time"], note=data["note"], served=_served_member(request)
+                )
+            except services.UnitError as e:
+                form.add_error(None, str(e))
             else:
-                messages.success(request, _("Your hours were sent for approval."))
-        except (StopIteration, ValueError) as e:
-            messages.error(
-                request,
-                str(e) if isinstance(e, services.UnitError) else _("Please check the unit, the date and the time."),
-            )
-        return redirect("units:my_hours")
-    entries = list(HoursEntry.objects.filter(member=member).select_related("unit", "check_ticket")[:100])
-    to_confirm = HoursEntry.objects.filter(
-        served_member=member, status="submitted", check_ticket__isnull=True
-    ).select_related("unit", "member")
+                messages.success(request, _what_happens(entry))
+                return redirect("units:my_hours")
+        elif not hand_units:
+            messages.error(request, _("Your hours come from what people order from you."))
+            return redirect("units:my_hours")
+    rows = to_enter.for_member(member)
+    entries = HoursEntry.objects.filter(member=member).select_related("unit", "served_member", "check_ticket")
     return render(
         request,
         "units/hours.html",
         {
-            "units": my_units,
+            "rows": [r for r in rows if not r.later],
+            "later": [r for r in rows if r.later],
+            "works": services.works_in(member, ending=True),
             "hand_units": hand_units,
-            "other_units": [u for u in my_units if u not in hand_units and u.kind != "coordination"],
-            "entries": entries,
-            "to_confirm": to_confirm,
+            "alone": alone,
+            "form": form,
+            "drafts": list(entries.filter(status="draft")),
+            "entries": list(entries.exclude(status="draft")[:100]),
+            "to_confirm": HoursEntry.objects.filter(
+                served_member=member, status="submitted", check_ticket__isnull=True
+            ).select_related("unit", "member"),
             "timer": TimerSession.objects.filter(member=member).select_related("unit").first(),
-            "today": services.timezone.now().astimezone(services.BERLIN).date().isoformat(),
         },
     )
+
+
+def _what_happens(entry) -> str:
+    """What happens with hours that were sent in: who looks at them."""
+    if entry.status == "paid":
+        return _("Thank you. Your hours are counted, and you have your UNIQ.")
+    if entry.check_ticket_id:
+        return _("Thank you. Two members chosen at random look at your hours, then you get your UNIQ.")
+    if services.works_alone(entry.unit) and entry.served_member_id:
+        who = {"who": entry.served_member.display_name}
+        return _("Thank you. Now %(who)s is asked whether they are right. Then you get your UNIQ.") % who
+    return _("Thank you. Your colleagues look at your hours, then you get your UNIQ.")
 
 
 @login_required
@@ -355,7 +366,7 @@ def timer(request):
             services.start_timer(request.member, unit)
         else:
             services.stop_timer(request.member)
-            messages.success(request, _("Your time was saved as a draft. Send it for approval below."))
+            messages.success(request, _("The clock has stopped. Look at your time below, then send it."))
     except services.UnitError as e:
         messages.error(request, str(e))
     return redirect("units:my_hours")
@@ -371,8 +382,8 @@ def submit_draft(request, pk):
     try:
         if entry.status != "draft":
             raise services.UnitError(_("These hours were already sent."))
-        services.submit_hand_draft(entry, served=_served_member(request))
-        messages.success(request, _("Your hours were sent."))
+        entry = services.submit_hand_draft(entry, served=_served_member(request))
+        messages.success(request, _what_happens(entry))
     except services.UnitError as e:
         messages.error(request, str(e))
     return redirect("units:my_hours")

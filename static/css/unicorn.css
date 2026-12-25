@@ -181,6 +181,10 @@ hr { border-color: var(--line); opacity: 1; }
 .time-parts label { display: inline-flex; align-items: center; gap: .5rem; }
 .time-parts input { width: 4.6rem; }
 .time-parts select { width: 5.6rem; padding-right: 2rem; }
+.day-and-time { display: flex; flex-wrap: wrap; gap: .6rem; }
+.day-and-time label span { display: block; margin-bottom: .15rem; font-weight: 600; }
+.day-and-time input[type=date] { width: 11.5rem; }
+.day-and-time input[type=time] { width: 8rem; }
 .with-measure { flex-wrap: nowrap; max-width: 20rem; }
 .with-measure .form-control { flex: 0 1 6rem; min-width: 4.5rem; }
 .with-measure .measure { flex: 1 1 8rem; }
@@ -199,6 +203,8 @@ hr { border-color: var(--line); opacity: 1; }
 .choice span { color: var(--soft); }
 .choice .picture { width: 2.9rem; height: 2.9rem; margin-left: auto; }
 @media (min-width: 700px) { .choices-2 { grid-template-columns: 1fr 1fr; } .choices-3 { grid-template-columns: repeat(3, 1fr); } }
+
+.choices-yes-no { grid-template-columns: 1fr 1fr; }
 
 /* Small choices in a row, for hours and quarters. */
 .chips { display: flex; flex-wrap: wrap; gap: .5rem; }
@@ -231,6 +237,12 @@ hr { border-color: var(--line); opacity: 1; }
 .answers dd { margin: 0; }
 @media (max-width: 420px) { .answers > div { grid-template-columns: 1fr auto; } .answers dt { grid-column: 1 / -1; } }
 .offer-card { max-width: 40rem; border-bottom-width: 5px; }
+
+/* Work that waits for its hours: one card, one question. */
+.hours-card { max-width: 40rem; margin-bottom: 1rem; }
+.hours-card .ask { margin-bottom: 1.1rem; }
+.hours-card.is-running { border-color: var(--apricot-line); background: var(--apricot-soft); }
+.other-answers { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .9rem; }
 
 /* Where am I in this path? */
 .steps { max-width: 40rem; margin-bottom: 1.4rem; }
@@ -274,6 +286,9 @@ hr { border-color: var(--line); opacity: 1; }
 .row-link .line { display: block; margin-top: .1rem; color: var(--soft); font-size: 1.05rem; line-height: 1.4; }
 .row-link > .icon:first-child { width: 1.75rem; height: 1.75rem; color: var(--leaf); }
 .row-link > .icon:last-child { margin-left: auto; color: var(--leaf); }
+.row-link .do { flex: none; margin-left: auto; padding: .4rem .95rem; border-radius: .95rem; background: var(--leaf); color: #fff; font-weight: 700; line-height: 1.4; }
+.row-link:hover .do { background: var(--leaf-dark); }
+@media (max-width: 599px) { .waiting .row-link { flex-wrap: wrap; row-gap: .55rem; } .waiting .row-link .text { flex: 1 1 60%; } .waiting .row-link .do { margin-left: 2.6rem; } }
 .waiting { margin-bottom: 2rem; padding: 1.05rem 1.1rem 1.15rem; border: 1.5px solid var(--apricot-line); border-radius: 1.5rem; background: var(--apricot-soft); }
 .waiting h2 { margin-bottom: .7rem; font-size: 1.35rem; }
 .waiting .row-link { border-color: transparent; }

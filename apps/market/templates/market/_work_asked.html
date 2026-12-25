@@ -1,0 +1,17 @@
+{% load i18n ui_tags market_tags %}<section class="card hours-card" id="job-{{ j.pk }}"><div class="card-body">
+  <h3 class="h4">{% blocktranslate with who=j.customer.display_name long=j.minutes|hm what=j.offer.item.name %}{{ who }} asks for {{ long }} of {{ what }}{% endblocktranslate %}</h3>
+  {% if j.wished_date or j.wished_time %}<p class="text-muted">{% translate "Wished:" %} {% if j.wished_date %}{{ j.wished_date|day }}{% endif %} {% if j.wished_time %}{{ j.get_wished_time_display }}{% endif %}</p>{% endif %}
+  {% if j.note %}<p class="ws-pre-line">“{{ j.note }}”</p>{% endif %}
+  {% first_try j as try %}
+  <form method="post" action="{% url 'market:job_action' j.pk 'accept' %}">{% csrf_token %}
+    {% include "market/_day_and_time.html" with key=try.key label=_("When will you do it?") day0=try.day clock0=try.clock %}
+    <button class="btn btn-primary" type="submit">{% translate "Yes, I do it then" %}</button></form>
+  <details class="more mb-0"><summary>{% translate "Another day or other hours" %}</summary>
+  <form method="post" action="{% url 'market:job_action' j.pk 'propose' %}">{% csrf_token %}
+    <p>{% blocktranslate with who=j.customer.display_name %}{{ who }} says yes or no to it.{% endblocktranslate %}</p>
+    {% include "market/_day_and_time.html" with key=try.other label=_("When would you like to do it?") %}
+    <fieldset class="ask"><legend class="form-label">{% translate "How long will it take?" %}</legend>{% how_long try.other j.minutes %}</fieldset>
+    <div class="ask"><label class="form-label" for="{{ try.other }}-why">{% translate "Why?" %} <span class="optional">{% translate "(you can leave this empty)" %}</span></label><input class="form-control" id="{{ try.other }}-why" name="note" maxlength="300"></div>
+    <button class="btn btn-outline-primary" type="submit">{% translate "Suggest it" %}</button></form></details>
+  <div class="other-answers"><form method="post" action="{% url 'market:job_action' j.pk 'decline' %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "No, I cannot do it" %}</button></form></div>
+</div></section>

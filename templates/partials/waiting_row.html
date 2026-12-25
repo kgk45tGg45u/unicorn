@@ -1,1 +1,1 @@
-{% load ui_tags %}<li><a class="row-link" href="{{ r.url }}">{% icon r.icon %}<span><b>{{ r.title }}</b>{% if r.line %}<span class="line">{{ r.line }}</span>{% endif %}</span>{% icon "next" %}</a></li>
+{% load ui_tags %}<li><a class="row-link" href="{{ r.url }}">{% icon r.icon %}<span class="text"><b>{{ r.title }}</b>{% if r.line %}<span class="line">{{ r.line }}</span>{% endif %}</span>{% if r.do %}<span class="do">{{ r.do }}</span>{% else %}{% icon "next" %}{% endif %}</a></li>

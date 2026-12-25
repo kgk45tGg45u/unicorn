@@ -1,10 +1,10 @@
 {% load i18n ui_tags %}{% if waiting %}<section class="waiting" aria-labelledby="waiting-title">
   <h2 id="waiting-title">{% firstof title _("Waiting for you") %}</h2>
   <ul class="rows">
-{% for r in waiting|slice:":4" %}    {% include "partials/waiting_row.html" %}
+{% for r in waiting|slice:":3" %}    {% include "partials/waiting_row.html" %}
 {% endfor %}  </ul>
-{% if waiting|length > 4 %}  <details class="more"><summary>{% blocktranslate with n=waiting|length|add:"-4" %}Show {{ n }} more{% endblocktranslate %}</summary>
+{% if waiting|length > 3 %}  <details class="more"><summary>{% blocktranslate with n=waiting|length|add:"-3" %}Show {{ n }} more{% endblocktranslate %}</summary>
   <ul class="rows">
-{% for r in waiting|slice:"4:" %}    {% include "partials/waiting_row.html" %}
+{% for r in waiting|slice:"3:" %}    {% include "partials/waiting_row.html" %}
 {% endfor %}  </ul></details>
 {% endif %}</section>{% endif %}

@@ -115,6 +115,23 @@ def conversations_of(member):
     )
 
 
+def unread(member, unit=None) -> list:
+    """The conversations with a message the member has not opened yet (their note under the bell is still new)."""
+    from apps.tickets.models import Notification
+
+    urls = set(Notification.objects.filter(member=member, read_at__isnull=True).values_list("url", flat=True))
+    if not urls:
+        return []
+    rows = conversations_of(member) if unit is None else of_unit(unit)
+    return [c for c in rows[:50] if reverse("market:conversation", args=[c.pk]) in urls]
+
+
+def of_unit(unit):
+    """What customers and the workers of a unit wrote to each other, newest first."""
+    rows = Conversation.objects.filter(offer__unit=unit).select_related("offer__item", "offer__unit", "member")
+    return rows.order_by("-last_message_at", "-id")
+
+
 def offer_contacts(offer, viewer):
     """The contacts the unit's workers chose to show on their offers, for a logged-in member; nobody else sees them."""
     from apps.members.services import get_private

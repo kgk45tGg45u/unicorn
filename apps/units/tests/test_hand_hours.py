@@ -232,19 +232,22 @@ def test_the_page_offers_the_form_only_for_social_units_and_projects(client):
     service = unit_of(me, "service", name="Byte Help")
     client.force_login(me.user)
     page = client.get(reverse("units:my_hours")).content.decode()
-    assert "Type in hours" not in page and "Work to do at Byte Help" in page
-    r = client.post(reverse("units:my_hours"), {"unit": service.pk, "date": today().isoformat(), "hours": "2"})
+    assert "On which day?" not in page and "Nothing is waiting for your hours now." in page
+    assert "Your hours come from what people order from you." in page
+    r = client.post(reverse("units:my_hours"), {"unit": service.pk, "date": today().isoformat(), "time_h": "2"})
     assert r.status_code == 302 and not HoursEntry.objects.exists()
     social = unit_of(me, "social", name="Neighbours")
     page = client.get(reverse("units:my_hours")).content.decode()
-    assert "Type in hours" in page and f'value="{social.pk}"' in page
+    assert "On which day?" in page and f'name="unit" value="{social.pk}"' in page and "Byte Help" not in page
     served = make_member("s@x.org", "Sam")
-    client.post(
-        reverse("units:my_hours"),
-        {"unit": social.pk, "date": today().isoformat(), "hours": "1", "served": served.number},
-    )
+    typed = {"unit": social.pk, "date": today().isoformat(), "time_h": "1", "time_m": "15", "served": served.number}
+    page = client.post(reverse("units:my_hours"), {**typed, "served": "M-0000-0000"}).content.decode()
+    assert "There is no member with the number M-0000-0000." in page and 'value="1"' in page  # nothing typed is lost
+    assert not HoursEntry.objects.exists()
+    page = client.post(reverse("units:my_hours"), typed, follow=True).content.decode()
     entry = HoursEntry.objects.get()
-    assert entry.served_member == served
+    assert entry.served_member == served and entry.minutes == 75
+    assert "Now Sam is asked whether they are right." in page and "Sam is asked" in page
     client.force_login(served.user)
     page = client.get(reverse("units:my_hours")).content.decode()
     assert reverse("units:confirm_served", args=[entry.pk]) in page

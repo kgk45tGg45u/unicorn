@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n reputation_tags testworld_tags %}
+{% load i18n reputation_tags testworld_tags ui_tags %}
 {% block title %}{{ unit.name }} · Unicorn{% endblock %}
 {% block content %}
 <h1>{{ unit.name }}{% test_mark unit.created_by_id %}</h1>
@@ -39,7 +39,7 @@
 {% if can_edit %}<p><a class="btn btn-sm btn-outline-primary" href="{% url 'units:people' unit.slug %}">{% if postings %}{% translate "Change" %}{% else %}{% translate "Look for people" %}{% endif %}</a></p>{% endif %}
 {% endif %}
 <h2 class="h5">{% translate "Approved hours per month" %}</h2>
-<ul>{% for m, minutes in monthly %}<li>{{ m }}: {{ minutes }} min</li>{% empty %}<li>{% translate "No approved hours yet." %}</li>{% endfor %}</ul>
+<ul>{% for m, minutes in monthly %}<li>{{ m }}: {{ minutes|hm }}</li>{% empty %}<li>{% translate "No approved hours yet." %}</li>{% endfor %}</ul>
 <p>{% blocktranslate count n=worker_count %}{{ n }} worker{% plural %}{{ n }} workers{% endblocktranslate %}</p>
 <h2 class="h5">{% translate "Workers" %}</h2>
 <ul>{% for w in workers %}<li>{{ w.display_name }}{% test_mark w %}</li>{% empty %}<li>{% translate "Nobody works here yet." %}</li>{% endfor %}</ul>

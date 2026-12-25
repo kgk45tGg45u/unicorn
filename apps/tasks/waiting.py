@@ -17,6 +17,7 @@ def tasks(member):
             _("When you are finished, say so here. Then your hours count."),
             WORK,
             "check",
+            do=_("Look at it"),
         )
     done = Task.objects.filter(ticket__author=member, status="done", check_ticket__isnull=True)
     for t in done.exclude(claimed_by=member).select_related("ticket"):
@@ -26,6 +27,7 @@ def tasks(member):
             _("Look at the result and confirm it."),
             DECIDE,
             "check",
+            do=_("Look at it"),
         )
 
 
@@ -37,6 +39,7 @@ def mandates(member):
             _("When it is done, tell the members how it went."),
             WORK,
             "pen",
+            do=_("Look at it"),
         )
 
 

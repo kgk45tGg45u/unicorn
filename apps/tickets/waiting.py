@@ -22,6 +22,7 @@ def seats(member):
             DECIDE,
             "check",
             seat.deadline,
+            do=_("Look at it"),
         )
 
 
@@ -33,6 +34,7 @@ def disagreements(member):
             _("Help both sides to agree. Your hours count."),
             DECIDE,
             "people",
+            do=_("Help"),
         )
 
 

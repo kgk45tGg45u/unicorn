@@ -13,6 +13,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
 from apps.core import places
+from apps.core.fields import HoursMinutes
 
 register = template.Library()
 
@@ -167,6 +168,12 @@ def ask(bound, css="", show_if="", unit="", example="", label="", hint="", mode=
         base = "form-select" if hasattr(widget, "choices") else "form-control"
         data["input"] = bound.as_widget(attrs={"class": f"{base} {css}".strip(), **attrs})
     return data
+
+
+@register.simple_tag
+def how_long(key, minutes=None, name="time"):
+    """The two small fields for a length of time, in hours and quarter hours, for a page without a Django form."""
+    return HoursMinutes(step=15).render(name, minutes, {"id": f"{key}-{name}"})
 
 
 @register.inclusion_tag("partials/steps.html")

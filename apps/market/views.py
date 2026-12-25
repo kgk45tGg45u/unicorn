@@ -292,9 +292,18 @@ def book_slot(request, pk):
 
 
 def _minutes_from(p, hours_key="hours", minutes_key="minutes"):
-    """Hours typed as 2.5 or as hours and minutes; whole minutes."""
+    """The answer to "How long?" in whole minutes: the two fields for hours and quarter hours, or hours typed as 2.5."""
     from decimal import Decimal, InvalidOperation
 
+    from django.core.exceptions import ValidationError
+
+    from apps.core.fields import read_duration
+
+    if "time_h" in p or "time_m" in p:
+        try:
+            return read_duration(p, least=0) or 0  # what 0 means is for the service to say
+        except ValidationError as e:
+            raise services.MarketError(" ".join(e.messages)) from None
     try:
         hours = Decimal((p.get(hours_key) or "0").replace(",", "."))
         minutes = int(p.get(minutes_key) or 0)
@@ -394,9 +403,11 @@ def job_action(request, pk, action):
     elif action in PROVIDER_JOB_ACTIONS:
         if not unit_services.is_worker(member, job.offer.unit):
             raise Http404
-        back = redirect("market:work", slug=job.offer.unit.slug)
+        back = _back(request, job.offer.unit)
     else:
         raise Http404
+    said = ""
+    who = {"who": job.customer.display_name, "what": job.offer.item.name}
     try:
         if action == "cancel":
             cancel_job(job, member)
@@ -407,22 +418,27 @@ def job_action(request, pk, action):
         elif action == "dispute":
             dispute_job(job, member, p.get("text", ""))
         elif action == "accept":
-            accept_job(job, member, _when(p.get("starts_at", "")))
+            job = accept_job(job, member, _moment(p))
+            said = _("Agreed. %(who)s gets a message, and you find it under “What comes next”.") % who
         elif action == "propose":
-            minutes = _minutes_from(p) if (p.get("hours") or p.get("minutes")) else None
-            propose_job(job, member, _when(p.get("starts_at", "")), minutes, p.get("note", ""))
+            minutes = _minutes_from(p) if any(p.get(k) for k in ("hours", "minutes", "time_h")) else None
+            propose_job(job, member, _moment(p), minutes or None, p.get("note", ""))
+            said = _("Sent. %(who)s says yes or no to your time.") % who
         elif action == "decline":
             decline_job(job, member, p.get("reason", ""))
+            said = _("%(who)s gets a message that you cannot do it.") % who
         elif action == "provider_cancel":
             cancel_job(job, member)
         elif action == "done":
             report_done(job, member, _minutes_from(p))
+            said = _("Thank you. Now %(who)s is asked whether everything is right. Then you get your UNIQ.") % who
         elif action == "no_show":
             no_show_job(job, member)
+            said = _("Written down: %(who)s was not there.") % who
     except services.MarketError as e:
         messages.error(request, str(e))
     else:
-        messages.success(request, _("Done."))
+        messages.success(request, said or _("Done."))
     return back
 
 
@@ -613,106 +629,110 @@ def _worker_unit(request, slug):
 
 @login_required
 def unit_work(request, slug):
-    from .models import InputRequest, OrderLine, ProductionOrder, PurchaseNeed, ServiceSlot
+    """What is to do at one unit (P15.T34): only what is there, the rest is under "Show more"."""
+    from django.db.models import Min, Q
+
+    from apps.logistics.models import Shipment
+    from apps.units import to_enter
+
+    from . import conversations, hourly, supplies
+    from .models import InputRequest, Job, OrderLine, ProductionOrder, PurchaseNeed, ServiceSlot
 
     unit = _worker_unit(request, slug)
-    member = request.member
-    orders = list(
-        ProductionOrder.objects.filter(offer__unit=unit, status__in=["open", "started"])
-        .select_related("offer__item")
-        .prefetch_related("lines")
-        .order_by("due_date", "id")
-    )
-    from django.db.models import Q
-
+    member, now = request.member, timezone.now()
+    jobs = Job.objects.filter(offer__unit=unit).select_related("offer__item", "customer", "provider")
+    slots = ServiceSlot.objects.filter(offer__unit=unit, status__in=["open", "full"], starts_at__gt=now)
     owners = ("production_order__offer__unit", "job__offer__unit", "slot__offer__unit", "supply__offer__unit")
-    needs = (
-        InputRequest.objects.filter(
-            Q(production_order__offer__unit=unit)
-            | Q(job__offer__unit=unit)
-            | Q(slot__offer__unit=unit)
-            | Q(supply__unit=unit)
-        )
-        .exclude(status__in=["cancelled", "received"])
-        .exclude(purchase_need__status="covered")  # bought and delivered
-        .select_related("item", "supplier_offer__unit", "provided_by", *owners)
+    needs = InputRequest.objects.filter(
+        Q(production_order__offer__unit=unit)
+        | Q(job__offer__unit=unit)
+        | Q(slot__offer__unit=unit)
+        | Q(supply__unit=unit)
     )
-    to_deliver = (
-        InputRequest.objects.filter(supplier_offer__unit=unit, source="unicorn", status__in=["open", "confirmed"])
-        .select_related("item", *owners)
-        .order_by("due_date")
+    needs = needs.exclude(status__in=["cancelled", "received"]).exclude(source="buy_outside")  # those are in one list
+    to_bring = InputRequest.objects.filter(provided_by=member, source="own_free", status="open")
+    if unit_services.works_alone(unit):  # what they bring for their own work is there already
+        needs = needs.exclude(source="own_free", provided_by=member)
+        to_bring = to_bring.exclude(pk__in=_own_things(member, unit))
+    to_deliver = InputRequest.objects.filter(
+        supplier_offer__unit=unit,
+        source="unicorn",
+        status__in=["open", "confirmed"],
+        child_production_order__isnull=False,
     )
-    to_confirm = InputRequest.objects.filter(provided_by=member, source="own_free", status="open").select_related(
-        "item", *owners
-    )
-    ready = list(
-        OrderLine.objects.filter(offer__unit=unit, status__in=[OrderLine.READY, OrderLine.FROM_STOCK])
-        .exclude(order__kind="outside")
-        .select_related("offer__item", "order__buyer", "shipment")
-    )
-    for line in ready:
-        line.ship = getattr(line, "shipment", None)
-    from apps.logistics.models import Shipment
-
-    courier_jobs = Shipment.objects.filter(courier_line__offer__unit=unit, status="sent").select_related(
-        "line__offer__item"
-    )
-    shipments = (
-        Shipment.objects.filter(line__offer__unit=unit)
-        .exclude(mode__in=["pickup"])
-        .select_related("line__offer__item", "carrier", "pickup_point", "line__order__buyer")
-        .exclude(status="delivered")[:30]
-    )
-    now = timezone.now()
-    slots = list(
-        ServiceSlot.objects.filter(offer__unit=unit, status__in=["open", "full"])
-        .select_related("offer__item")
-        .prefetch_related("bookings__customer")
-        .order_by("starts_at")
-    )
-    for slot in slots:
-        slot.started = slot.starts_at <= now
+    lines = OrderLine.objects.filter(offer__unit=unit, status__in=[OrderLine.READY, OrderLine.FROM_STOCK])
+    lines = lines.exclude(order__kind="outside").select_related("offer__item", "order__buyer", "shipment")
+    shipments = Shipment.objects.filter(line__offer__unit=unit).exclude(mode="pickup").exclude(status="delivered")
     offers = list(Offer.objects.filter(unit=unit, status="active").select_related("item"))
-    from . import hourly, supplies
-    from .models import Conversation, Job
-
-    jobs = list(
-        Job.objects.filter(offer__unit=unit, status__in=["asked", "proposed", "booked", "done", "disputed"])
-        .select_related("offer__item", "customer", "provider")
-        .order_by("starts_at", "created_at")
-    )
-    for job in jobs:
-        job.actions = hourly.provider_actions(job)
     free_time_offers = [o for o in offers if o.is_job and o.booking_mode == "free_time"]
     free_times = [ft for o in free_time_offers for ft in hourly.open_free_times(o, days=90)]
+    to_make = list(
+        ProductionOrder.objects.filter(offer__unit=unit, status="open")
+        .select_related("offer__item")
+        .order_by("due_date", "id")
+    )
+    not_begun = {f"batch-{po.pk}" for po in to_make}  # these have "Start" first
+    hours = [row for row in to_enter.for_unit(member, unit) if not row.later and row.key not in not_begun]
+    todo = {
+        "asked": list(jobs.filter(status="asked").order_by("created_at")),
+        "hours": hours,
+        "messages_new": conversations.unread(member, unit),
+        "to_make": to_make,
+        "to_bring": list(to_bring.select_related("item__uom", *owners)),
+        "to_deliver": list(to_deliver.select_related("item__uom", *owners).order_by("due_date")),
+        "ready": [x for x in lines if getattr(x, "shipment", None) is None or x.shipment.mode == "pickup"],
+        "shipments": list(
+            shipments.select_related("line__offer__item", "carrier", "pickup_point", "line__order__buyer")[:30]
+        ),
+        "courier_jobs": list(
+            Shipment.objects.filter(courier_line__offer__unit=unit, status="sent").select_related("line__offer__item")
+        ),
+        "thing_questions": supplies.questions(unit),
+    }
+    later = {
+        "agreed": list(jobs.filter(status="booked", starts_at__gt=now).order_by("starts_at")),
+        "slots": list(slots.select_related("offer__item").prefetch_related("bookings__customer").order_by("starts_at")),
+        "free_times": sorted(free_times, key=lambda ft: ft.starts_at),
+        "needs": list(needs.select_related("item__uom", "supplier_offer__unit", "provided_by", *owners)),
+        "things": supplies.in_use(unit),
+        "purchase_needs": list(
+            PurchaseNeed.objects.filter(unit=unit, status__in=["open", "requested"], quantity__gt=0)
+            .annotate(first=Min("requests__due_date", filter=~Q(requests__status="cancelled")))
+            .select_related("item__uom")
+        ),
+        "answered": list(jobs.filter(status__in=["proposed", "done", "disputed"]).order_by("-created_at")[:20]),
+    }
     return render(
         request,
         "market/unit_work.html",
         {
-            "jobs": jobs,
-            "conversations": Conversation.objects.filter(offer__unit=unit)
-            .select_related("offer__item", "member")
-            .order_by("-last_message_at")[:20],
-            "free_time_offers": free_time_offers,
-            "free_times": sorted(free_times, key=lambda ft: ft.starts_at),
+            **todo,
+            **later,
             "unit": unit,
-            "orders": orders,
-            "needs": needs,
-            "things": supplies.in_use(unit),
-            "thing_questions": supplies.questions(unit),
+            "something_to_do": any(todo.values()),
             "can_edit": unit_services.can_edit_unit(member, unit),
-            "to_deliver": to_deliver,
-            "to_confirm": to_confirm,
-            "ready": ready,
-            "shipments": shipments,
-            "courier_jobs": courier_jobs,
-            "slots": slots,
+            "conversations": conversations.of_unit(unit),
+            "free_time_offers": free_time_offers,
+            "service_offers": [o for o in offers if o.is_service and not o.is_job],
             "product_offers": [o for o in offers if not o.is_service],
-            "service_offers": [o for o in offers if o.is_service],
-            "purchase_needs": PurchaseNeed.objects.filter(unit=unit, status="open").select_related("item"),
             "continuous": unit.mode == "continuous",
+            "offers": offers,
         },
     )
+
+
+def _own_things(member, unit):
+    from django.db.models import Q
+
+    from .models import InputRequest
+
+    mine = InputRequest.objects.filter(provided_by=member, source="own_free")
+    return mine.filter(
+        Q(production_order__offer__unit=unit)
+        | Q(job__offer__unit=unit)
+        | Q(slot__offer__unit=unit)
+        | Q(supply__unit=unit)
+    ).values("pk")
 
 
 def _int(request, name="id"):
@@ -729,7 +749,19 @@ def _when(text):
     try:
         return datetime.strptime(text.strip().replace("T", " "), "%Y-%m-%d %H:%M").replace(tzinfo=services.BERLIN)
     except ValueError:
-        raise services.MarketError(_("Please enter the date and time like 2026-12-01 10:00.")) from None
+        raise services.MarketError(_("Please choose the day and the time.")) from None
+
+
+def _moment(p):
+    """A day and a time from their two fields, or typed as one."""
+    return _when(p.get("starts_at") or f"{p.get('day', '')} {p.get('clock', '')[:5]}")
+
+
+def _back(request, unit):
+    """An answer leads back to the page it was given on: "Enter my hours", or the unit's Work page (P15.T34)."""
+    if request.POST.get("back") == "hours":
+        return redirect("units:my_hours")
+    return redirect("market:work", slug=unit.slug)
 
 
 @login_required
@@ -752,10 +784,13 @@ def unit_work_action(request, slug, action):
             else:
                 try:
                     day = date.fromisoformat(p.get("date") or services.today().isoformat())
-                    minutes = int(p.get("minutes", ""))
                 except ValueError:
-                    raise services.MarketError(_("Please enter the date and the minutes.")) from None
-                services.record_production_hours(member, po, day, minutes)
+                    raise services.MarketError(_("Please choose the day.")) from None
+                finished = p.get("finished") == "yes"
+                made = p.get("quantity_done", "") if finished else None
+                services.enter_batch(member, po, day, _minutes_from(p) or None, made)
+                done = _("Thank you. It is written down, and whoever ordered is told.") if finished else ""
+                done = done or _("Thank you. Your hours are written down.")
         elif action == "hand_over":
             services.hand_over(get_object_or_404(OrderLine, pk=_int(request), offer__unit=unit), member)
         elif action.startswith("ship_"):
@@ -763,6 +798,7 @@ def unit_work_action(request, slug, action):
         elif action == "deliver_service_input":
             req = get_object_or_404(InputRequest, pk=_int(request), supplier_offer__unit=unit)
             services.deliver_service_input(req, member, _minutes_from(p))
+            done = _("Thank you. Your hours are written down.")
         elif action in ("confirm_input", "deliver_input", "receive_input"):
             req = get_object_or_404(InputRequest, pk=_int(request))
             if action == "confirm_input":
@@ -779,9 +815,11 @@ def unit_work_action(request, slug, action):
             else:
                 slot = get_object_or_404(ServiceSlot, pk=_int(request), offer__unit=unit)
                 (services.mark_performed if action == "performed" else services.cancel_slot)(slot, member)
+                if action == "performed":
+                    done = _("Thank you. Now everybody who came is asked whether it is right. Then you get your UNIQ.")
         elif action == "new_slots":
             offer = get_object_or_404(Offer, pk=_int(request, "offer"), unit=unit)
-            services.create_weekly_slots(member, offer, _when(p.get("starts_at", "")), int(p.get("weeks") or 1))
+            services.create_weekly_slots(member, offer, _moment(p), _weeks(p))
         elif action in ("advance", "own_initiative"):
             offer = get_object_or_404(Offer, pk=_int(request, "offer"), unit=unit)
             if action == "advance":
@@ -792,13 +830,13 @@ def unit_work_action(request, slug, action):
             from . import hourly
 
             offer = get_object_or_404(Offer, pk=_int(request, "offer"), unit=unit)
-            start = _when(p.get("starts_at", ""))
+            start = _moment(p)
             try:
                 end_clock = datetime.strptime((p.get("ends") or "").strip(), "%H:%M").time()
             except ValueError:
-                raise services.MarketError(_("Please enter the end like 15:00.")) from None
+                raise services.MarketError(_("Please choose until when.")) from None
             end = start.replace(hour=end_clock.hour, minute=end_clock.minute)
-            hourly.add_weekly_free_times(member, offer, start, end, int(p.get("weeks") or 1))
+            hourly.add_weekly_free_times(member, offer, start, end, _weeks(p))
         elif action == "free_time_remove":
             from . import hourly
             from .models import FreeTime
@@ -813,7 +851,36 @@ def unit_work_action(request, slug, action):
         messages.error(request, str(e))
     else:
         messages.success(request, done or _("Done."))
-    return redirect("market:work", slug=unit.slug)
+    return _back(request, unit)
+
+
+# --- "Enter my hours" (P15.T34): the same answers as on the Work page, and only these. A helper may give them for
+# --- somebody who agreed to it (docs/05 section 1): they write hours down, and others say whether they are right.
+
+
+@assist_allowed("hours_entry")
+@login_required
+@require_POST
+def enter_work(request, slug, action):
+    if action not in ("hours", "performed", "no_show", "deliver_service_input"):
+        raise Http404
+    return unit_work_action(request, slug, action)
+
+
+@assist_allowed("hours_entry")
+@login_required
+@require_POST
+def enter_job(request, pk, action):
+    if action not in ("done", "no_show"):
+        raise Http404
+    return job_action(request, pk, action)
+
+
+def _weeks(p) -> int:
+    try:
+        return int(p.get("weeks") or 1)
+    except ValueError:
+        raise services.MarketError(_("Please write the number of weeks, for example 4.")) from None
 
 
 def _thing_action(unit, member, action, pk):

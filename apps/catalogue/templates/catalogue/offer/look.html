@@ -20,7 +20,7 @@
 </dl>
 <form method="post" novalidate>{% csrf_token %}
 {% if verified %}
-  {% if new_place %}<h2 class="h4">{% translate "Two last questions" %}</h2>{% ask form.licence css="middle" needed=True %}{% ask form.insured css="choices-2" %}{% endif %}
+  {% if new_place %}<h2 class="h4">{% translate "Two last questions" %}</h2>{% ask form.licence css="middle" needed=True %}{% ask form.insured css="choices-yes-no" %}{% endif %}
   <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit"{% if problems %} disabled{% endif %}>{% translate "Publish" %}</button></p>
 {% else %}
   <div class="tip">{% icon "lock" %}<div><p><b>{% translate "Only you can see this." %}</b> {% translate "You can publish it as soon as you are a member. We keep it for you, and we write to you when it is time." %}</p><p><a href="{% url 'members:join_next' %}">{% translate "What is still missing?" %}</a></p></div></div>

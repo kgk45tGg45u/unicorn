@@ -1,0 +1,14 @@
+{% load i18n ui_tags %}<section class="card hours-card" id="{{ r.key }}"><div class="card-body">
+  <h2 class="h4">{{ r.title }}</h2>
+  <p class="text-muted">{{ r.line }}</p>
+  <form method="post" action="{{ r.url }}">{% csrf_token %}{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}{% for name, value in r.send.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+  {% if r.question %}<fieldset class="ask"><legend class="form-label">{{ r.question }}</legend>{% if r.hint %}<div class="form-text">{{ r.hint }}</div>{% endif %}
+    {% how_long r.key r.minutes %}</fieldset>{% elif r.hint %}<p>{{ r.hint }}</p>{% endif %}
+  {% if r.day %}<div class="ask"><label class="form-label" for="{{ r.key }}-day">{% translate "On which day?" %}</label><input class="form-control middle" type="date" name="date" id="{{ r.key }}-day" value="{{ r.day }}" max="{% now 'Y-m-d' %}"></div>{% endif %}
+  {% if r.made %}<fieldset class="ask"><legend class="form-label">{% translate "Are they finished?" %}</legend><div class="choices choices-yes-no">
+    <label class="choice" for="{{ r.key }}-no"><input class="form-check-input" type="radio" name="finished" value="no" id="{{ r.key }}-no"><span><b>{% translate "Not yet" %}</b></span></label>
+    <label class="choice" for="{{ r.key }}-yes"><input class="form-check-input" type="radio" name="finished" value="yes" id="{{ r.key }}-yes"><span><b>{% translate "Yes" %}</b></span></label></div></fieldset>
+  <div class="ask" data-show-if="finished=yes"><label class="form-label" for="{{ r.key }}-made">{% translate "How many did you make?" %}</label><input class="form-control short" type="text" inputmode="decimal" name="quantity_done" id="{{ r.key }}-made" value="{{ r.made }}"></div>{% endif %}
+  <p class="mb-0"><button class="btn btn-primary" type="submit">{{ r.button }}<span class="visually-hidden">: {{ r.title }}</span></button></p></form>
+  {% if r.others %}<div class="other-answers">{% for words, url, send in r.others %}<form method="post" action="{{ url }}">{% csrf_token %}{% if back %}<input type="hidden" name="back" value="{{ back }}">{% endif %}{% for name, value in send.items %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}<button class="btn btn-sm btn-outline-secondary" type="submit">{{ words }}</button></form>{% endfor %}</div>{% endif %}
+</div></section>

@@ -10,7 +10,7 @@ def for_me(member):
     from .views import my_bodies
 
     for row in my_bodies(member)["waiting"]:
-        yield Waiting(row["text"], row["url"], _("Read it and answer."), DECIDE, "people")
+        yield Waiting(row["text"], row["url"], _("Read it and answer."), DECIDE, "people", do=_("Answer"))
 
 
 def register():

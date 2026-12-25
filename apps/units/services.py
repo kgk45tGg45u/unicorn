@@ -506,10 +506,13 @@ def _slug_for(name):
 RESERVED_SLUGS = {"open", "requests", "decisions", "me", "hours", "people"}
 
 
-def works_in(member) -> list:
-    """The units a member works in now, without the coordination unit and those that are over."""
+def works_in(member, ending=False) -> list:
+    """The units a member works in now, without the coordination unit and those that are over.
+
+    `ending`: also those that are closing. They take nothing new, but they still finish what was ordered."""
+    over = ["closed", "merged"] if ending else ["closing", "closed", "merged"]
     rows = member.unit_memberships.filter(left_at__isnull=True).exclude(unit__kind="coordination")
-    rows = rows.exclude(unit__status__in=["closing", "closed", "merged"]).select_related("unit")
+    rows = rows.exclude(unit__status__in=over).select_related("unit")
     return [m.unit for m in rows.order_by("unit__name")]
 
 
@@ -1165,8 +1168,17 @@ def _tell_not_confirmed(entry, ticket):
 # --- Approving and paying hours (HF-20) ---
 
 
+def today():
+    return timezone.now().astimezone(BERLIN).date()
+
+
+def works_alone(unit) -> bool:
+    """Whether one person works here, so that no colleague can look at their hours."""
+    return workers(unit).count() == 1
+
+
 def _approved_by_system(unit) -> bool:
-    return unit.kind == "coordination" or workers(unit).count() == 1
+    return unit.kind == "coordination" or works_alone(unit)
 
 
 def _approvals_needed(entry, approvals) -> bool:

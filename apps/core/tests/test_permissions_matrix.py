@@ -91,6 +91,8 @@ MATRIX = {
     "market:job_action": MEMBER,
     "market:my_order_action": MEMBER,
     "market:work_action": MEMBER,
+    "market:enter_work": MEMBER,
+    "market:enter_job": MEMBER,
     "market:sell": MEMBER,
     # --- tickets, votes, tasks
     "tickets:flag": MEMBER,

@@ -71,7 +71,7 @@ The ticket records everything (docs/05, section 9).
 
 ## 3. Hours: recording, approving, paying
 
-**Where hours come from (owner, 2026-12-20).** Hours come from what was ordered, and are recorded when that work is done: a booked service (when the customer confirms it), an ordered product or an input another unit asked for (per production order, on the unit's Work page), a delivery, governance work. **Hours are typed in by hand only where nobody buys the work:** in a `social` unit (free for its users, paid from the flat tax) and in a **plan project** (a unit the running yearly plan names for an investment, up to the plan's hours for it). Learning will count later (plan/phase_16 L19).
+**Where hours come from (owner, 2026-12-20).** Hours come from what was ordered, and are recorded when that work is done: a booked service (when the customer confirms it), an ordered product or an input another unit asked for (per production order), a delivery, governance work. **Hours are typed in by hand only where nobody buys the work:** in a `social` unit (free for its users, paid from the flat tax) and in a **plan project** (a unit the running yearly plan names for an investment, up to the plan's hours for it). Learning will count later (plan/phase_16 L19).
 
 **Checking hand-typed hours.** With two or more workers, the council approves them (HF-20). A person working alone may name the member they served, who confirms; if nobody in Unicorn was served, or that member does not answer within 48 hours (`economy.services.customer_confirm_hours`), an `hours_check` ticket draws **2 random members** whose postcode starts like the unit's, or anyone when too few live there or a seat times out. Both must say yes to pay the hours. **One no is final** (owner, 2026-12-25): no panel of 12 is called for a few hours of work. The worker is told why and may send the hours again with a better description, and anyone may start a petition for a vote of all members. A checker who never answered has not said no: when only silence is left, a panel looks at the hours.
 
@@ -82,6 +82,8 @@ The ticket records everything (docs/05, section 9).
 - **a note.**
 
 Hours of performed bookings are created automatically when the customer confirms the service (section 4).
+
+**One page asks for them all (P15.T34).** "Enter my hours" lists everything of the member that waits for its hours, in all their units, the oldest first, each with one question and one button: a job that has begun ("How long did it take?", with the hours agreed as a first answer), a session ("Did it take place?"; it counts with its planned length), a batch ("How long did you work on it?" and "Are they finished?", written down together or not at all), work another unit asked for, a stopped timer, and work in a social unit or a plan project. A batch that was finished without hours keeps asking for 14 days, also on the home page. The page adds no other way to enter hours: every answer goes through the rules above. The unit's Work page shows the same questions for the whole unit, and otherwise only what there is to do. A helper with the consent for hours (docs/05 section 1) may give these answers for a member; the entry shows who typed it in.
 
 **Approving** (HF-20):
 

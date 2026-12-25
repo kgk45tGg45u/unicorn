@@ -65,7 +65,8 @@ class HoursMinutes(forms.Widget):
         steps = list(range(0, 60, self.step))
         if minutes not in steps:
             steps = sorted([*steps, minutes])
-        context.update({"name": name, "hours": hours, "minutes": minutes, "steps": steps})
+        key = (attrs or {}).get("id") or f"id_{name}"
+        context.update({"name": name, "key": key, "hours": hours, "minutes": minutes, "steps": steps})
         return context
 
     def value_from_datadict(self, data, files, name):
@@ -103,3 +104,9 @@ class DurationField(forms.IntegerField):
             raise forms.ValidationError(_("Please say how long, in hours and minutes."))
         if value > self.most:
             raise forms.ValidationError(_("That is too long. Please look at the hours again."))
+
+
+def read_duration(data, name="time", least=1, most=24 * 60):
+    """The minutes that were typed into `HoursMinutes` fields, or None if nothing was. Raises ValidationError."""
+    field = DurationField(least=least, most=most, required=False)
+    return field.clean(field.widget.value_from_datadict(data, {}, name))

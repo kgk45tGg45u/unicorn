@@ -21,6 +21,7 @@ class Waiting:
     kind: str = WORK
     icon: str = "next"
     until: datetime | None = None  # the last moment, if there is one: these come first
+    do: str = ""  # the word on the row's button: "Answer", "Enter hours", "Vote"
 
 
 @dataclass
