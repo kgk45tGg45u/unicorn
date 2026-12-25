@@ -13,6 +13,7 @@ from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 
 from apps.catalogue import services as catalogue
 from apps.core import audit
@@ -525,6 +526,54 @@ def no_show_job(job, provider) -> Job:
             job.save(update_fields=["provider", "hours_entry"])
         give_back_service_inputs(job=job)
         return job
+
+
+def release_jobs(unit) -> int:
+    """A unit was paused: jobs that have not started are cancelled, their UNIQ released and the customers told."""
+    count = 0
+    with transaction.atomic():
+        for job in Job.objects.filter(offer__unit=unit, status__in=["asked", "proposed", "booked"]):
+            job = _lock(job)
+            if job.status not in ("asked", "proposed", "booked"):
+                continue
+            if job.status == "booked" and job.starts_at <= timezone.now():
+                continue  # it has started: it is finished and paid as agreed
+            job.status = "cancelled"
+            job.save(update_fields=["status"])
+            _release(job, _("The unit was paused"))
+            give_back_service_inputs(job=job)
+            audit.record("system", "job.released", job, unit=unit.pk)
+            _tell_customer(
+                job,
+                _(
+                    "Your %(item)s with %(unit)s was cancelled: the unit was paused while members review it. Your UNIQ "
+                    "are free again."
+                )
+                % _words(job),
+            )
+            count += 1
+    return count
+
+
+if release_jobs not in unit_services.PAUSE_HOOKS:
+    unit_services.PAUSE_HOOKS.append(release_jobs)
+
+
+def close_check(unit) -> list:
+    """Jobs that are still asked for or agreed stop a unit from closing."""
+    n = Job.objects.filter(offer__unit=unit, status__in=["asked", "proposed", "booked"]).count()
+    if not n:
+        return []
+    text = ngettext(
+        "%(n)s job is still asked for or agreed. Finish or cancel it first.",
+        "%(n)s jobs are still asked for or agreed. Finish or cancel them first.",
+        n,
+    )
+    return [text % {"n": n}]
+
+
+if close_check not in unit_services.CLOSE_CHECKS:
+    unit_services.CLOSE_CHECKS.append(close_check)
 
 
 def customer_actions(job) -> set:

@@ -222,3 +222,36 @@ def test_the_pages_of_a_job(client):
     assert job.status == "confirmed"
     r = client.post(reverse("market:review_job", args=[job.pk]), {"stars": "5", "text": "Spotless"})
     assert r.status_code == 302 and job.review.stars == 5
+
+
+# --- A unit is paused or closed (found while working on P15.T29) ---
+
+
+def test_a_paused_unit_releases_its_jobs_and_tells_the_customers():
+    from apps.tickets.models import Notification
+    from apps.units import services as units
+
+    w = Cleaning()
+    c = w.customer(30)
+    asked = hourly.ask_job(c, w.offer, 120)
+    agreed = hourly.accept_job(hourly.ask_job(c, w.offer, 120), w.provider, start_in(48))
+    running = hourly.accept_job(hourly.ask_job(c, w.offer, 120), w.provider, start_in(24))
+    Job.objects.filter(pk=running.pk).update(starts_at=timezone.now() - timedelta(hours=1))
+    units.pause_unit(w.unit, "a panel looked at it")
+    for job in (asked, agreed, running):
+        job.refresh_from_db()
+    assert (asked.status, agreed.status, running.status) == ("cancelled", "cancelled", "booked")
+    assert available(c) == D("27.5000")  # only the job that has started is still held
+    assert not agreed.input_requests.exclude(status="cancelled").exists()
+    assert Notification.objects.filter(member=c, text__contains="was cancelled").count() == 2
+
+
+def test_agreed_jobs_stop_a_unit_from_closing():
+    from apps.units import services as units
+
+    w = Cleaning()
+    job = hourly.ask_job(w.customer(), w.offer, 120)
+    [reason] = units.close_unit(w.unit, "moving away", member=w.provider)
+    assert "1 job is still asked for" in reason
+    hourly.decline_job(job, w.provider)
+    assert units.close_unit(w.unit, "moving away", member=w.provider) == []

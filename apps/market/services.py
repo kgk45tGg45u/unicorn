@@ -1885,7 +1885,14 @@ def release_unit_orders(unit):
             _give_seat_back(booking)
             if booking.hold_id:
                 ledger.release_hold(booking.hold, _("The unit was paused"))
+            if not booking.slot.bookings.filter(status="booked").exists():
+                give_back_service_inputs(slot=booking.slot)
             audit.record("system", "booking.released", booking, unit=unit.pk)
+            unit_services._notify(
+                booking.customer,
+                _("Your booking with %(unit)s was cancelled") % {"unit": unit.name},
+                _("The unit was paused while members review it. Your UNIQ are free again."),
+            )
 
 
 if release_unit_orders not in unit_services.PAUSE_HOOKS:
