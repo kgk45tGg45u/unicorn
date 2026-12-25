@@ -191,6 +191,9 @@ class InputRequest(models.Model):
     slot = models.ForeignKey(
         "market.ServiceSlot", null=True, blank=True, on_delete=models.PROTECT, related_name="input_requests"
     )
+    supply = models.ForeignKey(
+        "market.RunningSupply", null=True, blank=True, on_delete=models.PROTECT, related_name="requests"
+    )  # a thing that lasts, or is needed every month or year: it serves many jobs, not one (P15.T29)
     offer_input = models.ForeignKey(
         "catalogue.OfferInput", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
@@ -224,8 +227,8 @@ class InputRequest(models.Model):
 
     @property
     def consumer_offer(self):
-        """The offer whose work needs this input: a production order's, a job's or a session's."""
-        owner = self.production_order or self.job or self.slot
+        """The offer whose work needs this input: a production order's, a job's, a session's or a thing in use's."""
+        owner = self.production_order or self.job or self.slot or self.supply
         return owner.offer if owner is not None else None
 
     @property
@@ -237,6 +240,56 @@ class InputRequest(models.Model):
     def for_a_service(self):
         """An input that a service unit does (some hours of its work), not a product from a batch."""
         return self.source == "unicorn" and self.supplier_offer_id and self.child_production_order_id is None
+
+    @property
+    def on_its_way(self):
+        """Handed over already, or the trade fund was already asked to buy it: too late to give it back."""
+        if self.status in ("delivered", "received"):
+            return True
+        return self.purchase_need_id is not None and self.purchase_need.status in ("requested", "covered")
+
+    @property
+    def arrived(self):
+        """In the unit's hands. A bought thing arrives when the unit confirms the trade fund's delivery."""
+        if self.source == "buy_outside":
+            return self.purchase_need_id is not None and self.purchase_need.status == "covered"
+        return self.status == "received"
+
+
+class RunningSupply(models.Model):
+    """A needed thing in use (owner, 2026-12-25, P15.T29; docs/04 section 5): it lasts for several jobs until it is
+    finished, or it is needed once a month or once a year. One serves all the work of its unit that needs it."""
+
+    RHYTHMS = [
+        ("lasting", _("lasts until it is finished")),
+        ("month", _("for one month")),
+        ("year", _("for one year")),
+    ]
+    STATUSES = [("in_use", _("in use")), ("finished", _("finished")), ("cancelled", _("cancelled"))]
+
+    unit = models.ForeignKey("units.Unit", on_delete=models.PROTECT, related_name="things_in_use")
+    item = models.ForeignKey("catalogue.Item", on_delete=models.PROTECT, related_name="+")
+    offer = models.ForeignKey("catalogue.Offer", on_delete=models.PROTECT, related_name="+")  # whose work asked first
+    rhythm = models.CharField(max_length=8, choices=RHYTHMS)
+    quantity = models.DecimalField(max_digits=14, decimal_places=4, default=0)
+    starts_on = models.DateField()
+    ends_on = models.DateField(null=True, blank=True)  # empty: it ends when somebody says it is finished
+    used_share = models.DecimalField(max_digits=12, decimal_places=6, default=0)  # 1 = as much work as was expected
+    status = models.CharField(max_length=10, choices=STATUSES, default="in_use")
+    finished_at = models.DateTimeField(null=True, blank=True)
+    broke = models.BooleanField(default=False)  # broken or lost: says nothing about how long one lasts
+    told_at = models.DateTimeField(null=True, blank=True)  # the real work was compared, and the unit was told
+    # What the expected work must be multiplied by to fit the real work; empty when nothing waits for an answer.
+    real_factor = models.DecimalField(max_digits=12, decimal_places=6, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["starts_on", "id"]
+        verbose_name_plural = "running supplies"
+        indexes = [models.Index(fields=["unit", "item", "rhythm", "status"])]
+
+    def __str__(self):
+        return f"{self.item.name} in use by {self.unit.name} ({self.rhythm}, {self.status})"
 
 
 class StockLot(models.Model):

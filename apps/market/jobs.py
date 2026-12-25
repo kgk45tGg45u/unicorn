@@ -69,6 +69,14 @@ def plausibility(payload):
     measure.run_plausibility(month)
 
 
+@job("market.supplies")
+def things_in_use(payload):
+    """Daily. Safe to run twice: a month or year that was ended is not ended again."""
+    from . import supplies
+
+    supplies.close_ended()
+
+
 @job("market.demand_signals")
 def demand_signals(payload):
     """Monthly (queued daily): the signal of the last full month. Safe to run twice: one row per offer and month."""

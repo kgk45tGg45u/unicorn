@@ -181,6 +181,14 @@ class OfferInput(models.Model):
         ("buy_outside", _("Buy it from outside")),
     ]
 
+    # How often a new one is needed (owner, 2026-12-25, P15.T29). Empty: every time.
+    RHYTHMS = [
+        ("", _("every time")),
+        ("lasting", _("one lasts for several, until it is finished")),
+        ("month", _("once a month")),
+        ("year", _("once a year")),
+    ]
+
     offer = models.ForeignKey(Offer, on_delete=models.CASCADE, related_name="inputs")
     item = models.ForeignKey(Item, on_delete=models.PROTECT, related_name="used_as_input")
     quantity_per_batch = models.DecimalField(max_digits=14, decimal_places=4)
@@ -191,12 +199,44 @@ class OfferInput(models.Model):
     provided_by = models.ForeignKey("members.Member", null=True, blank=True, on_delete=models.PROTECT, related_name="+")
     note = models.CharField(max_length=200, blank=True)
     per_job = models.BooleanField(default=False)  # a job's input needed once per job, not for each hour (P15.T22)
+    rhythm = models.CharField(max_length=8, choices=RHYTHMS, blank=True, default="")
+    # What the quantity is for, counted in jobs, hours, sessions or batches (`counted_in`): as many as one lasts, or
+    # as many as the provider expects in the month or year, over all the work that uses it.
+    lasts_for = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
 
     class Meta:
         ordering = ["id"]
 
     def __str__(self):
         return f"{self.quantity_per_batch} {self.item.name} for {self.offer}"
+
+    @property
+    def counted_in(self) -> str:
+        """What the work of this row is counted in: "job", "hour", "session" or "batch"."""
+        if self.offer.is_job:
+            return "job" if self.per_job else "hour"
+        return "session" if self.offer.is_service else "batch"
+
+    @property
+    def how_often(self) -> str:
+        from .words import how_often
+
+        return how_often(self)
+
+    @property
+    def quantity_per_use(self):
+        """What one job, hour, session or batch uses up: the whole quantity, or its share of a thing that lasts.
+
+        The share comes from the recipe alone, never from how many people order (HF-3).
+        """
+        if not self.rhythm:
+            return self.quantity_per_batch
+        return self.quantity_per_batch / self.lasts_for if self.lasts_for else self.quantity_per_batch
+
+    @property
+    def euro_per_use(self):
+        """The euros of one job, hour, session or batch. The trade fund pays them; they never become UNIQ (HF-4)."""
+        return self.quantity_per_use * (self.euro_price_estimate or 0) if self.source == "buy_outside" else 0
 
 
 class OfferTool(models.Model):

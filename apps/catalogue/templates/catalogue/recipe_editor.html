@@ -23,10 +23,15 @@
 <ul class="list-group mb-3">
 {% for r in inputs %}
   <li class="list-group-item d-flex justify-content-between align-items-start">
-    <span>{{ r.quantity_per_batch|floatformat:"-4" }} {{ r.item.uom.name }} {{ r.item.name }}{% if offer.is_job %} {% if r.per_job %}{% translate "once per job" %}{% else %}{% translate "for each hour" %}{% endif %}{% endif %} · {{ r.get_source_display }}
+    <span>{{ r.quantity_per_batch|floatformat:"-4" }} {{ r.item.uom.name }} {{ r.item.name }} · {{ r.how_often }} · {{ r.get_source_display }}
       {% if r.source == "buy_outside" %}· €{{ r.euro_price_estimate|floatformat:"-4" }} {% translate "each" %}{% endif %}
       {% if r.source == "own_free" and r.provided_by %}· {{ r.provided_by.display_name }}
-        {% if r.provided_by == request.member %}<form method="post" action="{% url 'catalogue:confirm_free' r.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary">{% translate "I still provide it" %}</button></form>{% endif %}{% endif %}</span>
+        {% if r.provided_by == request.member %}<form method="post" action="{% url 'catalogue:confirm_free' r.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary">{% translate "I still provide it" %}</button></form>{% endif %}{% endif %}
+      {% if r.rhythm %}<form method="post" action="{% url 'catalogue:change_input' r.pk %}" class="d-flex flex-wrap gap-2 align-items-center mt-2">{% csrf_token %}
+        <label class="small" for="lf-{{ r.pk }}">{% if r.rhythm == "lasting" %}{% translate "One lasts for about" %}{% elif r.rhythm == "month" %}{% translate "Work with it in a month, about" %}{% else %}{% translate "Work with it in a year, about" %}{% endif %}</label>
+        <input class="form-control form-control-sm w-auto" id="lf-{{ r.pk }}" name="lasts_for" inputmode="decimal" size="6" value="{{ r.lasts_for|floatformat:"-2u" }}">
+        <span class="small">{% if r.counted_in == "job" %}{% translate "jobs" %}{% elif r.counted_in == "hour" %}{% translate "hours of work" %}{% elif r.counted_in == "session" %}{% translate "sessions" %}{% else %}{% translate "batches" %}{% endif %}</span>
+        <button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Change" %}</button></form>{% endif %}</span>
     {% if r.pk in switchable %}<form method="post" action="{% url 'catalogue:switch_input' r.pk %}" class="me-2">{% csrf_token %}<button class="btn btn-sm btn-outline-primary">{% translate "Now made in Unicorn: switch" %}</button></form>{% endif %}
     <form method="post" action="{% url 'catalogue:remove_row' offer.pk 'input' r.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-danger">{% translate "Remove" %}</button></form>
   </li>
@@ -40,6 +45,16 @@
   <div class="col-6 col-md-2"><label class="form-label" for="in-q">{% translate "How much?" %}</label><input class="form-control" id="in-q" name="quantity" inputmode="decimal" required></div>
   {% if offer.is_job %}<div class="col-6 col-md-2"><label class="form-label" for="in-per">{% translate "Needed" %}</label><select class="form-select" id="in-per" name="per"><option value="job">{% translate "once per job" %}</option><option value="hour">{% translate "for each hour" %}</option></select></div>{% endif %}
   <div class="col-6 col-md-2"><label class="form-label" for="in-uom">{% translate "Measured in" %}</label><select class="form-select" id="in-uom" name="uom">{% for u in uoms %}<option value="{{ u.code }}">{{ u.name }}</option>{% endfor %}</select></div>
+  <div class="col-12 col-md-4"><label class="form-label" for="in-often">{% translate "How often do you need a new one?" %}</label>
+    <select class="form-select" id="in-often" name="rhythm" aria-describedby="in-often-hint">
+      <option value="">{% translate "every time" %}</option>
+      <option value="lasting">{% translate "one lasts for several, until it is finished" %}</option>
+      <option value="month">{% translate "once a month" %}</option>
+      <option value="year">{% translate "once a year" %}</option></select>
+    <div class="form-text" id="in-often-hint">{% translate "For example: a bin bag every time, a brush lasts for several, a program is paid every month, an insurance every year." %}</div></div>
+  <div class="col-12 col-md-4"><label class="form-label" for="in-lasts">{% translate "If not every time: for how much work?" %}</label>
+    <input class="form-control" id="in-lasts" name="lasts_for" inputmode="decimal" aria-describedby="in-lasts-hint">
+    <div class="form-text" id="in-lasts-hint">{% translate "Your best guess. For example 20, if a brush lasts for about 20 jobs, or if you expect about 20 jobs in a month. Count all your work that uses it. The real use corrects the number later." %}</div></div>
   <div class="col-12 col-md-4"><span class="form-label d-block">{% translate "Where does it come from?" %}</span>
     <div class="form-check"><input class="form-check-input" type="radio" name="source" id="s1" value="unicorn" checked><label class="form-check-label" for="s1">{% translate "Made in Unicorn (by another unit)" %}</label></div>
     <div class="form-check"><input class="form-check-input" type="radio" name="source" id="s2" value="own_free"><label class="form-check-label" for="s2">{% translate "I provide it free" %}</label></div>

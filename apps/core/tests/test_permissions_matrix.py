@@ -75,6 +75,7 @@ MATRIX = {
     "catalogue:add_tool": MEMBER,
     "catalogue:remove_row": MEMBER,
     "catalogue:publish": MEMBER,
+    "catalogue:change_input": MEMBER,
     "catalogue:switch_input": MEMBER,
     "catalogue:confirm_free": MEMBER,
     "market:wait": MEMBER,

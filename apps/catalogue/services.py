@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from datetime import timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
@@ -197,6 +197,8 @@ def validate_recipe(offer) -> list[str]:
     workers = {w.member_id for w in unit_services.workers(offer.unit)}
     for r in offer.inputs.select_related("item", "preferred_supplier"):
         name = r.item.name
+        if r.rhythm and not (r.lasts_for and r.lasts_for > 0):
+            problems.append(_rhythm_question(r.rhythm) % {"item": name})
         if r.source == "unicorn":
             if r.item.status == "placeholder":
                 problems.append(
@@ -235,8 +237,37 @@ def _need_editor(member, offer):
         raise CatalogueError(_("This offer is retired."))
 
 
-def add_input(member, offer, name, uom, quantity, source, **extra):
-    """Add an input. A name that no item has yet becomes a placeholder (docs/04 section 9)."""
+def _rhythm_question(rhythm):
+    if rhythm == "lasting":
+        return _("Please say for how much work one %(item)s lasts.")
+    if rhythm == "month":
+        return _("Please say how much work with %(item)s you expect in a month.")
+    return _("Please say how much work with %(item)s you expect in a year.")
+
+
+def _checked_rhythm(source, name, rhythm, lasts_for):
+    """The rhythm of a needed thing and the work it is for (P15.T29). Something provided free costs nothing, so it
+    needs neither."""
+    rhythm = rhythm or ""
+    if rhythm not in dict(OfferInput.RHYTHMS):
+        raise CatalogueError(_("Please choose how often it is needed."))
+    if source == "own_free" or not rhythm:
+        return "", None
+    try:
+        lasts_for = Decimal(str(lasts_for)).quantize(Decimal("0.01"))
+        fine = 0 < lasts_for < 10**9
+    except (InvalidOperation, TypeError):  # not a number
+        fine = False
+    if not fine:
+        raise CatalogueError(_rhythm_question(rhythm) % {"item": name})
+    return rhythm, lasts_for
+
+
+def add_input(member, offer, name, uom, quantity, source, rhythm="", lasts_for=None, **extra):
+    """Add an input. A name that no item has yet becomes a placeholder (docs/04 section 9).
+
+    `rhythm` and `lasts_for`: a thing that lasts for several jobs, or is needed once a month or a year (P15.T29).
+    """
     _need_editor(member, offer)
     item = Item.objects.filter(name__iexact=name.strip(), uom_id=getattr(uom, "pk", uom)).first()
     if item is None:
@@ -247,12 +278,69 @@ def add_input(member, offer, name, uom, quantity, source, **extra):
         raise CatalogueError(_("Please choose where the input comes from."))
     if extra.get("per_job") and not offer.is_job:
         raise CatalogueError(_("Only a job by the hour has inputs needed once per job."))
+    rhythm, lasts_for = _checked_rhythm(source, item.name, rhythm, lasts_for)
     from django.utils import timezone
 
-    row = OfferInput.objects.create(offer=offer, item=item, quantity_per_batch=quantity, source=source, **extra)
+    row = OfferInput.objects.create(
+        offer=offer,
+        item=item,
+        quantity_per_batch=quantity,
+        source=source,
+        rhythm=rhythm,
+        lasts_for=lasts_for,
+        **extra,
+    )
     Item.objects.filter(pk=item.pk).update(last_used_at=timezone.now())
-    audit.record(member.number, "offer.input_added", offer, item=item.pk, source=source)
+    audit.record(member.number, "offer.input_added", offer, item=item.pk, source=source, rhythm=rhythm)
     return row
+
+
+def update_input(member, row, quantity=None, euro_price_estimate=None, lasts_for=None):
+    """Change the numbers of a needed thing: how much, its price outside, and the work it is for."""
+    _need_editor(member, row.offer)
+    changed = []
+    for name, value in (("quantity_per_batch", quantity), ("euro_price_estimate", euro_price_estimate)):
+        if value is None:
+            continue
+        try:
+            value = Decimal(str(value))
+            fine = 0 < value < 10**9
+        except InvalidOperation:
+            raise CatalogueError(_("Please check the numbers.")) from None
+        if not fine:
+            raise CatalogueError(_("The quantity and the price must be above zero."))
+        setattr(row, name, value)
+        changed.append(name)
+    if lasts_for is not None and row.rhythm:
+        row.lasts_for = _checked_rhythm(row.source, row.item.name, row.rhythm, lasts_for)[1]
+        changed.append("lasts_for")
+    if changed:
+        row.save(update_fields=changed)
+        audit.record(member.number, "offer.input_changed", row.offer, item=row.item_id, fields=changed)
+        if row.offer.status == "active":
+            request_recompute()
+    return row
+
+
+def correct_lasts_for(unit, item, rhythm, factor, actor_ref) -> int:
+    """The real use of a thing corrects how much work the unit's recipes expect from it (owner, 2026-12-25).
+
+    Every recipe of the unit that needs it moves by the same `factor`, so that their shares still add up to one thing.
+    """
+    count = 0
+    for row in OfferInput.objects.filter(offer__unit=unit, item=item, rhythm=rhythm, lasts_for__isnull=False):
+        before = row.lasts_for
+        row.lasts_for = max(Decimal("0.01"), (before * factor).quantize(Decimal("0.01")))
+        if row.lasts_for == before:
+            continue
+        row.save(update_fields=["lasts_for"])
+        audit.record(
+            actor_ref, "offer.input_corrected", row.offer, item=item.pk, before=str(before), after=str(row.lasts_for)
+        )
+        count += 1
+    if count:
+        request_recompute()
+    return count
 
 
 def remove_input(member, row):
@@ -280,9 +368,12 @@ def remove_tool(member, row):
 
 
 def _euros_per_batch(offer):
-    total = sum(
-        (r.quantity_per_batch * r.euro_price_estimate for r in offer.inputs.filter(source="buy_outside")), Decimal(0)
-    )
+    """The euros of one batch for the plan check, which counts them as the euros of a month (docs/12, P11.T02): a
+    monthly thing with its whole price, a yearly one with a twelfth, a lasting one with its share."""
+    total = Decimal(0)
+    for r in offer.inputs.filter(source="buy_outside"):
+        price = r.quantity_per_batch * (r.euro_price_estimate or 0)
+        total += {"month": price, "year": price / 12}.get(r.rhythm, r.euro_per_use)
     return total
 
 
@@ -545,9 +636,9 @@ def _offer_data(offer, hours, q):
         if offer.is_job and r.per_job:
             continue  # once per job: added after the solve (`value_per_job`), not to the value of an hour
         if r.source == "buy_outside":
-            m += float(r.quantity_per_batch * (r.euro_price_estimate or 0)) / q
+            m += float(r.euro_per_use) / q
         elif r.source == "unicorn":
-            inputs.append((r.item_id, float(r.quantity_per_batch), r.preferred_supplier_id))
+            inputs.append((r.item_id, float(r.quantity_per_use), r.preferred_supplier_id))
     return OfferData(offer.pk, offer.item_id, q, hours, d, m, inputs)
 
 
@@ -664,15 +755,15 @@ def _per_job(offer, results, weights):
         if not r.per_job:
             continue
         if r.source == "buy_outside":
-            euro += r.quantity_per_batch * (r.euro_price_estimate or 0)
+            euro += r.euro_per_use
         elif r.source == "unicorn":
             shares = {r.preferred_supplier_id: 1.0} if r.preferred_supplier_id else weights.get(r.item_id, {})
             for offer_id, share in shares.items():
                 res = results.get(offer_id)
                 if res is None or res.error:
                     continue
-                hours += r.quantity_per_batch * Decimal(str(res.total * share))
-                euro += r.quantity_per_batch * Decimal(str(res.euro * share))
+                hours += r.quantity_per_use * Decimal(str(res.total * share))
+                euro += r.quantity_per_use * Decimal(str(res.euro * share))
     return uniq(hours), uniq(euro)
 
 
@@ -701,9 +792,9 @@ def preview(offer) -> Preview:
         once = offer.is_job and r.per_job
         if r.source == "buy_outside":
             if once:
-                job_euro += r.quantity_per_batch * (r.euro_price_estimate or 0)
+                job_euro += r.euro_per_use
             else:
-                euro += r.quantity_per_batch * (r.euro_price_estimate or 0) / q
+                euro += r.euro_per_use / q
         elif r.source == "unicorn":
             if r.preferred_supplier_id:
                 suppliers = [r.preferred_supplier]
@@ -713,15 +804,18 @@ def preview(offer) -> Preview:
                 value = sum((s.value_total for s in suppliers), Decimal(0)) / len(suppliers)
                 eur = sum((s.euro_content for s in suppliers), Decimal(0)) / len(suppliers)
                 if once:
-                    job_hours += r.quantity_per_batch * value
-                    job_euro += r.quantity_per_batch * eur
+                    job_hours += r.quantity_per_use * value
+                    job_euro += r.quantity_per_use * eur
                 else:
-                    indirect += r.quantity_per_batch * value / q
-                    euro += r.quantity_per_batch * eur / q
+                    indirect += r.quantity_per_use * value / q
+                    euro += r.quantity_per_use * eur / q
     return Preview(direct, uniq(indirect), uniq(direct + indirect), uniq(euro), uniq(job_hours), uniq(job_euro))
 
 
 # --- Lead time ---
+
+# The market sets it (P15.T29): THING_IS_THERE_HOOK(row) -> whether a thing that lasts is already in the unit's hands.
+THING_IS_THERE_HOOK = None
 
 
 def lead_time_days(offer, _depth=0, _seen=None) -> int:
@@ -735,7 +829,9 @@ def lead_time_days(offer, _depth=0, _seen=None) -> int:
     seen.add(offer.pk)
     longest = 0
     outside = False
-    for r in offer.inputs.select_related("item", "preferred_supplier"):
+    for r in offer.inputs.select_related("item", "preferred_supplier", "offer__unit"):
+        if r.rhythm and THING_IS_THERE_HOOK is not None and THING_IS_THERE_HOOK(r):
+            continue
         if r.source == "buy_outside":
             outside = True
         elif r.source == "unicorn":

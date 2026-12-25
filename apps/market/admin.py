@@ -16,6 +16,7 @@ from .models import (
     ProductionOrder,
     PurchaseNeed,
     Review,
+    RunningSupply,
     Sale,
     SearchMiss,
     ServiceSlot,
@@ -50,6 +51,11 @@ class WeeklyPlanAdmin(ReadOnlyAdmin):
 @admin.register(InputRequest)
 class InputRequestAdmin(ReadOnlyAdmin):
     list_display = ("id", "production_order", "item", "quantity", "source", "status", "due_date")
+
+
+@admin.register(RunningSupply)
+class RunningSupplyAdmin(ReadOnlyAdmin):
+    list_display = ("unit", "item", "rhythm", "starts_on", "ends_on", "used_share", "status")
 
 
 @admin.register(PurchaseNeed)

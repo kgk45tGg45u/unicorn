@@ -53,6 +53,28 @@
 {% endfor %}
 {% if not to_confirm and not to_deliver and not needs %}<p class="text-muted">{% translate "No inputs to handle." %}</p>{% endif %}
 
+{% if things or thing_questions %}
+<h2 class="h5 mt-4" id="things">{% translate "Things in use" %}</h2>
+<p class="small text-muted">{% translate "Things that last for several jobs, or that you need once a month or once a year. Unicorn asks for a new one when it is needed." %}</p>
+{% for s in thing_questions %}
+  <div class="alert alert-info"><strong>{{ s.item.name }}</strong>:
+    {% if s.rhythm == "month" %}{% blocktranslate with real=s.real_words expected=s.expected_words %}in the last months you really did about {{ real }} a month with it. The price counts with {{ expected }}.{% endblocktranslate %}{% else %}{% blocktranslate with real=s.real_words expected=s.expected_words %}you really did about {{ real }} in this year with it. The price counts with {{ expected }}.{% endblocktranslate %}{% endif %}
+    {% if can_edit %}<div class="d-flex flex-wrap gap-2 mt-2">
+      <form method="post" action="{% url 'market:work_action' unit.slug 'thing_real' %}">{% csrf_token %}<input type="hidden" name="id" value="{{ s.pk }}"><button class="btn btn-sm btn-primary" type="submit">{% blocktranslate with real=s.real_words %}Count with {{ real }}{% endblocktranslate %}</button></form>
+      <form method="post" action="{% url 'market:work_action' unit.slug 'thing_keep' %}">{% csrf_token %}<input type="hidden" name="id" value="{{ s.pk }}"><button class="btn btn-sm btn-outline-secondary" type="submit">{% blocktranslate with expected=s.expected_words %}Keep {{ expected }}{% endblocktranslate %}</button></form></div>{% endif %}</div>
+{% endfor %}
+{% for s in things %}
+  <div class="card mb-2"><div class="card-body py-2">
+    <strong>{{ s.item.name }}</strong>{% if s.quantity != 1 %} · {{ s.quantity|qty }} {{ s.item.uom.name }}{% endif %} · {% if s.rhythm == "lasting" %}{% translate "until it is finished" %}{% elif s.rhythm == "month" %}{% blocktranslate with m=s.starts_on|date:"F Y" %}for {{ m }}{% endblocktranslate %}{% else %}{% blocktranslate with d=s.ends_on|date:"j M Y" %}until {{ d }}{% endblocktranslate %}{% endif %}
+    {% if not s.arrived %}<span class="badge text-bg-secondary">{% translate "asked for, not here yet" %}</span>{% endif %}
+    {% if s.expected %}<div class="small text-muted">{% blocktranslate with n=s.done|qty work=s.expected_words %}Used for {{ n }} of about {{ work }}.{% endblocktranslate %}</div>{% endif %}
+    <div class="d-flex flex-wrap gap-2 mt-2">
+      {% if s.rhythm == "lasting" %}<form method="post" action="{% url 'market:work_action' unit.slug 'thing_finished' %}">{% csrf_token %}<input type="hidden" name="id" value="{{ s.pk }}"><button class="btn btn-sm btn-primary" type="submit">{% translate "It is finished" %}</button></form>{% endif %}
+      <form method="post" action="{% url 'market:work_action' unit.slug 'thing_broke' %}">{% csrf_token %}<input type="hidden" name="id" value="{{ s.pk }}"><button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "It broke or was lost" %}</button></form>
+    </div></div></div>
+{% endfor %}
+{% endif %}
+
 <h2 class="h5 mt-4">{% translate "Ready to hand over" %}</h2>
 {% for line in ready %}{% if not line.ship or line.ship.mode == "pickup" %}
   <div class="mb-2">{% blocktranslate with q=line.quantity|qty i=line.offer.item.name b=line.order.buyer.display_name %}{{ q }} × {{ i }} for {{ b }}{% endblocktranslate %}

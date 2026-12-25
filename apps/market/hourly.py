@@ -23,6 +23,7 @@ from apps.ledger import services as ledger
 from apps.rules.services import get_param
 from apps.units import services as unit_services
 
+from . import supplies
 from .models import Job
 from .services import (
     BERLIN,
@@ -411,6 +412,8 @@ def report_done(job, provider, real_minutes) -> Job:
         job.real_minutes, job.status, job.done_at = real_minutes, "done", timezone.now()
         job.save(update_fields=["provider", "real_minutes", "status", "done_at"])
         audit.record(provider.number, "job.done", job, real=real_minutes)
+        day = job.starts_at.astimezone(BERLIN).date()
+        supplies.count_use(job.offer, day, job=1, hour=Decimal(real_minutes) / 60)
         hours = get_param("economy.services.customer_confirm_hours")
         enqueue(
             "market.auto_confirm_job",

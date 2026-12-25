@@ -105,6 +105,7 @@ def duties(ctx, person):
     perform_sessions(ctx, person)
     confirm_sessions(ctx, person)
     make_batches(ctx, person)
+    look_at_things(ctx, person)
     confirm_received(ctx, person)
     council(ctx, person)
 
@@ -300,9 +301,20 @@ def make_offer(ctx, person, unit):
                 "direct_minutes_per_batch": minutes,
             }
         offer = catalogue.create_offer(member, unit, item, **fields)
-        for name, uom, quantity, euros in trade.inputs:
+        for name, uom, quantity, euros, *often in trade.inputs:
+            rhythm, lasts_for = often or ("", None)
+            if lasts_for and person.lazy:
+                lasts_for = rng.choice([lasts_for * 4, max(1, lasts_for // 4)])  # a guess the real use will correct
             catalogue.add_input(
-                member, offer, name, uom, D(str(quantity)), "buy_outside", euro_price_estimate=D(str(euros))
+                member,
+                offer,
+                name,
+                uom,
+                D(str(quantity)),
+                "buy_outside",
+                rhythm=rhythm,
+                lasts_for=lasts_for,
+                euro_price_estimate=D(str(euros)),
             )
         return offer
 
@@ -646,6 +658,50 @@ def batch_hours(ctx, person, po):
         % {"who": who(person), "h": minutes // 60, "m": minutes % 60, "item": offer.item.name, "day": day},
         what=_("record hours"),
     )
+
+
+def look_at_things(ctx, person):
+    """A worker says when a thing that lasts is finished or broken, and answers when the real work was different."""
+    from apps.market import supplies
+    from apps.units import services as units
+    from apps.units.models import Unit
+
+    member = person.member
+    for unit in Unit.objects.filter(pk__in=_unit_ids(member), things_in_use__isnull=False).distinct():
+        for thing in supplies.in_use(unit):
+            enough = D(ctx.rng.choice(["1.0", "0.7", "1.4"]))
+            if not thing.arrived or thing.rhythm != "lasting" or thing.used_share < enough:
+                continue
+            ctx.act(
+                person,
+                "thing_finished",
+                lambda thing=thing: supplies.finish(member, thing),
+                ok=_("%(who)s says that '%(item)s' of %(unit)s is finished after about %(done)s of %(work)s.")
+                % {
+                    "who": who(person),
+                    "item": thing.item.name,
+                    "unit": _unit_word(unit),
+                    "done": thing.done,
+                    "work": thing.expected_words,
+                },
+                what=_("say that a thing is finished"),
+            )
+        if not units.can_edit_unit(member, unit):
+            continue
+        for thing in supplies.questions(unit):
+            take = not person.lazy
+            ctx.act(
+                person,
+                "thing_answer",
+                lambda thing=thing, take=take: supplies.answer_real(member, thing, take=take),
+                ok=(
+                    _("%(who)s took the real number for '%(item)s' into the price.")
+                    if take
+                    else _("%(who)s kept the expected number for '%(item)s'.")
+                )
+                % {"who": who(person), "item": thing.item.name},
+                what=_("answer a question about real work"),
+            )
 
 
 def make_ahead(ctx, person, offer):

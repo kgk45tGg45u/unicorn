@@ -25,6 +25,8 @@ Words used in the app, the documents and the code. Code names are in `code font`
 | **Offer** | One unit's way of making an item: recipe, cycle, price. One row of the input-output table. | `catalogue.Offer` |
 | **Recipe** | An offer's inputs, tools and working time. | `OfferInput`, `OfferTool` |
 | **Input source** | Where an input comes from: `unicorn`, `own_free` ("I provide it free"), `buy_outside` ("buy it from capitalism"). | `OfferInput.source` |
+| **Rhythm** | How often a new input is needed: every time, when the last one is finished, once a month or once a year. | `OfferInput.rhythm`, `lasts_for` |
+| **Thing in use** | An input that serves many jobs, sessions or batches of a unit until it is finished or its month or year is over. | `market.RunningSupply` |
 | **Labour value / price** | The hours inside one unit of an item, direct and indirect. The only price in UNIQ. | `Offer.value_total` |
 | **Direct / indirect hours** | Hours worked on the item itself / hours inside its inputs and tools. | `value_direct`, `value_indirect` |
 | **Euro content** | The euros of bought inputs and tools inside one unit of an item. Shown, never charged in UNIQ. | `Offer.euro_content` |
@@ -79,6 +81,8 @@ Words used in the app, the documents and the code. Code names are in `code font`
 | input | needed thing | |
 | made in Unicorn | another workplace makes it | |
 | own, free (`own_free`) | I have it | Provided free by a member. |
+| rhythm: lasting, month, year | one lasts for several · once a month · once a year | "One lasts for about 20 jobs." |
+| thing in use | thing in use | It serves several jobs, until it is finished. |
 | bought outside, bought from capitalism | bought in a shop | Paid with the shared euros, never with UNIQ. |
 | direct hours, indirect hours | direct work, indirect work | Direct work is done on the thing itself. Indirect work is inside the things it needs. |
 | euro content | bought in shops | |

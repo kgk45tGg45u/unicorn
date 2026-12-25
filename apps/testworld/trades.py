@@ -29,7 +29,9 @@ class Trade:
     setup: int = 0
     minutes_per_batch: int = 120
     shelf_life: int | None = None
-    inputs: tuple = field(default_factory=tuple)  # (name, unit of measure, quantity per batch, euros per unit)
+    # (name, unit of measure, quantity, euros each) needed every time; a thing that lasts, or that is needed once a
+    # month or a year, also says which and for how much work: (..., "lasting", 12)
+    inputs: tuple = field(default_factory=tuple)
     outside_price: int = 0  # euros, when sold to outside customers
 
 
@@ -136,6 +138,7 @@ SERVICES = [
         1,
         20,
         "customer",
+        inputs=(("Garden gloves", "pc", 1, 6.0, "lasting", 12),),
     ),
     Trade(
         "cleaning",
@@ -150,6 +153,7 @@ SERVICES = [
         1,
         20,
         "customer",
+        inputs=(("Bin bags", "pc", 2, 0.1), ("Mop", "pc", 1, 9.0, "lasting", 15)),
     ),
     Trade(
         "dog_walking",
@@ -200,6 +204,7 @@ SERVICES = [
         "Photography",
         "Portrait foto",
         60,
+        inputs=(("Insurance for the camera", "pc", 1, 60.0, "year", 80),),
     ),
     Trade(
         "translation",
@@ -228,6 +233,7 @@ SERVICES = [
         1,
         0,
         "online",
+        inputs=(("Web hosting", "pc", 1, 8.0, "month", 6),),
     ),
     Trade(
         "music_lessons",
@@ -358,7 +364,7 @@ PRODUCTS = [
         setup=30,
         minutes_per_batch=180,
         shelf_life=5,
-        inputs=(("Flour", "kg", 8, 1.2), ("Salt", "kg", 0.2, 0.6)),
+        inputs=(("Flour", "kg", 8, 1.2), ("Salt", "kg", 0.2, 0.6), ("Baking tray", "pc", 2, 12.0, "lasting", 40)),
         outside_price=6,
     ),
     Trade(

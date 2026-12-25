@@ -158,7 +158,7 @@ def check_offer(offer, month: date):
 
     # inputs against output
     worst = Decimal("0")
-    for row in offer.inputs.filter(source="unicorn"):
+    for row in offer.inputs.filter(source="unicorn", rhythm=""):  # a thing that lasts is checked in `supplies`
         expected = row.quantity_per_batch / (offer.batch_size or 1) * units
         got = InputRequest.objects.filter(
             production_order__offer=offer,

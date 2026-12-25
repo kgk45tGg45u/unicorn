@@ -126,3 +126,25 @@ def test_steps_with_the_clock_moving_run_without_errors(small_world):
         with freeze_time(start + timedelta(hours=12 * i)):
             step = engine.run_step()
         assert step.total("error") == 0, [line for line in step.log if line["r"] == "error"]
+
+
+def test_a_thing_that_lasts_is_bought_once_used_and_finished(ctx):
+    from apps.market import supplies
+    from apps.market.models import InputRequest, PurchaseNeed
+
+    gardener, customer = person(1, "worker", "gardening"), person(2, "buyer")
+    fund(customer.member, 60)
+    offer = ready(ctx, gardener)
+    row = offer.inputs.get(item__name="Garden gloves")
+    assert (row.rhythm, row.lasts_for) == ("lasting", 12)
+    work.keep_sessions_open(ctx, gardener, offer)
+    work.book_a_session(ctx, customer)
+    [gloves] = supplies.in_use(offer.unit)
+    assert InputRequest.objects.count() == 1 and not gloves.arrived
+    PurchaseNeed.objects.update(status="covered")
+    supplies.count_use(offer, timezone.localdate(), session=15)
+    work.look_at_things(ctx, gardener)
+    row.refresh_from_db()
+    assert row.lasts_for == 15 and ctx.step.total("error") == 0, ctx.step.log
+    [new] = supplies.in_use(offer.unit)  # the booked session needs new gloves
+    assert new != gloves

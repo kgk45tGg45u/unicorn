@@ -25,7 +25,8 @@ def test_the_csvs_have_the_right_headers_and_no_member_numbers(client):
     services.recompute_values()
     headers = {
         "io_offers_csv": "offer_id,unit,item,kind,uom,basis,direct_hours,indirect_hours,total_hours,euro_content",
-        "io_inputs_csv": "offer_id,item,quantity_per_batch,source,preferred_supplier_offer_id",
+        "io_inputs_csv": "offer_id,item,quantity_per_batch,source,preferred_supplier_offer_id,"
+        "rhythm,lasts_for,counted_in",
         "io_tools_csv": "offer_id,tool,source,uses_per_batch,lifetime_uses",
     }
     for name, header in headers.items():

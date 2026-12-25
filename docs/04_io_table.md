@@ -74,6 +74,20 @@ Every input row of a recipe has a **source**. This is the owner's rule for input
 | `own_free` | "**I provide it free**": the member has it (flour from their garden, their oven's power, their car) | 0 | 0 | the member confirms each month that they still provide it; if they stop, the offer pauses and the council is told |
 | `buy_outside` | "**buy it from capitalism**" | 0 | the estimated euro price | a purchase request goes to the trade fund, which checks the plan and pays a member to buy it (docs/07, section 3) |
 
+**How often a new one is needed (owner, 2026-12-25, P15.T29).** Every needed thing that is not provided free has a **rhythm** (`OfferInput.rhythm`):
+
+| Rhythm | Meaning | `lasts_for` | Share of one use |
+|---|---|---|---|
+| (empty) | needed every time: for each hour, session or batch, or once per job | | the whole quantity |
+| `lasting` | one lasts for several until it is finished (a brush, a lamp) | how much work one does | quantity ÷ `lasts_for` |
+| `month` | needed once a calendar month (a program, a room) | the work expected in a month | quantity ÷ `lasts_for` |
+| `year` | needed once a year (an insurance) | the work expected in a year | quantity ÷ `lasts_for` |
+
+- `lasts_for` counts jobs, hours, sessions or batches, whichever the row is needed for, and **all the unit's work that uses the thing**, because one thing serves all its offers.
+- The share of one use takes the place of the quantity `a_r` in section 6, for hours and for euros. A thing made in Unicorn puts its hours into the price bit by bit, as wear. A thing bought outside stays with the trade fund: its share is shown in euros and never becomes UNIQ (HF-4).
+- The share comes from the recipe alone. **It does not move with demand** (HF-3): in a quiet month a thing is not fully paid back by the customers, in a busy month it is paid back more than once.
+- **The estimate is corrected by real use.** When somebody presses "It is finished", the recipe counts from then on with the work the thing really did. "It broke or was lost" corrects nothing. For monthly and yearly things the real work of the time that is over is compared with the expected work: when it was far off (`governance.plausibility.deviation`), always to the same side, for `governance.plausibility.months` months, or for one year, the unit's responsible is told and takes the real number with one press, or keeps the old one.
+
 **Tools** (durable things used again and again) have the same three sources:
 
 | Tool source | In the price |
@@ -95,6 +109,7 @@ l_j  = (duration_minutes + travel_minutes) / 60 / capacity               service
 d_j  = Σ over unicorn_owned tools t:  (V_t / L_t) · u_t / q_j             depreciation in hours
          V_t = the tool's labour value, L_t = its lifetime in uses, u_t = uses per batch or session
 m_j  = Σ over buy_outside inputs r:   a_r · p_r / q_j                     euros of bought inputs
+         a_r = the quantity; for a thing that lasts or comes once a month or a year, its share of one use (section 5)
      + Σ over tools bought with euros: (P_t / L_t) · u_t / q_j            euro depreciation
 ```
 
@@ -194,6 +209,14 @@ When an order for a product cannot be served from stock (`market.services.place_
 
 **Services (owner, 2026-12-20, P15.T26).** A service has no batches, so its inputs are asked for when the work is agreed: when a **job** is agreed, its hourly rows times the hours plus its once-per-job rows; when a **session** gets its first booking, its rows once. They go the same three ways as above. An input that is **work of another service unit** (a logo for a website) becomes an input request on that unit's Work page, with no UNIQ between the units (HF-5): its worker enters the hours when the work is handed over, and they are counted as ordered work of that unit. When the job is cancelled, or the customer was not there, or the session loses its last booking, the requests not yet handed over are cancelled and the purchase list shrinks.
 
+**Things that last, or come once a month or a year (owner, 2026-12-25, P15.T29).** They are asked for with the **first** work that needs them, in the same three ways, and then serve all the unit's work (`market.RunningSupply`, "Things in use" on the Work page):
+- a **lasting** thing is asked for again after somebody pressed "It is finished" or "It broke or was lost": at once when agreed work needs it, otherwise with the next work;
+- a **monthly** thing with the first work of each calendar month;
+- a **yearly** thing with the first work, for twelve months from the first day of that month. If work for an earlier month is agreed later, the year starts earlier and the later one is not bought;
+- when all the work that needed a thing is cancelled, the request is cancelled too, unless the thing was handed over or the trade fund is already buying it.
+
+Each done job, session or batch counts its share of use. An order does not wait for a thing that is already there.
+
 ## 9. Placeholders
 
 (Idea kept from Unicorn2, owner, 2026-11-21.)
@@ -224,6 +247,6 @@ When an order for a product cannot be served from stock (`market.services.place_
 - `catalogue.UnitOfMeasure(code, name, dimension)`.
 - `catalogue.Item(name, kind[product|service], uom, trade_code, shelf_life_days, status[active|placeholder|retired], created_by_unit)`.
 - `catalogue.Offer(unit, item, status[draft|active|paused|retired|value_error], …cycle fields…, advance_share, value_direct, value_indirect, value_total, euro_content, declared_hours_per_unit, measured_hours_per_unit, values_computed_at)`.
-- `catalogue.OfferInput(offer, item, quantity_per_batch, source[unicorn|own_free|buy_outside], preferred_supplier_offer, euro_price_estimate, currency, provided_by_member)`.
+- `catalogue.OfferInput(offer, item, quantity_per_batch, source[unicorn|own_free|buy_outside], preferred_supplier_offer, euro_price_estimate, currency, provided_by_member, per_job, rhythm[|lasting|month|year], lasts_for)`.
 - `catalogue.OfferTool(offer, tool_item, source[unicorn_owned|own_free|to_buy], uses_per_batch, lifetime_uses, value_uniq, euro_price, currency)`.
 - `catalogue.ValueRun(started_at, finished_at, offers, method, converged, max_change)` and `catalogue.OfferValueHistory(run, offer, direct, indirect, total, euro)`, both append-only.

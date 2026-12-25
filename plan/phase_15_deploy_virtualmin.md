@@ -599,7 +599,7 @@ The owner asked for pages that people with little computer experience can use: t
 
 ---
 
-### - [ ] P15.T29 — Needed things that last, and things needed every month or year
+### - [x] P15.T29 — Needed things that last, and things needed every month or year
 
 **Read:** docs/04 sections 5, 6 and 8; docs/11 (2026-12-25); `catalogue.services` (add_input, recompute, preview), `market.services` (explode, request_service_inputs, _make_request).
 **Files:** `apps/catalogue/` (OfferInput: `rhythm`, `lasts_for`; services, engine data, open data), `apps/market/` (model `RunningSupply`; `InputRequest.supply`; `supplies.py`; the Work page), docs/04, docs/06, the data map, tests

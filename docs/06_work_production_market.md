@@ -121,7 +121,7 @@ The needs board uses the portfolio to show each member the needs that match thei
 2. **The provider** accepts with a start, proposes another start or other hours (the customer accepts, and the hold follows the hours, or declines), or declines. In a `free_time` offer the customer picks a start in the provider's free times instead, and the job is agreed at once.
 3. **After the start** the provider reports the real hours. **Fewer** than agreed: the customer confirms and pays only those; the rest is released. **More**: the customer accepts the extra (if their UNIQ allow it) or pays only the hours agreed. No answer within 48 hours: confirmed, without the extra. The customer may report a problem instead, as for bookings; the provider may report that the customer was not there.
 4. **On confirmation** the UNIQ go to Fund 1, and the provider's hours (the hours paid plus the travel) are created and approved as for bookings.
-5. **Inputs.** When a job is agreed, or a session gets its first booking, what the service needs is asked for: from other units, from the trade fund's purchase list, or from the member who gives it free (docs/04 section 8).
+5. **Inputs.** When a job is agreed, or a session gets its first booking, what the service needs is asked for: from other units, from the trade fund's purchase list, or from the member who gives it free (docs/04 section 8). A thing that lasts for several jobs, or is needed once a month or a year, is asked for with the first job that needs it. The Work page lists these "Things in use", with the buttons "It is finished" and "It broke or was lost".
 
 **Social services** (care, teaching paid from the tax): the same steps, without a charge. Hours are paid from the social share.
 

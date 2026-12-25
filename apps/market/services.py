@@ -367,7 +367,10 @@ def explode(po, _depth=0):
     if _depth >= MAX_CHAIN_DEPTH:
         audit.record("system", "input chain too deep", po, depth=_depth)
         return
-    for row in po.offer.inputs.select_related("item", "preferred_supplier"):
+    for row in po.offer.inputs.select_related("item", "preferred_supplier", "offer__unit"):
+        if row.rhythm:  # one of these serves many batches (P15.T29)
+            _supplies().ensure(row, po.due_date, _depth)
+            continue
         covered = sum((r.quantity for r in _live_requests(po, row)), Decimal("0"))
         extra = (_inputs_needed(po, row) - covered).quantize(Decimal("0.0001"))
         if extra <= 0:
@@ -375,12 +378,18 @@ def explode(po, _depth=0):
         _request_input(po, row, extra, _depth)
 
 
+def _supplies():
+    from . import supplies  # it needs this module
+
+    return supplies
+
+
 def _request_input(po, row, quantity, depth):
     return _make_request({"production_order": po}, po.offer, row, quantity, po.due_date, depth)
 
 
 def _make_request(owner, consumer, row, quantity, due, depth):
-    """One input request of a production order, a job or a session (`owner`), for the offer `consumer`."""
+    """One input request of a production order, a job, a session or a thing in use (`owner`), for `consumer`."""
     request = InputRequest(
         **owner,
         offer_input=row,
@@ -423,7 +432,8 @@ def _make_request(owner, consumer, row, quantity, due, depth):
 def request_service_inputs(job=None, slot=None) -> list:
     """A job was agreed, or a session got its first booking: ask for what the service needs.
 
-    A job needs its hourly rows times its hours and its once-per-job rows once; a session needs its rows once.
+    A job needs its hourly rows times its hours and its once-per-job rows once; a session needs its rows once. A
+    thing that lasts, or is needed once a month or a year, is asked for only when none is in use (P15.T29).
     """
     owner = {"job": job} if job is not None else {"slot": slot}
     thing = job if job is not None else slot
@@ -432,7 +442,10 @@ def request_service_inputs(job=None, slot=None) -> list:
     offer = thing.offer
     due = _local(thing.starts_at).date()
     made = []
-    for row in offer.inputs.select_related("item", "preferred_supplier", "provided_by"):
+    for row in offer.inputs.select_related("item", "preferred_supplier", "provided_by", "offer__unit"):
+        if row.rhythm:
+            _supplies().ensure(row, due)
+            continue
         quantity = row.quantity_per_batch
         if job is not None and not row.per_job:
             quantity = row.quantity_per_batch * Decimal(job.minutes) / 60
@@ -449,7 +462,7 @@ def give_back_service_inputs(job=None, slot=None) -> int:
     for request in InputRequest.objects.filter(**owner).exclude(status__in=["cancelled", "delivered", "received"]):
         _cancel_request(request)
         count += 1
-    return count
+    return count + _supplies().drop_unneeded((job or slot).offer.unit)
 
 
 def deliver_service_input(request, member, minutes):
@@ -495,6 +508,8 @@ def _shrink_inputs(po):
                 break
             covered -= request.quantity
             _cancel_request(request)
+    if po.status == "cancelled":
+        _supplies().drop_unneeded(po.offer.unit)
 
 
 def _cancel_request(request):
@@ -513,7 +528,11 @@ def _lock_request(request):
     return (
         InputRequest.objects.select_for_update()
         .select_related(
-            "production_order__offer__unit", "job__offer__unit", "slot__offer__unit", "supplier_offer__unit"
+            "production_order__offer__unit",
+            "job__offer__unit",
+            "slot__offer__unit",
+            "supply__offer__unit",
+            "supplier_offer__unit",
         )
         .get(pk=request.pk)
     )
@@ -642,6 +661,7 @@ def complete_production(po, member, quantity_done):
         po.save(update_fields=["quantity_assigned"])
         if left > 0:
             _stock_remainder(po, left)
+        _supplies().count_use(po.offer, po.due_date, batch=quantity_done / batch_size(po.offer))
         audit.record(member.number, "production.done", po, made=str(quantity_done))
         unit_services.touch(po.offer.unit)
         return po
@@ -1309,6 +1329,8 @@ def mark_performed(slot, provider):
             )
         slot.status = "done"
         slot.save(update_fields=["status"])
+        if slot.bookings.filter(status="performed").exists():
+            _supplies().count_use(slot.offer, _local(slot.starts_at).date(), session=1)
         audit.record(provider.number, "slot.performed", slot)
         unit_services.touch(slot.offer.unit)
         return slot

@@ -36,7 +36,7 @@ def courier_quote(courier_offer, from_point, to_point, distance_km=None) -> tupl
     labour = uniq(hours + depreciation_per_unit(courier_offer.offer))
     euros = D(0)
     for row in courier_offer.offer.inputs.filter(source="buy_outside"):
-        euros += fx.to_eur((row.euro_price_estimate or D(0)) * row.quantity_per_batch, row.currency)
+        euros += fx.to_eur(D(row.euro_per_use), row.currency)
     return labour, cur(euros)
 
 

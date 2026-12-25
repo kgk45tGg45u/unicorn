@@ -195,11 +195,34 @@ def recipe_add_input(request, pk):
             p.get("uom", ""),
             Decimal(p.get("quantity") or "0"),
             p.get("source", ""),
+            rhythm=p.get("rhythm", ""),
+            lasts_for=p.get("lasts_for") or None,
             **extra,
         )
     except (services.CatalogueError, InvalidOperation, ValueError) as e:
         messages.error(request, str(e) if isinstance(e, services.CatalogueError) else _("Please check the numbers."))
     return redirect("catalogue:recipe", pk=pk)
+
+
+@login_required
+@require_POST
+def change_input(request, pk):
+    """Change how much work one thing is for, how much is needed, or its price in a shop (P15.T29)."""
+    row = get_object_or_404(OfferInput.objects.select_related("item", "offer__item", "offer__unit"), pk=pk)
+    _editable_offer(request, row.offer_id)
+    p = request.POST
+    try:
+        services.update_input(
+            request.member,
+            row,
+            quantity=p.get("quantity") or None,
+            euro_price_estimate=p.get("euro_price_estimate") or None,
+            lasts_for=p.get("lasts_for") or None,
+        )
+        messages.success(request, _("Changed."))
+    except services.CatalogueError as e:
+        messages.error(request, str(e))
+    return redirect("catalogue:recipe", pk=row.offer_id)
 
 
 @login_required
@@ -375,10 +398,20 @@ def io_offers_csv(request):
 
 def io_inputs_csv(request):
     rows = (
-        (r.offer_id, r.item.name, r.quantity_per_batch, r.source, r.preferred_supplier_id or "")
-        for r in OfferInput.objects.filter(offer__status="active").select_related("item")
+        (
+            r.offer_id,
+            r.item.name,
+            r.quantity_per_batch,
+            r.source,
+            r.preferred_supplier_id or "",
+            r.rhythm or "each",
+            r.lasts_for or "",
+            r.counted_in,
+        )
+        for r in OfferInput.objects.filter(offer__status="active").select_related("item", "offer__item")
     )
-    return _csv("inputs", ["offer_id", "item", "quantity_per_batch", "source", "preferred_supplier_offer_id"], rows)
+    header = ["offer_id", "item", "quantity_per_batch", "source", "preferred_supplier_offer_id"]
+    return _csv("inputs", [*header, "rhythm", "lasts_for", "counted_in"], rows)
 
 
 def io_tools_csv(request):

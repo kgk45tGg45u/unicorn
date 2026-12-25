@@ -622,12 +622,16 @@ def unit_work(request, slug):
     )
     from django.db.models import Q
 
-    owners = ("production_order__offer__unit", "job__offer__unit", "slot__offer__unit")
+    owners = ("production_order__offer__unit", "job__offer__unit", "slot__offer__unit", "supply__offer__unit")
     needs = (
         InputRequest.objects.filter(
-            Q(production_order__offer__unit=unit) | Q(job__offer__unit=unit) | Q(slot__offer__unit=unit)
+            Q(production_order__offer__unit=unit)
+            | Q(job__offer__unit=unit)
+            | Q(slot__offer__unit=unit)
+            | Q(supply__unit=unit)
         )
         .exclude(status__in=["cancelled", "received"])
+        .exclude(purchase_need__status="covered")  # bought and delivered
         .select_related("item", "supplier_offer__unit", "provided_by", *owners)
     )
     to_deliver = (
@@ -666,7 +670,7 @@ def unit_work(request, slug):
     for slot in slots:
         slot.started = slot.starts_at <= now
     offers = list(Offer.objects.filter(unit=unit, status="active").select_related("item"))
-    from . import hourly
+    from . import hourly, supplies
     from .models import Conversation, Job
 
     jobs = list(
@@ -691,6 +695,9 @@ def unit_work(request, slug):
             "unit": unit,
             "orders": orders,
             "needs": needs,
+            "things": supplies.in_use(unit),
+            "thing_questions": supplies.questions(unit),
+            "can_edit": unit_services.can_edit_unit(member, unit),
             "to_deliver": to_deliver,
             "to_confirm": to_confirm,
             "ready": ready,
@@ -731,6 +738,7 @@ def unit_work_action(request, slug, action):
 
     unit = _worker_unit(request, slug)
     member, p = request.member, request.POST
+    done = ""
     try:
         if action in ("start", "complete", "hours"):
             po = get_object_or_404(ProductionOrder, pk=_int(request), offer__unit=unit)
@@ -760,6 +768,8 @@ def unit_work_action(request, slug, action):
                 services.mark_delivered(req, member)
             else:
                 services.mark_received(req, member)
+        elif action.startswith("thing_"):
+            done = _thing_action(unit, member, action, _int(request))
         elif action in ("performed", "cancel_slot", "no_show"):
             if action == "no_show":
                 services.mark_no_show(get_object_or_404(Booking, pk=_int(request), slot__offer__unit=unit), member)
@@ -799,8 +809,32 @@ def unit_work_action(request, slug, action):
     except (services.MarketError, unit_services.UnitError) as e:
         messages.error(request, str(e))
     else:
-        messages.success(request, _("Done."))
+        messages.success(request, done or _("Done."))
     return redirect("market:work", slug=unit.slug)
+
+
+def _thing_action(unit, member, action, pk):
+    """A thing in use is finished, broke or was lost; or the real number is taken or not (P15.T29)."""
+    from apps.catalogue import words
+
+    from . import supplies
+    from .models import RunningSupply
+
+    thing = get_object_or_404(RunningSupply, pk=pk, unit=unit)
+    if action in ("thing_finished", "thing_broke"):
+        thing = supplies.finish(member, thing, broke=action == "thing_broke")
+    elif action in ("thing_real", "thing_keep"):
+        thing = supplies.answer_real(member, thing, take=action == "thing_real")
+    else:
+        raise Http404
+    supplies.with_numbers(thing)
+    if action == "thing_finished" and thing.rhythm == "lasting" and thing.expected and thing.used_share > 0:
+        return _("Thank you. This one lasted for %(work)s, so from now on the price counts with that.") % {
+            "work": words.work(thing.expected, thing.counted_in)
+        }
+    if action == "thing_real":
+        return _("From now on the price counts with %(work)s.") % {"work": words.work(thing.expected, thing.counted_in)}
+    return ""
 
 
 # --- The needs board ---
