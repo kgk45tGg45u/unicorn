@@ -127,19 +127,67 @@ def test_with_too_few_in_the_area_or_after_the_deadline_anyone_is_drawn():
     assert len(replacements) == 2 and not any(s.member.postcode.startswith("80") for s in replacements)
 
 
-def test_a_final_no_rejects_the_hours():
+def test_one_checkers_no_is_final_and_leaves_the_petition():
+    """Owner, 2026-12-25 (P15.T27): no panel of 12 for a few hours of work."""
+    from apps.tickets.models import Notification
+
     me = make_member()
     pool(16)
     unit = unit_of(me, "social")
     entry = services.record_hours_by_hand(me, unit, today(), 600, note="all day")
     first, _second = open_seats(entry.check_ticket)
-    answer(first, "no")  # one "no" is enough to send it to a panel, as for every confirmers' ticket
-    panel = open_seats(entry.check_ticket, "panel")
-    assert len(panel) == 12
-    for seat in panel[:6]:  # 6 of 12 saying no leave fewer than the 7 yes votes needed
-        answer(seat, "no")
+    answer(first, "no")
     entry.refresh_from_db()
+    ticket = entry.check_ticket
     assert entry.status == "rejected" and "Not confirmed" in entry.rejection_reason
+    assert open_seats(ticket, "panel") == [] and ticket.status == "rejected"
+    assert ticket.petition_until > timezone.now() + timedelta(days=13)
+    told = Notification.objects.filter(member=me).latest("pk")
+    assert "send them again" in told.text and "petition" in told.text and told.url == f"/tickets/{ticket.number}/"
+
+
+def test_checkers_who_never_answer_have_not_said_no():
+    from apps.tickets import confirm
+
+    me = make_member()
+    pool(20)
+    entry = services.record_hours_by_hand(me, unit_of(me, "social"), today(), 60)
+    now = timezone.now()
+    for i in range(1, 4):  # both seats and their two replacements each stay silent
+        confirm.process_deadlines(now + timedelta(days=4 * i))
+    entry.refresh_from_db()
+    assert entry.status == "submitted" and entry.check_ticket.status == "panel"
+    assert len(open_seats(entry.check_ticket, "panel")) == 12
+
+
+def test_a_vote_of_all_members_after_a_no_pays_the_hours_once():
+    from apps.votes.tests.test_outcomes import forced_vote
+
+    me = make_member()
+    members = pool(14)
+    entry = services.record_hours_by_hand(me, unit_of(me, "social"), today(), 90)
+    answer(open_seats(entry.check_ticket)[0], "no")
+    entry.refresh_from_db()
+    assert entry.status == "rejected"
+    forced_vote(entry.check_ticket, members, members[:8], ["yes"] * 6 + ["no"] * 2)
+    entry.refresh_from_db()
+    assert entry.status == "paid" and entry.rejection_reason == "" and entry.check_ticket.status == "done"
+    assert entry.approvals.get().reason.startswith("decided by a vote of all members")
+
+
+def test_hours_whose_month_closed_while_they_waited_are_paid_in_the_open_month():
+    from apps.ledger.models import Period
+
+    a, b = make_member("a@x.org", "Ada"), make_member("b@x.org", "Bo")
+    unit = unit_of(a, "social")
+    services.decide_join(services.request_to_join(unit, b), a, True)
+    entry = services.record_hours_by_hand(a, unit, today(), 60)
+    last_month = Period.objects.create(year=2020, month=1, status="closed", tax_rate=Decimal("0.5"))
+    HoursEntry.objects.filter(pk=entry.pk).update(period=last_month)
+    entry.refresh_from_db()
+    services.approve_hours(entry, b)
+    entry.refresh_from_db()
+    assert entry.status == "paid" and entry.period.status == "open" and entry.transaction.period == entry.period
 
 
 def _running_plan(unit, hours):

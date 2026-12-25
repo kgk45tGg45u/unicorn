@@ -263,12 +263,24 @@ def evaluate(root):
         if n == 0 or no > n - need:
             root.status = "rejected"
             root.save(update_fields=["status"])
-            if root.round == "confirmers" and ticket.type != "trust_review":  # the group's majority is final
-                start_panel(ticket)
-            else:
+            if root.round == "panel":
                 _reject(ticket, _("The panel did not approve it."))
+            elif _no_is_final(ticket, seats):
+                _reject(ticket, _("A member chosen at random said no."))
+            elif ticket.type == "trust_review":  # the group's majority is final
+                _reject(ticket, _("The panel did not approve it."))
+            else:
+                start_panel(ticket)
             return "rejected"
         return "open"
+
+
+def _no_is_final(ticket, seats) -> bool:
+    """A checker's "no" to hours typed in by hand is final: no panel (owner, 2026-12-25). The petition stays open.
+
+    Somebody who never answered has not said no, so silence alone still goes to a panel.
+    """
+    return ticket.type == "hours_check" and any(s.vote == "no" and s.answered for s in seats)
 
 
 def _start_referendum(ticket):

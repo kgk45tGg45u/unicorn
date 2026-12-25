@@ -1032,17 +1032,32 @@ def served_answer(entry, member, yes, reason=""):
 
 
 def approve_checked_hours(entry, ticket):
-    """The random members said yes: each of them approves, with the ticket as the reason, and the hours are paid."""
+    """The random members said yes: each of them approves, with the ticket as the reason, and the hours are paid.
+
+    A checker's no is final, but a petition can bring the hours before all members: if they vote yes, that is the
+    approval (owner, 2026-12-25, P15.T27).
+    """
     from apps.tickets.models import Seat
 
     from .models import HoursApproval, HoursEntry
 
     with transaction.atomic():
         entry = HoursEntry.objects.select_for_update().get(pk=entry.pk)
+        now = timezone.now()
+        if entry.status == "rejected" and ticket.petitions.filter(status="succeeded").exists():
+            HoursApproval.objects.create(
+                entry=entry,
+                approver=None,
+                approved_at=now,
+                reason=_("decided by a vote of all members in %(number)s") % {"number": ticket.number},
+            )
+            entry.rejection_reason = ""
+            entry.save(update_fields=["rejection_reason"])
+            audit.record("system", "hours.approved_by_vote", entry, ticket=ticket.number)
+            return _finish_approval(entry)
         if entry.status != "submitted":
             raise UnitError(_("These hours are not waiting for approval."))
         yes = Seat.objects.filter(confirmation__ticket=ticket, vote="yes").select_related("member")
-        now = timezone.now()
         for seat in yes:
             HoursApproval.objects.create(
                 entry=entry,
@@ -1067,12 +1082,23 @@ def reject_checked_hours(entry, ticket, reasons):
         )[:300]
         entry.save(update_fields=["status", "rejection_reason"])
         audit.record("system", "hours.rejected", entry, ticket=ticket.number)
-        _notify(
-            entry.member,
-            _("Your hours at %(unit)s were not confirmed") % {"unit": entry.unit.name},
-            entry.rejection_reason,
-        )
+        _tell_not_confirmed(entry, ticket)
         return entry
+
+
+def _tell_not_confirmed(entry, ticket):
+    """The worker reads why, and what they can still do (P15.T27)."""
+    from apps.core.notify import notify
+
+    text = _(
+        "Your %(time)s hours at %(unit)s on %(date)s were not confirmed. If they were real, you can send them again "
+        "and describe the work better."
+    ) % {"time": _hm(entry.minutes), "unit": entry.unit.name, "date": entry.date.isoformat()}
+    if ticket.petition_until:
+        text += " " + _("Or start a petition for a vote of all members until %(when)s.") % {
+            "when": f"{ticket.petition_until.astimezone(BERLIN):%Y-%m-%d}"
+        }
+    notify(entry.member, text, f"/tickets/{ticket.number}/", email=True)
 
 
 # --- Approving and paying hours (HF-20) ---
@@ -1171,6 +1197,10 @@ def pay_hours(entry):
         assert not get_param("economy.shortage_bonus.enabled")  # the bonus is built in phase 16
         gross = uniq(minutes_to_uniq(entry.minutes) * Decimal(str(get_param("economy.uniq_per_hour"))))
         account = ledger.member_account(entry.member)
+        if entry.period is None or entry.period.status != "open":
+            # the month closed while somebody still had to look at these hours: they are paid in the open month
+            entry.period = ledger.current_period()
+            entry.save(update_fields=["period"])
         period = entry.period
         tx = ledger.post(
             "hours_pay",

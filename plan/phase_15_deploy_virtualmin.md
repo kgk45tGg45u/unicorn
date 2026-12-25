@@ -570,7 +570,7 @@ The owner tried staging and found: insurance had to be ticked; units and hours w
 
 The owner asked for pages that people with little computer experience can use: they sign up, enter their work and enter their hours without help, see only what they need, and every harder field has a hint in simple words with an example. No feature may be lost. His decisions are in docs/11 (2026-12-25); the everyday words are in docs/10. **The first pages (T31 to T34) are shown to the owner before T35 starts.**
 
-### - [ ] P15.T27 — A random checker's "no" to hand-typed hours is final
+### - [x] P15.T27 — A random checker's "no" to hand-typed hours is final
 
 **Read:** docs/06 section 3; docs/11 (2026-12-20 and 2026-12-25); `tickets.confirm`, `units.services` (hand hours), `votes.services.finish`.
 **Files:** `apps/tickets/confirm.py`, `apps/tickets/briefs.py`, `apps/units/services.py`, docs/05, docs/06, tests

@@ -236,7 +236,8 @@ def hours_check(entry, why=""):
         _("Over the weekly limit of Unicorn hours.") if entry.needs_extra_approval else "",
         _(
             "Nobody buys this work: everyone pays it through the flat tax. Look at the unit's page and its earlier "
-            "hours. Do these hours look real? Yes pays them. No sends them to a panel; please write why."
+            "hours. Do these hours look real? Yes pays them when the other checker agrees. One no is final: the hours "
+            "are not paid. If you say no, please write why."
         ),
     ]
     payload = {

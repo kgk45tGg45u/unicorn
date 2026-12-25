@@ -84,6 +84,7 @@ An auditor can repeat the draw exactly.
 4. A seat without an answer after 72 hours is redrawn, at most twice. Reminders go out 24 hours before the deadline.
 5. **All four say yes → approved.**
 6. **Any single "no" → a panel of 12** new random members. They follow the same steps within 5 days; **7 or more "yes" → approved**, otherwise rejected.
+   *Exception (owner, 2026-12-25): when the two checkers of hours typed in by hand (`hours_check`) look at them, one "no" is final and no panel is drawn; the petition right below stays.*
 7. **After the panel**, any member may start a **petition** within 14 days. If it gathers signatures from 2% of active members (at least 5) within 14 days, the question goes to a **referendum**, whose result is final for that ticket.
 8. **Every seat that answers is paid** `governance.confirmers.review_minutes` (30 minutes; panels 45) as approved hours of the coordination unit.
 
