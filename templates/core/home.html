@@ -1,26 +1,26 @@
 {% extends "base.html" %}
-{% load i18n macro_tags %}
+{% load i18n ui_tags macro_tags market_tags %}
 {% block content %}
-{% if user.is_authenticated %}
-<h1>{% translate "Your Unicorn" %}</h1>
+<div class="hello"><h1>{% blocktranslate with name=request.member.display_name %}Hello {{ name }}{% endblocktranslate %}</h1>
+{% if balance is not None %}<p>{% translate "Account balance:" %} <a href="{% url 'ledger:my_uniq' %}"><b>{{ balance|uniq }} UNIQ</b></a></p>{% endif %}</div>
+{% include "partials/waiting.html" %}
+<h2>{% translate "What do you want to do?" %}</h2>
+<ul class="tiles">
+  {% translate "Find something" as t %}{% translate "Help, repairs, bread, lessons" as l %}{% url 'market:index' as u %}{% include "partials/tile.html" with url=u pic="find" title=t line=l %}
+  {% translate "Offer my work" as t %}{% translate "Say what you can do for others" as l %}{% url 'units:open' as u %}{% include "partials/tile.html" with url=u pic="offer" title=t line=l %}
+  {% translate "Enter my hours" as t %}{% translate "So that your work is counted" as l %}{% url 'units:my_hours' as u %}{% include "partials/tile.html" with url=u pic="hours" title=t line=l %}
+  {% translate "Have a say" as t %}{% translate "Questions, ideas, votes" as l %}{% url 'core:decide' as u %}{% include "partials/tile.html" with url=u pic="say" title=t line=l %}
+</ul>
+{% include "partials/coming.html" %}
+<details class="more"><summary>{% translate "Show more: my month, my workplaces, my orders" %}</summary>
 <div class="row g-3">
-  <div class="col-12 col-md-6"><div class="card"><div class="card-body"><h2 class="h5">{% translate "My month" %}</h2>{% if month %}<p class="mb-0">{% translate "Hours" %}: {{ month.minutes }} {% translate "minutes" %} · {% translate "gross" %} {{ month.gross }} · {% translate "tax" %} {{ month.tax }} · {% translate "net" %} {{ month.net }} UNIQ</p>{% else %}<p class="mb-0 text-muted">{% translate "No paid hours this month yet." %}</p>{% endif %}</div></div></div>
-  <div class="col-12 col-md-6"><div class="card"><div class="card-body"><h2 class="h5">{% translate "My units" %}</h2>{% include "units/_my_units.html" with mine=my_units %}<p class="mb-0"><a href="{% url 'units:my_hours' %}">{% translate "My hours" %}</a> · <a href="{% url 'units:open' %}">{% translate "Open a unit" %}</a></p></div></div></div>
-  <div class="col-12 col-md-6"><div class="card"><div class="card-body"><h2 class="h5">{% translate "My orders" %}</h2>{% if orders %}<ul class="mb-0">{% for o in orders %}<li><a href="{% url 'market:my_orders' %}">{{ o.quantity|floatformat:"-2" }} × {{ o.offer.item.name }}</a> · {{ o.get_status_display }}</li>{% endfor %}</ul>{% else %}<p class="mb-0 text-muted">{% translate "Nothing here yet." %}</p>{% endif %}</div></div></div>
-  <div class="col-12 col-md-6"><div class="card"><div class="card-body"><h2 class="h5">{% translate "Tickets for me" %}</h2>{% if seats %}<ul class="mb-0">{% for s in seats %}<li><a href="{% url 'tickets:seat' s.pk %}">{{ s.confirmation.ticket.number }} {{ s.confirmation.ticket.title }}</a></li>{% endfor %}</ul>{% else %}<p class="mb-0 text-muted">{% translate "Nothing for you to decide now." %}</p>{% endif %}</div></div></div>
-  <div class="col-12 col-md-6"><div class="card"><div class="card-body">{% if my_bodies %}{% include "bodies/_my_bodies.html" with mine=my_bodies %}{% endif %}</div></div></div>
-  <div class="col-12 col-md-6"><div class="card"><div class="card-body"><h2 class="h5">{% translate "Warning lights" %}</h2>{% show_lights %}</div></div></div>
+  <div class="col-12 col-md-6"><div class="card h-100"><div class="card-body"><h2 class="h5">{% translate "This month" %}</h2>
+    {% if month %}<dl class="facts mb-0"><dt>{% translate "You worked" %}</dt><dd>{{ month.minutes|long_hm }}</dd><dt>{% translate "You got" %}</dt><dd>{{ month.net|uniq }} UNIQ</dd><dt>{% translate "Your share for everyone (tax)" %}</dt><dd>{{ month.tax|uniq }} UNIQ</dd></dl>
+    {% else %}<p class="mb-0 text-muted">{% translate "No hours are counted for this month yet." %}</p>{% endif %}</div></div></div>
+  <div class="col-12 col-md-6"><div class="card h-100"><div class="card-body"><h2 class="h5">{% translate "My workplaces" %}</h2>{% include "units/_my_units.html" with mine=my_units %}</div></div></div>
+  <div class="col-12 col-md-6"><div class="card h-100"><div class="card-body"><h2 class="h5">{% translate "What I ordered" %}</h2>{% if set_aside > 0 %}<p>{% blocktranslate with n=set_aside|uniq %}{{ n }} UNIQ of your account are set aside for what you ordered.{% endblocktranslate %}</p>{% endif %}{% if orders %}<ul class="mb-0">{% for o in orders %}<li><a href="{% url 'market:my_orders' %}#line-{{ o.pk }}">{{ o.quantity|qty }} × {{ o.offer.item.name }}</a> · {{ o.get_status_display }}</li>{% endfor %}</ul>{% else %}<p class="mb-0 text-muted">{% translate "Nothing is on its way." %}</p>{% endif %}</div></div></div>
+  <div class="col-12 col-md-6"><div class="card h-100"><div class="card-body">{% include "bodies/_my_bodies.html" with mine=my_bodies %}</div></div></div>
+  <div class="col-12"><div class="card"><div class="card-body"><h2 class="h5">{% translate "Are we on a good way?" %}</h2>{% show_lights %}</div></div></div>
 </div>
-{% else %}
-<h1>{% translate "Welcome to Unicorn" %}</h1>
-<p class="lead">{% translate "Unicorn is a way for people to plan their economy together, fairly, inside the world we live in." %}</p>
-<ol>
-  <li>{% translate "Every hour of work earns one UNIQ, the same for everyone." %}</li>
-  <li>{% translate "Everything costs the hours inside it. Nobody sets a price, and no price moves because something is scarce." %}</li>
-  <li>{% translate "UNIQ are like theatre tickets, not money. They are paid out for work and cancelled when spent." %}</li>
-  <li>{% translate "Units do not pay each other. Only the final buyer pays." %}</li>
-  <li>{% translate "One flat share of every hour pays for care, tools and the people who cannot work." %}</li>
-</ol>
-<a class="btn btn-primary btn-lg" href="{% url 'account_signup' %}">{% translate "Join" %}</a>
-{% endif %}
+</details>
 {% endblock %}

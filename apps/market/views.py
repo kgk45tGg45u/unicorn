@@ -13,6 +13,7 @@ from django.views.decorators.http import require_POST
 from apps.catalogue.models import Offer
 from apps.core import audit
 from apps.core.decorators import sensitive_action
+from apps.core.notify import seen
 from apps.members.assist import assist_allowed
 from apps.units import services as unit_services
 
@@ -477,6 +478,8 @@ def conversation_page(request, pk):
             except services.MarketError as e:
                 messages.error(request, str(e))
         return redirect("market:conversation", pk=pk)
+    if helping is None and request.acting_consent is None:  # a helper who reads for somebody else does not count
+        seen(request.member, request.path)
     return render(
         request,
         "market/conversation.html",

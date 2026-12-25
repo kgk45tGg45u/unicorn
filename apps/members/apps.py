@@ -9,9 +9,10 @@ class MembersConfig(AppConfig):
     def ready(self):
         from apps.core.management.commands import daily
 
-        from . import assist, jobs, signals  # noqa: F401
+        from . import assist, jobs, signals, waiting  # noqa: F401
 
         assist.connect_stamps()
+        waiting.register()
         for entry in (("members.assist_summary", {}),):
             if entry not in daily.DAILY_JOBS:
                 daily.DAILY_JOBS.append(entry)

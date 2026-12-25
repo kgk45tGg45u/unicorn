@@ -1,8 +1,9 @@
 {% extends "base.html" %}
-{% load i18n macro_tags %}
+{% load i18n macro_tags ui_tags %}
 {% block title %}{% translate "Market" %} · Unicorn{% endblock %}
 {% block content %}
 <h1>{% translate "Market" %}</h1>
+{% place_links "market" %}
 <details class="mb-3"><summary>{% translate "Warning lights" %}</summary>{% show_lights %}</details>
 <form method="get" class="row g-2 mb-4" role="search">
   <div class="col-12 col-md-4"><label class="visually-hidden" for="q">{% translate "Search" %}</label><input class="form-control" id="q" name="q" value="{{ q }}" placeholder="{% translate 'What are you looking for?' %}"></div>
@@ -36,4 +37,6 @@
   <p class="small text-muted">{% translate "Paused: the trade fund is short of euros" %}. {% translate "These offers open again when the fund can buy their materials." %}</p>
   <ul class="list-unstyled">{% for o in paused_for_euros %}<li>{{ o.item.name }} · {{ o.unit.name }}</li>{% endfor %}</ul>
 {% endif %}
+<h2 class="mt-5">{% translate "More in the market" %}</h2>
+{% place_pages "market" False %}
 {% endblock %}

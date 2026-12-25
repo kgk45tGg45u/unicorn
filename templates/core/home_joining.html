@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% load i18n ui_tags %}
+{% block content %}
+<div class="hello"><h1>{% blocktranslate with name=request.member.display_name %}Hello {{ name }}{% endblocktranslate %}</h1>
+<p>{% blocktranslate count n=missing|length %}{{ n }} step to go, then you are a member.{% plural %}{{ n }} steps to go, then you are a member.{% endblocktranslate %}</p></div>
+{% include "members/_steps_to_go.html" %}
+<h2>{% translate "What you can do already" %}</h2>
+<ul class="tiles tiles-3">
+  {% translate "Look around" as t %}{% translate "See what members make and do" as l %}{% url 'market:index' as u %}{% include "partials/tile.html" with url=u pic="find" title=t line=l %}
+  {% translate "Read along" as t %}{% translate "See what members ask, suggest and decide" as l %}{% url 'core:decide' as u %}{% include "partials/tile.html" with url=u pic="say" title=t line=l %}
+  {% translate "See everything" as t %}{% translate "All pages on one page, with a search field" as l %}{% url 'core:everything' as u %}{% include "partials/tile.html" with url=u pic="look" title=t line=l %}
+</ul>
+<details class="more reading"><summary>{% translate "How Unicorn works, in five sentences" %}</summary>
+{% include "core/_how.html" %}</details>
+{% endblock %}

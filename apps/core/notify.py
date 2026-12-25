@@ -2,6 +2,14 @@
 
 from django.conf import settings
 from django.core import mail
+from django.utils import timezone
+
+
+def seen(member, url):
+    """The member opened the page: its notes under the bell are read."""
+    from apps.tickets.models import Notification
+
+    Notification.objects.filter(member=member, url=url, read_at__isnull=True).update(read_at=timezone.now())
 
 
 def notify(member, text, url="", email=False):

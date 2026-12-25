@@ -9,9 +9,10 @@ class TasksConfig(AppConfig):
     def ready(self):
         from apps.core.management.commands import daily
 
-        from . import jobs, services  # noqa: F401
+        from . import jobs, services, waiting  # noqa: F401
 
         services.register()
+        waiting.register()
         for entry in (
             ("tasks.close_applications", {}),
             ("tasks.expire_mandates", {}),

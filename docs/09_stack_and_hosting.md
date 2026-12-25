@@ -11,6 +11,7 @@
 | Database | **MariaDB 10.6 or newer** (10.11 or 11.4 LTS recommended) on the server; **MySQL 8** on the owner's (older) Mac | the owner's server already runs it; Django supports both | write only what both support; check the server's version first (task P15.T01) |
 | Database driver | `mysqlclient` | the driver Django recommends | needs build packages (section 3); fallback `PyMySQL` with a version shim (task P00.T03) |
 | Pages | Django templates + **HTMX 2** + **Bootstrap 5.3** | pages come ready from the server: simple, fast on old phones, few moving parts; HTMX swaps parts of a page without a JavaScript app | files served from `static/`, never from a CDN (privacy) |
+| Look | one own style sheet over Bootstrap (`static/css/unicorn.css`), two fonts and one file of pictures in `static/` (P15.T31) | warm and easy to read; the pictures were drawn for Unicorn, the fonts are free (THIRD_PARTY.md) | no inline styles; the contrast of the colours is tested |
 | Install on phones | **PWA**: a web manifest and a small service worker | members add Unicorn to their home screen without an app store | offline use comes later (docs/08, section 9) |
 | Accounts | `django-allauth` with its `mfa` part | passkeys and email login codes, tested and maintained | follow the settings of the installed version exactly |
 | Encryption | `cryptography` (Fernet) | per-member keys for personal data | the master key lives only in `.env` |

@@ -9,7 +9,9 @@ class UnitsConfig(AppConfig):
     def ready(self):
         from apps.core.management.commands import daily
 
-        from . import jobs, services  # noqa: F401
+        from . import jobs, services, waiting  # noqa: F401
+
+        waiting.register()
 
         for entry in (
             ("units.close_decisions", {}),

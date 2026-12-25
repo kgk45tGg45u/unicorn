@@ -1,8 +1,11 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "My account" %} · Unicorn{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Me" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "My account" %}</h1>
+<h1>{% translate "Me" %}</h1>
+{% place_pages "me" True %}
+<details class="more"><summary>{% translate "Show more pages" %}</summary>{% place_pages "me" False %}</details>
+<h2>{% translate "My account" %}</h2>
 <dl class="row">
   <dt class="col-sm-3">{% translate "Member number" %}</dt><dd class="col-sm-9">{{ member.number }}</dd>
   <dt class="col-sm-3">{% translate "Display name" %}</dt><dd class="col-sm-9">{{ member.display_name }}</dd>

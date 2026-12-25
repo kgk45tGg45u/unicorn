@@ -1,0 +1,1 @@
+{% load i18n %}<div class="steps"><p>{% blocktranslate %}Step {{ now }} of {{ total }}{% endblocktranslate %}</p><ol aria-hidden="true">{% for past, here in all %}<li{% if here %} class="now"{% elif past %} class="done"{% endif %}></li>{% endfor %}</ol></div>

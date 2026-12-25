@@ -1,0 +1,4 @@
+{% load i18n ui_tags %}<ul class="rows todo">
+{% for s in steps %}  <li>{% if s.url and not s.done %}<a class="row-link" href="{{ s.url }}">{% icon "pen" %}<span><b>{{ s.title }}</b>{% if s.line %}<span class="line">{{ s.line }}</span>{% endif %}</span>{% icon "next" %}</a>
+    {% else %}<div class="row-link{% if s.done %} is-done{% endif %}">{% if s.done %}{% icon "check" %}{% else %}{% icon "people" %}{% endif %}<span><b>{{ s.title }}{% if s.done %} <span class="visually-hidden">({% translate "done" %})</span>{% endif %}</b>{% if s.line and not s.done %}<span class="line">{{ s.line }}</span>{% endif %}</span></div>{% endif %}</li>
+{% endfor %}</ul>

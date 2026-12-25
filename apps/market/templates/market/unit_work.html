@@ -11,7 +11,7 @@
 
 <h2 class="h5 mt-4">{% translate "Production orders" %}</h2>
 {% for po in orders %}
-  <div class="card mb-2"><div class="card-body">
+  <div class="card mb-2" id="order-{{ po.pk }}"><div class="card-body">
     <strong>{{ po.quantity|qty }} × {{ po.offer.item.name }}</strong>
     <span class="badge text-bg-secondary">{{ po.get_status_display }}</span>
     <span class="text-muted small">{{ po.get_origin_display }} · {% blocktranslate with d=po.due_date|date:"j M Y" %}due {{ d }}{% endblocktranslate %} · {% blocktranslate with a=po.quantity_assigned|qty %}{{ a }} promised{% endblocktranslate %}</span>
@@ -33,22 +33,22 @@
 
 <h2 class="h5 mt-4">{% translate "Inputs" %}</h2>
 {% for r in to_confirm %}
-  <div class="mb-2">{% blocktranslate with q=r.quantity|qty i=r.item.name u=r.consumer_unit.name %}{{ u }} asks you to provide {{ q }} {{ i }}.{% endblocktranslate %}
+  <div class="mb-2" id="need-{{ r.pk }}">{% blocktranslate with q=r.quantity|qty i=r.item.name u=r.consumer_unit.name %}{{ u }} asks you to provide {{ q }} {{ i }}.{% endblocktranslate %}
     <form class="d-inline" method="post" action="{% url 'market:work_action' unit.slug 'confirm_input' %}">{% csrf_token %}<input type="hidden" name="id" value="{{ r.pk }}"><button class="btn btn-sm btn-primary" type="submit">{% translate "I will bring it" %}</button></form></div>
 {% endfor %}
 {% for r in to_deliver %}
   {% if r.for_a_service %}
-  <div class="mb-2">{% blocktranslate with q=r.quantity|qty m=r.item.uom_id i=r.item.name u=r.consumer_unit.name d=r.due_date|date:"j M" %}Work for {{ u }}: {{ i }}, {{ q }} {{ m }}, by {{ d }}.{% endblocktranslate %}
+  <div class="mb-2" id="need-{{ r.pk }}">{% blocktranslate with q=r.quantity|qty m=r.item.uom_id i=r.item.name u=r.consumer_unit.name d=r.due_date|date:"j M" %}Work for {{ u }}: {{ i }}, {{ q }} {{ m }}, by {{ d }}.{% endblocktranslate %}
     <form class="d-inline-flex gap-1" method="post" action="{% url 'market:work_action' unit.slug 'deliver_service_input' %}">{% csrf_token %}<input type="hidden" name="id" value="{{ r.pk }}">
       <label class="visually-hidden" for="sh-{{ r.pk }}">{% translate "Hours worked" %}</label><input class="form-control form-control-sm w-auto" id="sh-{{ r.pk }}" name="hours" type="number" step="0.25" min="0" placeholder="{% translate 'Hours' %}" required>
       <button class="btn btn-sm btn-primary" type="submit">{% translate "Done" %}</button></form></div>
   {% else %}
-  <div class="mb-2">{% blocktranslate with q=r.quantity|qty i=r.item.name u=r.consumer_unit.name d=r.due_date|date:"j M" %}Deliver {{ q }} {{ i }} to {{ u }} by {{ d }}.{% endblocktranslate %}
+  <div class="mb-2" id="need-{{ r.pk }}">{% blocktranslate with q=r.quantity|qty i=r.item.name u=r.consumer_unit.name d=r.due_date|date:"j M" %}Deliver {{ q }} {{ i }} to {{ u }} by {{ d }}.{% endblocktranslate %}
     <form class="d-inline" method="post" action="{% url 'market:work_action' unit.slug 'deliver_input' %}">{% csrf_token %}<input type="hidden" name="id" value="{{ r.pk }}"><button class="btn btn-sm btn-primary" type="submit">{% translate "Handed over" %}</button></form></div>
   {% endif %}
 {% endfor %}
 {% for r in needs %}
-  <div class="mb-2 text-muted">{% blocktranslate with q=r.quantity|qty i=r.item.name d=r.due_date|date:"j M" %}We need {{ q }} {{ i }} by {{ d }}.{% endblocktranslate %} <span class="badge text-bg-secondary">{{ r.get_source_display }} · {{ r.get_status_display }}</span>
+  <div class="mb-2 text-muted" id="need-{{ r.pk }}">{% blocktranslate with q=r.quantity|qty i=r.item.name d=r.due_date|date:"j M" %}We need {{ q }} {{ i }} by {{ d }}.{% endblocktranslate %} <span class="badge text-bg-secondary">{{ r.get_source_display }} · {{ r.get_status_display }}</span>
     {% if r.status == "delivered" or r.status == "confirmed" and r.source == "own_free" %}<form class="d-inline" method="post" action="{% url 'market:work_action' unit.slug 'receive_input' %}">{% csrf_token %}<input type="hidden" name="id" value="{{ r.pk }}"><button class="btn btn-sm btn-primary" type="submit">{% translate "Received" %}</button></form>{% endif %}</div>
 {% endfor %}
 {% if not to_confirm and not to_deliver and not needs %}<p class="text-muted">{% translate "No inputs to handle." %}</p>{% endif %}
@@ -77,13 +77,13 @@
 
 <h2 class="h5 mt-4">{% translate "Ready to hand over" %}</h2>
 {% for line in ready %}{% if not line.ship or line.ship.mode == "pickup" %}
-  <div class="mb-2">{% blocktranslate with q=line.quantity|qty i=line.offer.item.name b=line.order.buyer.display_name %}{{ q }} × {{ i }} for {{ b }}{% endblocktranslate %}
+  <div class="mb-2" id="line-{{ line.pk }}">{% blocktranslate with q=line.quantity|qty i=line.offer.item.name b=line.order.buyer.display_name %}{{ q }} × {{ i }} for {{ b }}{% endblocktranslate %}
     <form class="d-inline" method="post" action="{% url 'market:work_action' unit.slug 'hand_over' %}">{% csrf_token %}<input type="hidden" name="id" value="{{ line.pk }}"><button class="btn btn-sm btn-primary" type="submit">{% translate "Handed over" %}</button></form></div>
 {% endif %}{% empty %}<p class="text-muted">{% translate "Nothing is waiting to be handed over." %}</p>{% endfor %}
 
 <h2 class="h5 mt-4">{% translate "Shipping" %}</h2>
 {% for s in shipments %}
-  <div class="card mb-2"><div class="card-body py-2">
+  <div class="card mb-2" id="ship-{{ s.pk }}"><div class="card-body py-2">
     {{ s.line.quantity|qty }} × {{ s.line.offer.item.name }} · <span class="badge text-bg-secondary">{{ s.get_mode_display }}</span> <span class="badge text-bg-light">{{ s.get_status_display }}</span>
     {% if s.mode == "capitalist_carrier" %}<span class="small text-muted">{{ s.eur_cost }} € {% translate "paid by the trade fund" %}</span>{% elif s.mode == "unicorn_courier" %}<span class="small text-muted">{{ s.uniq_cost }} UNIQ</span>{% endif %}
     {% if s.problem %}<div class="text-danger small">{{ s.problem }}</div>{% endif %}
@@ -98,7 +98,7 @@
 
 <h2 class="h5 mt-4">{% translate "Jobs by the hour" %}</h2>
 {% for j in jobs %}
-  <div class="card mb-2"><div class="card-body">
+  <div class="card mb-2" id="job-{{ j.pk }}"><div class="card-body">
     <strong>{{ j.offer.item.name }}</strong> · {{ j.customer.display_name }} · {% blocktranslate with h=j.minutes|hours %}{{ h }} hours{% endblocktranslate %} · <span class="badge text-bg-secondary">{{ j.get_status_display }}</span>
     {% if j.starts_at %}<div class="small">{{ j.starts_at|date:"D j M Y, H:i" }}{% if j.provider %} · {{ j.provider.display_name }}{% endif %}</div>
     {% elif j.wished_date or j.wished_time %}<div class="small">{% translate "Wished:" %} {{ j.wished_date|date:"D j M Y" }} {{ j.get_wished_time_display }}</div>{% endif %}
@@ -152,7 +152,7 @@
 
 <h2 class="h5 mt-4">{% translate "Sessions and bookings" %}</h2>
 {% for slot in slots %}
-  <div class="card mb-2"><div class="card-body">
+  <div class="card mb-2" id="slot-{{ slot.pk }}"><div class="card-body">
     <strong>{{ slot.offer.item.name }}</strong> · {{ slot.starts_at|date:"D j M Y, H:i" }} · {% blocktranslate with n=slot.capacity_left %}{{ n }} places left{% endblocktranslate %}
     <ul class="mb-2">{% for b in slot.bookings.all %}{% if b.status != "cancelled" %}<li>{{ b.customer.display_name }} <span class="badge text-bg-secondary">{{ b.get_status_display }}</span>
       {% if slot.started and b.status == "booked" %}<form class="d-inline" method="post" action="{% url 'market:work_action' unit.slug 'no_show' %}">{% csrf_token %}<input type="hidden" name="id" value="{{ b.pk }}"><button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Did not come" %}</button></form>{% endif %}</li>{% endif %}{% endfor %}</ul>

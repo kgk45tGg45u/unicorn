@@ -718,3 +718,52 @@ def has_reached_pension_age(member) -> bool:
     except ValueError:
         return False
     return age_on(born, timezone.localdate()) >= get_param("economy.pension.age")
+
+
+# --- What still has to happen before somebody is a verified member (P15.T31, T32) ---
+
+
+def joining_steps(member) -> list[dict]:
+    """The steps of joining in simple words, each done or not. The rules themselves are in `try_verify`."""
+    from django.urls import reverse
+
+    from apps.rules.services import get_param
+
+    needed = get_param("membership.vouches_needed")
+    vouches = member.vouches_received.count()
+    seen = member.checks_received.exists()
+    steps = [
+        {
+            "title": _("Your email address is confirmed"),
+            "line": "",
+            "done": True,
+            "url": "",
+        },
+        {
+            "title": _("Sign the contract"),
+            "line": _("It says what you and Unicorn promise each other."),
+            "done": member.joined_at is not None,
+            "url": reverse("members:contract"),
+        },
+    ]
+    if verification_waived(member):
+        return steps
+    steps.append(
+        {
+            "title": _("%(n)s members confirm that they know you") % {"n": needed},
+            "line": _("%(have)s of %(n)s did so far. Give them your member number: %(number)s")
+            % {"have": min(vouches, needed), "n": needed, "number": member.number},
+            "done": vouches >= needed,
+            "url": "",
+        }
+    )
+    if get_param("membership.in_person_check"):
+        steps.append(
+            {
+                "title": _("Meet a member who checks IDs"),
+                "line": _("In person, with your ID card. They only write down that they saw you, never its number."),
+                "done": seen,
+                "url": "",
+            }
+        )
+    return steps

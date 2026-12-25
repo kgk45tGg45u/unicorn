@@ -6,7 +6,7 @@
 
 <h2 class="h5 mt-4">{% translate "Products" %}</h2>
 {% for line in lines %}
-  <div class="card mb-2"><div class="card-body">
+  <div class="card mb-2" id="line-{{ line.pk }}"><div class="card-body">
     <div class="d-flex flex-wrap justify-content-between">
       <div>
         <strong>{{ line.quantity|qty }} × {{ line.offer.item.name }}</strong>
@@ -40,7 +40,7 @@
 
 <h2 class="h5 mt-4">{% translate "Services" %}</h2>
 {% for b in bookings %}
-  <div class="card mb-2"><div class="card-body">
+  <div class="card mb-2" id="booking-{{ b.pk }}"><div class="card-body">
     <div class="d-flex flex-wrap justify-content-between">
       <div><strong>{{ b.slot.offer.item.name }}</strong> <span class="text-muted">{{ b.slot.offer.unit.name }}</span> · {{ b.slot.starts_at|date:"D j M Y, H:i" }}</div>
       <div>{% if b.hold %}{{ b.price_uniq|floatformat:2 }} UNIQ{% else %}{% translate "free" %}{% endif %} · <span class="badge text-bg-secondary">{{ b.get_status_display }}</span></div>
@@ -65,7 +65,7 @@
 
 <h2 class="h5 mt-4">{% translate "Jobs by the hour" %}</h2>
 {% for j in jobs %}
-  <div class="card mb-2"><div class="card-body">
+  <div class="card mb-2" id="job-{{ j.pk }}"><div class="card-body">
     <div class="d-flex flex-wrap justify-content-between">
       <div><strong>{{ j.offer.item.name }}</strong> <span class="text-muted">{{ j.offer.unit.name }}</span> · {% blocktranslate with h=j.minutes|hours %}{{ h }} hours{% endblocktranslate %}
         {% if j.starts_at %} · {{ j.starts_at|date:"D j M Y, H:i" }}{% elif j.wished_date %} · {% blocktranslate with d=j.wished_date|date:"D j M" %}wished: {{ d }}{% endblocktranslate %} {{ j.get_wished_time_display }}{% endif %}</div>

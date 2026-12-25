@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load i18n ui_tags %}
+{% block content %}
+{% if user.is_authenticated %}
+<div class="hello"><h1>{% translate "Welcome! Let us go on." %}</h1>
+<p>{% translate "Your email address is confirmed. Now tell us how others should call you." %}</p></div>
+<p><a class="btn btn-primary btn-lg" href="{% url 'members:join_about' %}">{% translate "Go on with joining" %}</a></p>
+{% else %}
+<div class="hello reading"><h1>{% translate "Welcome to Unicorn" %}</h1>
+<p>{% translate "Here people work for each other, and plan together what everyone needs. An hour of work counts the same for everyone." %}</p></div>
+<ul class="tiles tiles-3 big-tiles">
+  <li class="tile">{% picture "offer" "picture-lg" %}<b>{% translate "You help with what you can do" %}</b><span>{% translate "Gardening, repairs, baking, teaching, caring for someone: whatever you are good at." %}</span></li>
+  <li class="tile">{% picture "hours" "picture-lg" %}<b>{% translate "Every hour gives you 1 UNIQ" %}</b><span>{% translate "The same for everyone, whatever the work is." %}</span></li>
+  <li class="tile">{% picture "find" "picture-lg" %}<b>{% translate "You use your UNIQ" %}</b><span>{% translate "For what others do and make. The price is simply the hours of work inside it." %}</span></li>
+</ul>
+<p class="step-buttons"><a class="btn btn-primary btn-lg" href="{% url 'account_signup' %}">{% translate "Join" %}</a>
+  <a class="btn btn-outline-primary btn-lg" href="{% url 'market:index' %}">{% translate "Look around first" %}</a></p>
+<p>{% translate "Are you a member already?" %} <a href="{% url 'account_login' %}">{% translate "Log in" %}</a></p>
+{% endif %}
+<details class="more reading"><summary>{% translate "How Unicorn works, in five sentences" %}</summary>
+{% include "core/_how.html" %}</details>
+{% endblock %}

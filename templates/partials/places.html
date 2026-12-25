@@ -1,0 +1,3 @@
+{% load ui_tags %}<ul class="places">
+{% for name, url, pic, here in rows %}  <li><a href="{{ url }}"{% if here %} aria-current="true"{% endif %}>{% icon pic %}{{ name }}</a></li>
+{% endfor %}</ul>

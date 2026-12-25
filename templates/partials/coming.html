@@ -1,0 +1,7 @@
+{% load i18n ui_tags %}{% if coming %}<section aria-labelledby="coming-title">
+  <h2 id="coming-title">{% firstof title _("The next days") %}</h2>
+{% regroup coming by date as days %}{% for d in days %}  <p class="day">{{ d.grouper|day|capfirst }}</p>
+  <ul class="rows">
+{% for r in d.list %}    <li><a class="row-link" href="{{ r.url }}">{% if r.all_day %}{% icon "box" %}{% else %}<span class="time">{{ r.when|date:"H:i" }}</span>{% endif %}<span><b>{{ r.title }}</b>{% if r.line %}<span class="line">{{ r.line }}</span>{% endif %}</span>{% icon "next" %}</a></li>
+{% endfor %}  </ul>
+{% endfor %}</section>{% endif %}

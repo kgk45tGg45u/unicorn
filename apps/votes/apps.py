@@ -10,7 +10,9 @@ class VotesConfig(AppConfig):
         from apps.core.management.commands import daily
         from apps.tickets import actions
 
-        from . import elections, jobs  # noqa: F401
+        from . import elections, jobs, waiting  # noqa: F401
+
+        waiting.register()
 
         actions.register("start_elections", elections.start_first_elections)
 

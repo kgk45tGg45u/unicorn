@@ -631,7 +631,7 @@ The owner asked for pages that people with little computer experience can use: t
 
 ---
 
-### - [ ] P15.T31 — The warm look, five places, the home page that asks
+### - [x] P15.T31 — The warm look, five places, the home page that asks
 
 **Read:** docs/10 (the everyday words); docs/11 (2026-12-25); `templates/base.html`, `static/css/unicorn.css`.
 **Files:** `templates/base.html`, `templates/partials/`, `static/css/unicorn.css`, `static/js/unicorn.js`, `static/fonts/`, `static/icons/`, `apps/core/` (ui tags, `waiting.py`, views, home, the place pages, "Everything in Unicorn"), THIRD_PARTY.md, docs/09, docs/10, tests
@@ -640,7 +640,7 @@ The owner asked for pages that people with little computer experience can use: t
 1. Warm and friendly: cream background, warm green for the one thing to press, orange as an accent, round cards, small pictures, large letters. Contrast at least 4.5:1, the keyboard focus always visible, everything still works at phone width and without JavaScript.
 2. **Five places:** Home, Market, My work, Decide, Me; at the bottom on a phone, at the top on a computer. Every other page is one step behind one of them, with a line that explains it, and on one page "Everything in Unicorn" with a search field.
 3. **The home page** first shows what waits for the member (jobs, hours, votes, payments, messages, one list from every app), then four big buttons, then the coming days. The rest is under "Show more".
-4. **The hour picture:** a price or an amount in UNIQ is also drawn as clocks, a full circle for each hour.
+4. The home page shows the account balance in one short line, "Account balance: 3.25 UNIQ". No circles or clocks for hours, and no sentence around it (owner, 2026-12-25).
 5. One way to draw a field: a large label, a hint in simple words, an example, the error next to the field.
 
 **Tests:** the five places on every page; visitors see no member links; every page of the old menu is on "Everything in Unicorn"; the home page lists what waits; the accessibility tests.

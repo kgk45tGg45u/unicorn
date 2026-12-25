@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "My work" %} · Unicorn{% endblock %}
+{% block content %}
+<h1>{% translate "My work" %}</h1>
+{% translate "To do now" as now_title %}{% include "partials/waiting.html" with title=now_title %}
+{% translate "What comes next" as next_title %}{% include "partials/coming.html" with title=next_title %}
+<h2 class="mt-4">{% translate "My workplaces" %}</h2>
+{% include "units/_my_units.html" with mine=my_units %}
+{% place_pages "work" True %}
+<details class="more"><summary>{% translate "Show more" %}</summary>{% place_pages "work" False %}</details>
+{% endblock %}

@@ -1,2 +1,4 @@
 /* The error and offline pages stand alone, so they carry their own small style. */
-.plain-page { font-family: sans-serif; max-width: 32rem; margin: 3rem auto; padding: 0 1rem; }
+.plain-page { max-width: 32rem; margin: 3rem auto; padding: 0 1.25rem; background: #FFF7E6; color: #2D2A24; font: 1.15rem/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.plain-page h1 { font-size: 1.8rem; line-height: 1.2; }
+.plain-page a { color: #23603B; }

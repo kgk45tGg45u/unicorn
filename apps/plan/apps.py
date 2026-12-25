@@ -9,9 +9,10 @@ class PlanConfig(AppConfig):
     def ready(self):
         from apps.core.management.commands import daily
 
-        from . import apply, jobs  # noqa: F401
+        from . import apply, jobs, waiting  # noqa: F401
 
         apply.register()
+        waiting.register()
         for entry in (("plan.daily", {}),):
             if entry not in daily.DAILY_JOBS:
                 daily.DAILY_JOBS.append(entry)

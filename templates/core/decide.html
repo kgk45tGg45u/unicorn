@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Decide" %} · Unicorn{% endblock %}
+{% block content %}
+<h1>{% translate "Decide" %}</h1>
+<p class="lead reading">{% translate "Unicorn belongs to its members. Here we talk about everything and decide it together." %}</p>
+{% translate "Your answer is needed" as decide_title %}{% include "partials/waiting.html" with title=decide_title %}
+{% place_pages "decide" True %}
+<details class="more"><summary>{% translate "Show more" %}</summary>{% place_pages "decide" False %}</details>
+{% endblock %}

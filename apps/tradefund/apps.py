@@ -9,13 +9,14 @@ class TradefundConfig(AppConfig):
     def ready(self):
         from apps.core.management.commands import daily
 
-        from . import benefits, jobs, payments, purchases, services, trust  # noqa: F401
+        from . import benefits, jobs, payments, purchases, services, trust, waiting  # noqa: F401
 
         payments.register()
         services.register()
         trust.register()
         purchases.register()
         benefits.register()
+        waiting.register()
         for entry in (
             ("tradefund.fx", {}),
             ("tradefund.deadlines", {}),

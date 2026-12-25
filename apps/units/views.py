@@ -36,6 +36,7 @@ def unit_page(request, slug):
         "units/unit.html",
         {
             "unit": unit,
+            "place": "work" if is_worker else "market",  # where the back link leads
             "workers": [m.member for m in services.workers(unit)],
             "is_worker": is_worker,
             "monthly": monthly,

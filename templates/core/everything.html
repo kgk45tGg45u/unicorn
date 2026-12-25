@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Everything in Unicorn" %}{% endblock %}
+{% block content %}
+<h1>{% translate "Everything in Unicorn" %}</h1>
+<form method="get" role="search" class="ask">
+  <label class="form-label" for="find">{% translate "What are you looking for?" %}</label>
+  <div class="form-text" id="find-hint">{% translate "Write one word, for example: hours, messages, vote, leave." %}</div>
+  <div class="search-row"><input class="form-control" id="find" name="q" value="{{ q }}" maxlength="60" type="search" aria-describedby="find-hint" autocomplete="off" data-filter="#pages">
+  <button class="btn btn-primary" type="submit">{% translate "Find" %}</button></div>
+</form>
+<div id="pages" aria-live="polite">
+{% for g in groups %}<section class="group"><h2>{% icon g.icon %} {% if g.url %}<a href="{% url g.url %}">{{ g.title }}</a>{% else %}{{ g.title }}{% endif %}</h2>
+<p class="text-muted">{{ g.line }}</p>
+<ul class="rows">
+{% for p in g.pages %}  <li data-words="{{ p.title }} {{ p.line }} {{ p.words }}"><a class="row-link" href="{% url p.name %}">{% icon p.icon %}<span><b>{{ p.title }}</b><span class="line">{{ p.line }}</span></span>{% icon "next" %}</a></li>
+{% endfor %}</ul></section>
+{% endfor %}
+</div>
+<p class="nothing"{% if groups %} hidden{% endif %}>{% translate "Nothing was found. Try another word." %}{% if q %} <a href="{% url 'core:everything' %}">{% translate "Show everything" %}</a>{% endif %}</p>
+<h2 class="mt-5">{% translate "How Unicorn works, in five sentences" %}</h2>
+<div class="reading">{% include "core/_how.html" %}</div>
+{% if request.member.status == "member" %}<p>{% translate "Do you have a question?" %} <a href="{% url 'tickets:new' %}">{% translate "Ask the other members" %}</a></p>{% endif %}
+{% endblock %}

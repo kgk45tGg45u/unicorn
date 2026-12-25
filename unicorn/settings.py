@@ -260,7 +260,7 @@ ADMIN_PATH = env("ADMIN_PATH", default="backoffice").strip("/")
 # verification off, verify people by hand, change defaults directly, and run the test world of fake people.
 # Production's .env never has this line; `launch_check` fails while it is on.
 STAGING = env.bool("UNICORN_STAGING", default=False)
-LOGIN_REDIRECT_URL = "/me/"
+LOGIN_REDIRECT_URL = "/"  # the home page shows what waits (P15.T31)
 ACCOUNT_SIGNUP_REDIRECT_URL = "/join/"
 
 # allauth declares conditional unique constraints that MySQL ignores; allauth also checks them in code.

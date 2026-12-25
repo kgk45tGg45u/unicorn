@@ -1,0 +1,11 @@
+{% load i18n ui_tags %}{% if many %}<fieldset class="ask{% if field.errors %} has-problem{% endif %}"{% if show_if %} data-show-if="{{ show_if }}"{% endif %}{% if described %} aria-describedby="{{ described }}"{% endif %}>
+  <legend class="form-label">{{ field.label }}</legend>
+{% else %}<div class="ask{% if field.errors %} has-problem{% endif %}"{% if show_if %} data-show-if="{{ show_if }}"{% endif %}>
+  {% if not single %}<label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}{% if not field.field.required %} <span class="optional">{% translate "(you can leave this empty)" %}</span>{% endif %}</label>{% endif %}
+{% endif %}{% if not single and field.help_text or not single and example %}  <div class="form-text" id="hint-{{ key }}">{{ field.help_text }}{% if example %} {% blocktranslate %}For example: {{ example }}{% endblocktranslate %}{% endif %}</div>{% endif %}
+  {% for e in field.errors %}<p class="problem" id="problem-{{ key }}">{{ e }}</p>{% endfor %}
+{% if many %}  <div class="choices {{ css }}">{% for c in choices %}<label class="choice" for="{{ c.id }}"><input class="form-check-input" type="{{ type }}" name="{{ field.html_name }}" id="{{ c.id }}" value="{{ c.value }}"{% if c.on %} checked{% endif %}><span><b>{{ c.title }}</b>{% if c.line %}<span>{{ c.line }}</span>{% endif %}</span>{% if c.picture %}{% picture c.picture %}{% endif %}</label>{% endfor %}</div>
+</fieldset>{% elif single %}  <label class="choice" for="{{ field.id_for_label }}">{{ input }}<span><b>{{ field.label }}</b>{% if field.help_text %}<span id="hint-{{ key }}">{{ field.help_text }}</span>{% endif %}</span></label>
+</div>{% elif unit %}  <div class="with-unit">{{ input }}<span>{{ unit }}</span></div>
+</div>{% else %}  {{ input }}
+</div>{% endif %}

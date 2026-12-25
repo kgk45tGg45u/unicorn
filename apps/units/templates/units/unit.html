@@ -56,7 +56,7 @@
   </form>
 {% endif %}
 {% if requests %}
-  <h2 class="h5">{% translate "People asking to join" %}</h2>
+  <h2 id="requests" class="h5">{% translate "People asking to join" %}</h2>
   {% for r in requests %}
     <form method="post" action="{% url 'units:decide_join' r.pk %}" class="d-flex gap-2 align-items-center mb-2">{% csrf_token %}
       <span>{{ r.member.display_name }}{% if r.posting %} · {{ r.posting.what }}{% endif %}{% if r.message %} — {{ r.message }}{% endif %}</span>

@@ -1,12 +1,12 @@
-{% load i18n static %}<!doctype html>
+{% load i18n static ui_tags %}<!doctype html>
 <html lang="{{ LANGUAGE_CODE|default:'en' }}">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false}'>
   <title>{% block title %}Unicorn{% endblock %}</title>
   <link rel="manifest" href="{% static 'manifest.webmanifest' %}">
-  <meta name="theme-color" content="#3b3b98">
+  <meta name="theme-color" content="#FFF7E6">
   <link rel="icon" href="{% static 'icons/icon-192.png' %}">
   <link rel="stylesheet" href="{% static 'vendor/bootstrap.min.css' %}">
   <link rel="stylesheet" href="{% static 'css/unicorn.css' %}">
@@ -26,7 +26,8 @@
     </div>
   </div>
   {% endif %}
-  <main id="content" class="container py-4" tabindex="-1">
+  <main id="content" class="container py-3" tabindex="-1">
+    {% block back %}{% back_link %}{% endblock %}
     {% if messages %}
       {% for message in messages %}
         <div class="alert alert-{{ message.tags|default:'info' }}" role="alert">{{ message }}</div>
@@ -34,16 +35,18 @@
     {% endif %}
     {% block content %}{% endblock %}
   </main>
-  <footer class="container py-3 border-top small">
+  <footer class="container page-foot">
    <nav aria-label="{% translate 'About Unicorn' %}">
-    <a class="me-3" href="{% url 'ledger:open_books' %}">{% translate "Open books" %}</a>
-    <a class="me-3" href="{% url 'rules:index' %}">{% translate "Rules" %}</a>
-    <a class="me-3" href="{% url 'core:imprint' %}">{% translate "Imprint" %}</a>
-    <a class="me-3" href="{% url 'core:privacy' %}">{% translate "Privacy" %}</a>
-    <a class="me-3" href="{% url 'core:terms' %}">{% translate "Terms" %}</a>
-    <a class="me-3" href="{% url 'members:contract' %}">{% translate "Contract" %}</a>
-    <a class="me-3" href="{% url 'core:third_party' %}">{% translate "Third-party notices" %}</a>
-    <a class="me-3" href="{{ SOURCE_URL }}">{% translate "Source code" %}</a>
+    <a href="{% url 'core:everything' %}">{% translate "Everything in Unicorn" %}</a>
+    <a href="{% url 'ledger:open_books' %}">{% translate "Open books" %}</a>
+    <a href="{% url 'rules:index' %}">{% translate "Rules" %}</a>
+    <a href="{% url 'members:contract' %}">{% translate "Contract" %}</a>
+    <a href="{% url 'core:privacy' %}">{% translate "Privacy" %}</a>
+    <a href="{% url 'core:terms' %}">{% translate "Terms" %}</a>
+    <a href="{% url 'core:imprint' %}">{% translate "Imprint" %}</a>
+    <a href="{% url 'core:third_party' %}">{% translate "Third-party notices" %}</a>
+    <a href="{{ SOURCE_URL }}">{% translate "Source code" %}</a>
+    {% if ON_STAGING and user.is_staff %}<a href="{% url 'operators:staging' %}">{% translate "Staging operator" %}</a>{% endif %}
     <span class="text-muted">{% blocktranslate with v=UNICORN_VERSION %}Version {{ v }}{% endblocktranslate %}</span>
    </nav>
   </footer>

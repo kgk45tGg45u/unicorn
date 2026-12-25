@@ -1,6 +1,7 @@
 """Accessibility basics (P14.T11): labels, alt text, one h1, a skip link, and an installable app that updates."""
 
 import json
+import re
 from html.parser import HTMLParser
 from io import StringIO
 from pathlib import Path
@@ -84,6 +85,9 @@ def pages(db):
     unit = Unit.objects.get(slug="bakery")
     return {
         "home": reverse("core:home"),
+        "my work": reverse("core:work"),
+        "decide": reverse("core:decide"),
+        "everything": reverse("core:everything"),
         "market": reverse("market:index"),
         "an offer": reverse("catalogue:offer", args=[world.bread.pk]),
         "a recipe": (reverse("catalogue:recipe", args=[world.bread.pk]), world.baker),
@@ -185,9 +189,19 @@ def test_focus_is_visible_and_muted_text_has_enough_contrast():
         hi, lo = sorted((luminance(a), luminance(b)), reverse=True)
         return (hi + 0.05) / (lo + 0.05)
 
-    assert ratio("#565e64", "#f8f9fa") >= 4.5  # muted text on Bootstrap's light grey (the menu bar)
-    assert ratio("#1a1a8c", "#ffffff") >= 3  # the focus ring against the page (non-text contrast)
-    assert ratio("#3b3b98", "#ffffff") >= 4.5  # the brand colour on white
+    colour = dict(re.findall(r"--([a-z-]+): (#[0-9A-Fa-f]{6});", css))
+    text_on = {  # every pair of letters and ground that the pages use
+        "ink": ("paper", "card", "sand", "leaf-soft", "apricot-soft", "red-soft", "apricot", "sun"),
+        "soft": ("paper", "card", "sand", "leaf-soft", "apricot-soft"),
+        "leaf-dark": ("paper", "card", "leaf-soft", "sand", "apricot-soft"),
+        "red": ("paper", "card", "red-soft"),
+    }
+    for letters, grounds in text_on.items():
+        for ground in grounds:
+            assert ratio(colour[letters], colour[ground]) >= 4.5, (letters, ground)
+    assert ratio("#ffffff", colour["leaf"]) >= 4.5 and ratio("#ffffff", colour["red"]) >= 4.5  # the buttons
+    for ground in ("paper", "card"):  # the edge of a field, and the ring around what the keyboard is on
+        assert ratio(colour["field-line"], colour[ground]) >= 3 and ratio("#2D2A24", colour[ground]) >= 3, ground
 
 
 def test_the_checker_itself_finds_missing_labels_alt_text_and_headings():
