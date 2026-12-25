@@ -566,6 +566,138 @@ The owner tried staging and found: insurance had to be ticked; units and hours w
 
 ---
 
+## Easier for everyone (owner's request, 2026-12-25)
+
+The owner asked for pages that people with little computer experience can use: they sign up, enter their work and enter their hours without help, see only what they need, and every harder field has a hint in simple words with an example. No feature may be lost. His decisions are in docs/11 (2026-12-25); the everyday words are in docs/10. **The first pages (T31 to T34) are shown to the owner before T35 starts.**
+
+### - [ ] P15.T27 — A random checker's "no" to hand-typed hours is final
+
+**Read:** docs/06 section 3; docs/11 (2026-12-20 and 2026-12-25); `tickets.confirm`, `units.services` (hand hours), `votes.services.finish`.
+**Files:** `apps/tickets/confirm.py`, `apps/tickets/briefs.py`, `apps/units/services.py`, docs/05, docs/06, tests
+
+**Do:**
+1. When one of the two checkers of an `hours_check` says no, the hours are not paid and no panel is drawn. The petition right stays.
+2. A checker who did not answer has not said no: when only silence is counted, a panel looks at the hours, as before.
+3. The worker is told why, that they may send the hours again with a better description, and until when a petition may be started.
+4. If a petition leads to a vote of all members and they say yes, the hours are paid (in the open month, when their own is closed).
+
+**Tests:** one no rejects without a panel and starts the petition time; two silent seats still go to a panel; a won vote pays the rejected hours once.
+
+---
+
+### - [ ] P15.T28 — Mediators read the messages of the disagreement
+
+**Read:** docs/08; docs/privacy/data_map.md; `market.conversations`, `tickets.mediation`.
+**Files:** `apps/market/conversations.py`, `apps/tickets/mediation.py`, `apps/tickets/views.py`, the mediation page, the conversation pages, `apps/market/templates/market/my_orders.html`, docs/08, the data map, the privacy notice, tests
+
+**Do:**
+1. While a mediation runs, its mediators may read (never write) the messages between the two sides: the conversation about the offer the disagreement names, or, if it names none, every conversation between the two sides. When the mediation ends, they can no longer read them.
+2. Both sides are told: on every conversation page, and on the mediation page.
+3. An order, booking or job with a problem has a link "Ask for help with this disagreement" that fills in the other side and the offer.
+
+**Tests:** a mediator reads the conversation and cannot write in it; a member who is no mediator, a replaced mediator and a mediator of a finished mediation cannot read it; a conversation with a third unit stays closed.
+
+---
+
+### - [ ] P15.T29 — Needed things that last, and things needed every month or year
+
+**Read:** docs/04 sections 5, 6 and 8; docs/11 (2026-12-25); `catalogue.services` (add_input, recompute, preview), `market.services` (explode, request_service_inputs, _make_request).
+**Files:** `apps/catalogue/` (OfferInput: `rhythm`, `lasts_for`; services, engine data, open data), `apps/market/` (model `RunningSupply`; `InputRequest.supply`; `supplies.py`; the Work page), docs/04, docs/06, the data map, tests
+
+**Do:**
+1. A needed thing is needed **every time** (each hour, session or batch, or once per job, as before), **lasts for several** jobs until it is finished, or is needed **once a month** or **once a year**.
+2. **Its share is in the price:** the thing divided by the work it is for. For a lasting thing that is the number of jobs (or hours, sessions, batches) one lasts; for a monthly or yearly thing the work the provider expects in that time. The share does not move with demand (HF-3). Things bought outside stay with the trade fund: their share is shown in euros and never becomes UNIQ (HF-4).
+3. **Asking for it:** a lasting thing is asked for with the first work that needs it, and again after "It is finished"; a monthly thing with the first work of a calendar month; a yearly thing with the first work, and again twelve months later. One thing serves all offers of the unit that need it.
+4. **"It is finished"** on the unit's Work page: a new one is asked for (at once when agreed work needs it), and the number is corrected from the real use. "It broke or was lost" asks for a new one without correcting.
+5. When the real work of the last months is very different from what was expected (`governance.plausibility.deviation`, for `governance.plausibility.months` months), the unit's contact person is told and can take the real number with one press.
+6. When all the work that needed a thing is cancelled before it was handed over, the request is cancelled too.
+
+**Tests:** the shares in the price of a job, a session and a batch; the price does not change when fewer people order (`test_hf03_a_monthly_thing_does_not_move_with_demand`); a second job does not ask again; finished asks again and corrects; two offers share one monthly thing; a job in the next month asks anew; cancelling the only job cancels the request; a notice after two months far from the estimate.
+
+---
+
+### - [ ] P15.T30 — Units look for people; a second unit needs a reason
+
+**Read:** docs/06 section 2; docs/11 (2026-12-25); `units.services` (open_unit, request_to_join), `logistics.geo`.
+**Files:** `apps/units/` (model `PeopleWanted`; `finding.py`; services, views, forms, pages), `apps/market/needs.py` and `needs.html`, `apps/testworld/work.py`, docs/06, the permission matrix, tests
+
+**Do:**
+1. A unit's responsible or council can say **"We are looking for people"**: for what, how many, hours a week, a few words. It is shown on the unit's page, on the list of units and on the needs board, and it ends by itself when enough people were taken in. It only informs (HF-10); who joins is decided as before (HF-20).
+2. **Suggestions** for a person who wants to offer something: units that look for people for the same work, near first; and for something physical, units nearby that already make it.
+3. **A second unit needs a reason:** a member who already works in a unit says why the work cannot be done there (another town, other people, free for everyone, the others there do not want it, or their own words). It is written in the audit record. Then it opens as before.
+4. Whoever asked to join is told the answer.
+
+**Tests:** only the unit's editors post; a post closes when enough people joined; the suggestions put units looking for the same work first and leave out units far away for physical things; a second unit without a reason is refused and with one opens; the answer to a join request is a notification.
+
+---
+
+### - [ ] P15.T31 — The warm look, five places, the home page that asks
+
+**Read:** docs/10 (the everyday words); docs/11 (2026-12-25); `templates/base.html`, `static/css/unicorn.css`.
+**Files:** `templates/base.html`, `templates/partials/`, `static/css/unicorn.css`, `static/js/unicorn.js`, `static/fonts/`, `static/icons/`, `apps/core/` (ui tags, `waiting.py`, views, home, the place pages, "Everything in Unicorn"), THIRD_PARTY.md, docs/09, docs/10, tests
+
+**Do:**
+1. Warm and friendly: cream background, warm green for the one thing to press, orange as an accent, round cards, small pictures, large letters. Contrast at least 4.5:1, the keyboard focus always visible, everything still works at phone width and without JavaScript.
+2. **Five places:** Home, Market, My work, Decide, Me; at the bottom on a phone, at the top on a computer. Every other page is one step behind one of them, with a line that explains it, and on one page "Everything in Unicorn" with a search field.
+3. **The home page** first shows what waits for the member (jobs, hours, votes, payments, messages, one list from every app), then four big buttons, then the coming days. The rest is under "Show more".
+4. **The hour picture:** a price or an amount in UNIQ is also drawn as clocks, a full circle for each hour.
+5. One way to draw a field: a large label, a hint in simple words, an example, the error next to the field.
+
+**Tests:** the five places on every page; visitors see no member links; every page of the old menu is on "Everything in Unicorn"; the home page lists what waits; the accessibility tests.
+
+---
+
+### - [ ] P15.T32 — Joining in small steps
+
+**Read:** P01.T01, P01.T03, P01.T05; `members.views.join_about`, allauth's sign-up pages.
+**Files:** `templates/account/`, `templates/mfa/`, `apps/members/` (forms, views, pages), `apps/core/countries.py`, `apps/testworld/joining.py`, tests
+
+**Do:**
+1. Joining shows its steps: email, code, how others see you, about you (private), the contract, what happens next. The email is confirmed with a code typed on the same page.
+2. Countries are chosen from a list; the currency follows the country and can be changed. Each question says why it is asked.
+3. The contract shows one line in simple words above each part; the full text counts and every part is still ticked.
+4. "What happens next" shows what is done and what is missing, the member number to give to others, and "Prepare your work now".
+
+**Tests:** the whole way from the email to the contract; a wrong country is refused; under 18 is refused; the test world still joins.
+
+---
+
+### - [ ] P15.T33 — "Offer my work": one guided path
+
+**Read:** P15.T20, T22, T29, T30; docs/11 (2026-12-25).
+**Files:** `apps/catalogue/` (model `WorkDraft`; `offering.py`; forms, views, pages), `apps/privacy/exporters.py`, the data map, the permission matrix, tests
+
+**Do:**
+1. Small steps, one question at a time, each with hints and examples: what is it; where will you do it (a unit you have, one that looks for people, or a new one); how do people get it; how long does it take; what do you need; look and publish. The answers are kept, so a person can stop and go on later.
+2. A person who works alone gets the unit made by itself, named after them, when they publish. A new unit is offered last, and with the reason of T30 when they already have one.
+3. **Before they are verified** people may fill in everything. Nobody else sees it, and nothing is opened or published (HF-13). When they are verified they are told, and press "Publish".
+4. The recipe page of an existing offer uses the same form for needed things.
+
+**Tests:** a new person walks the path and has an offer in the market; an unverified one cannot publish and can after verification (`test_hf13_a_draft_before_verification_publishes_nothing`); the existing unit is used by default; the price on the last step is the price after publishing; a problem on publishing leaves nothing half-made.
+
+---
+
+### - [ ] P15.T34 — My work, and entering hours
+
+**Read:** docs/06 sections 3 and 4; P15.T21, T23; `units.views.my_hours`, `market.views.unit_work`.
+**Files:** `apps/units/` and `apps/market/` (the place "My work", my hours, the Work page), tests
+
+**Do:**
+1. **My work** lists what to do now and next in all the member's units, each with its one button.
+2. **Enter my hours** shows the work that is waiting for its hours (jobs, sessions, batches, work for other units, social work, the timer) and asks "How long did it take?" with hours and quarter hours to choose.
+3. The unit's Work page shows only parts that have something in them; the rest is under "Show more".
+4. Hours are written "2 h 30 min" and days "Fri 25 Dec", never as minutes and numbers.
+
+**Tests:** a job, a session and a batch get their hours from the same page and the member comes back to it; empty parts are not shown; the hours rules of T21 still hold.
+
+---
+
+### - [ ] P15.T35 — All other pages: everyday words, less at once, hints
+
+*Starts when the owner has seen T31 to T34 and agreed.* Every other page gets the everyday words of docs/10, the main thing first with the rest under "Show more", and hints with examples for the harder fields. A test looks for the book's words on the pages.
+
+---
+
 ## Acceptance check for phase 15
 
 1. Staging and production run over HTTPS on the Virtualmin box, with static files, cron, email and backups.

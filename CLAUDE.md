@@ -92,7 +92,8 @@ config/defaults.yaml     the democratic defaults (read-only for you)
 ### Words on screen
 
 - Every text a member sees is plain English and wrapped for translation: `{% translate %}` in templates, `gettext_lazy` / `gettext` in Python. Only English exists for now; other languages come later.
-- Use the words of the glossary: UNIQ, unit, working council, ticket, random confirmers, trade fund, holder, needs board.
+- Pages use everyday words, not the book's words (owner, 2026-12-25): see "The words on the pages" in docs/10. Code, documents and rules keep the book's words.
+- Every harder field has a hint in simple words and an example. The main thing comes first; the rest is under "Show more".
 - Never show technical errors to members. Show what happened and what they can do.
 
 ### Database

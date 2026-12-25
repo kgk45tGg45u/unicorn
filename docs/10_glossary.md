@@ -62,3 +62,61 @@ Words used in the app, the documents and the code. Code names are in `code font`
 | **Post box** | The registered association (e.V.): no money, no decision power, signs where the law needs a name. | (legal) |
 | **Coordination unit** | The system unit whose hours are governance work. | `Unit.kind = coordination` |
 | **Identity helper** | A verified member who checks new members in person. | `members.InPersonCheck` |
+
+## The words on the pages
+
+*Owner, 2026-12-25: the pages use only everyday words. The words above stay in the rules (docs/01), the documents and the code. When a page needs a word that is missing here, choose the plainest one and add it to this table.*
+
+| Book, documents, code | On the pages | How a page explains it where it first matters |
+|---|---|---|
+| UNIQ | UNIQ | One hour of work gives 1 UNIQ, the same for everyone. |
+| unit | workplace | One person or a group that works for others. For a person's own: "my workplace", or simply "my work". |
+| social unit | workplace that is free for everyone | Nobody pays for the help; everyone pays the hours together, through the tax. |
+| working council | colleagues | "Your colleagues decide", "Our decisions", "Our rules". |
+| responsible | contact person | The one who speaks for the workplace for now. |
+| offer | offer | What a workplace does or makes for others. |
+| recipe | what it needs | The things and tools the work uses. |
+| input | needed thing | |
+| made in Unicorn | another workplace makes it | |
+| own, free (`own_free`) | I have it | Provided free by a member. |
+| bought outside, bought from capitalism | bought in a shop | Paid with the shared euros, never with UNIQ. |
+| direct hours, indirect hours | direct work, indirect work | Direct work is done on the thing itself. Indirect work is inside the things it needs. |
+| euro content | bought in shops | |
+| batch | one go | How many are made at once. |
+| cycle days | days until it is ready | |
+| advance share, made ahead | made ahead, without an order | |
+| own initiative | made without an order, paid when sold | |
+| placeholder | nobody in Unicorn makes it yet | |
+| hold, held UNIQ | set aside | Set aside until the work is done, then used. |
+| needs board | wanted | What people are looking for. |
+| flat tax | tax | The same share of every hour, for care, tools and people who cannot work. |
+| Fund 1, Fund 2 | (only in the open books) | "The UNIQ are used up when you spend them. Nobody else gets them." |
+| period | month | |
+| ticket | topic | A question, an idea, a proposal or a complaint. |
+| random confirmers | members chosen at random | "4 members chosen at random". |
+| panel | 12 members chosen at random | |
+| seat | you were chosen | "You were chosen to look at this." |
+| brief | in short | |
+| referendum | vote of all members | |
+| petition | petition | Signatures that ask for a vote of all members. |
+| mandate, delegate | the person chosen to do it | |
+| mediation | help with a disagreement | Three members help both sides to agree. |
+| mediator | helper for disagreements | |
+| flag | report | |
+| trade fund | shared euros | Euros that belong to all members together. |
+| holder | euro keeper | A member who keeps a part of the shared euros in their own bank account. |
+| cap | the most you may keep | |
+| trust rating | how much you may keep, and why | |
+| payment request | please pay | |
+| purchase request | something to buy | |
+| set-aside | the part for everyone | |
+| union | union of workplaces | Workplaces of the same trade that help each other. |
+| plan check | check against the yearly plan | |
+| default | rule that members can change | |
+| hard frame | basic rules | |
+| input-output table | how everything is made | |
+| verified member | member (after someone checked who they are) | |
+| vouch | confirm that you know someone | |
+| identity helper | member who checks IDs | |
+| in-person check | meeting in person | |
+| coordination work | deciding together | Hours for votes, checks and meetings. |
