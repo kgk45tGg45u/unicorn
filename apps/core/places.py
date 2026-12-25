@@ -246,7 +246,7 @@ for _page in PAGES:
 # Where a page belongs when it is not in the list itself (one order, one topic, one vote ...).
 _PLACE_OF = {
     "market:work": WORK, "market:work_action": WORK, "market:sale": WORK, "market:unit_reviews": WORK,
-    "units:list": WORK, "units:unit": MARKET,
+    "units:list": WORK, "units:unit": MARKET, "units:confirm_served": HOME,
     "catalogue:recipe": WORK, "catalogue:change_input": WORK, "catalogue:add_input": WORK,
     "catalogue:offer_step": WORK, "catalogue:offer_done": WORK, "catalogue:join_forces": WORK,
     "ledger:my_uniq_csv": ME,

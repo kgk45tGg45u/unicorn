@@ -250,4 +250,26 @@ def test_the_page_offers_the_form_only_for_social_units_and_projects(client):
     assert "Now Sam is asked whether they are right." in page and "Sam is asked" in page
     client.force_login(served.user)
     page = client.get(reverse("units:my_hours")).content.decode()
-    assert reverse("units:confirm_served", args=[entry.pk]) in page
+    ask = reverse("units:confirm_served", args=[entry.pk])
+    assert ask in page and ask in client.get("/").content.decode()
+
+
+def test_the_member_served_answers_on_the_page_and_reads_what_happens(client, monkeypatch):
+    monkeypatch.setattr(  # the extra check with a code has its own test (apps/members/tests/test_sensitive.py)
+        "allauth.account.internal.flows.reauthentication.did_recently_reauthenticate", lambda request: True
+    )
+    me, served = make_member("a@x.org", "Ada"), make_member("s@x.org", "Sam")
+    pool(3)
+    unit = unit_of(me, "social")
+    first, second = (services.record_hours_by_hand(me, unit, today(), n, served=served) for n in (90, 45))
+    client.force_login(served.user)
+    page = client.get(reverse("units:confirm_served", args=[first.pk])).content.decode()
+    assert "Did Ada work 1 hour 30 minutes for you?" in page and "Yes, this is right" in page
+    r = client.post(reverse("units:confirm_served", args=[first.pk]), {"answer": "yes"}, follow=True)
+    first.refresh_from_db()
+    assert r.redirect_chain[0][0] == "/" and "Ada gets the UNIQ for this work now." in r.content.decode()
+    assert first.status == "paid"
+    no = {"answer": "no", "reason": "It was only half an hour"}
+    r = client.post(reverse("units:confirm_served", args=[second.pk]), no, follow=True)
+    second.refresh_from_db()
+    assert "Two members chosen at random look at it now." in r.content.decode() and second.check_ticket is not None

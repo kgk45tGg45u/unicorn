@@ -398,15 +398,15 @@ def confirm_served(request, pk):
     if entry.served_member_id != request.member.pk:
         raise Http404
     if request.method == "POST":
+        yes = request.POST.get("answer") == "yes"
         try:
-            services.served_answer(
-                entry, request.member, request.POST.get("answer") == "yes", request.POST.get("reason", "")
-            )
+            services.served_answer(entry, request.member, yes, request.POST.get("reason", ""))
         except services.UnitError as e:
             messages.error(request, str(e))
         else:
-            messages.success(request, _("Thank you."))
-        return redirect("units:my_hours")
+            said = _("Thank you. %(who)s gets the UNIQ for this work now.") % {"who": entry.member.display_name}
+            messages.success(request, said if yes else _("Thank you. Two members chosen at random look at it now."))
+        return redirect("core:home")  # where they were asked
     waiting = entry.status == "submitted" and not entry.check_ticket_id
     return render(request, "units/confirm_served.html", {"entry": entry, "waiting": waiting})
 
