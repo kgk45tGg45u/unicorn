@@ -30,7 +30,7 @@
 ## 3. Logging in and permissions
 
 - **Login** by **passkey** (fingerprint, face or phone unlock) or by a **one-time code sent by email**. No passwords are stored (`django-allauth`: login by code and passkeys; the agent checks the exact settings against the installed version). The codes are 8 figures, easy to type on a phone; a login code works for 15 minutes, the code that confirms a new email address for 30, each for three tries, and the library limits how many codes an address can ask for (P15.T32).
-- **Re-authentication** within the last 15 minutes is required for: approving hours, confirming payments, voting, signing contracts, changing bank details, and holder actions.
+- **A login or the extra check within the last 15 minutes** is required for: approving hours, confirming payments, voting, signing contracts, changing bank details, and holder actions. The extra check is a code by email, or face, finger or phone lock. A fresh login counts (owner, 2026-12-25). The pages on which a person changes how they log in always ask for the extra check.
 - **Sessions** end after 2 weeks, or 12 hours without activity. New logins are notified by email.
 - **Permissions come from the data, not from roles handed out by someone:**
   - council member of unit X;

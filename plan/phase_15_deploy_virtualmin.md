@@ -694,7 +694,33 @@ The owner asked for pages that people with little computer experience can use: t
 
 ### - [ ] P15.T35 — All other pages: everyday words, less at once, hints
 
-*Starts when the owner has seen T31 to T34 and agreed.* Every other page gets the everyday words of docs/10, the main thing first with the rest under "Show more", and hints with examples for the harder fields. That includes the pages of the login library: logging in with a face or a finger, recovery codes, email addresses, logging out. A test looks for the book's words on the pages.
+*The owner has seen T31 to T34 and agreed (2026-12-25). The pages for running the platform (the admin, the operator's pages, the test world) stay as they are.* Every other page gets the everyday words of docs/10, the main thing first with the rest under "Show more", and hints with examples for the harder fields. That includes the pages of the login library: logging in with a face or a finger, recovery codes, email addresses, logging out. A test looks for the book's words on the pages.
+
+---
+
+### - [ ] P15.T36 — Change an offer, or take it out of the market
+
+**Read:** P15.T33; docs/06 section 4; docs/11 (2026-12-25).
+**Files:** `apps/catalogue/` (services, `offering.py`, forms, views, pages), `apps/market/` (what is agreed already), `apps/units/` (the page of a workplace), the permission matrix, tests
+
+**Do:**
+1. **Change it.** Who may edit an offer sees its answers as in the last step of "Offer my work", each with "Change": the words, how people get it, how long it takes, what is needed. The name and what it is counted in belong to the item and stay.
+2. The price is worked out again by the value engine (HF-3). What is ordered, booked or agreed keeps its price and its times: the length, the number of people and the place of sessions can only be changed when no booked date is open; dates that nobody booked follow the change.
+3. **Take it out of the market.** Nobody can order it any more; what is agreed is done and paid. Members with a standing order for it and workplaces that need it are told. "Put it back" checks everything again, like publishing.
+4. A workplace that makes things can change when it works (when somebody orders, all the time, in some months, once).
+
+**Tests:** a change of the time gives a new price for new orders and keeps the old one for agreed jobs (`test_hf03_a_changed_offer_keeps_the_price_of_what_is_agreed`); booked sessions keep their length; an offer out of the market cannot be ordered and can be put back; only editors reach the pages.
+
+---
+
+### - [x] P15.T37 — A login counts for 15 minutes
+
+**Read:** docs/08 section 3; P01.T09; docs/11 (2026-12-25).
+**Files:** `apps/core/decorators.py`, `apps/members/tests/test_sensitive.py`
+
+**Do:** `sensitive_action` lets somebody pass who logged in, or answered the extra check, within the last 15 minutes. The pages of the login library (face or finger, recovery codes, email address) still ask for the extra check itself.
+
+**Tests:** a fresh login opens a sensitive page for 15 minutes, then the extra check comes; the extra check counts for another 15 minutes; adding a passkey still asks for it.
 
 ---
 

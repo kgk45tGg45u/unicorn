@@ -51,6 +51,9 @@ The owner's decisions that shape the app, with dates. Below them, the choices ma
 | 2026-12-25 | **Everyday words on the pages.** The book's words stay in the rules, the documents and the code; the pages use the words of docs/10, second table. A unit is a "workplace", because the word must fit one person as well as a group. "Direct work" and "indirect work" stay. | docs/10, CLAUDE.md section 5, P15.T31, T35 |
 | 2026-12-25 | **Five places and less at once.** Home (what waits for you, and what do you want to do?), Market, My work, Decide, Me; at the bottom on a phone. The main thing first, the rest under "Show more". Warm and friendly: cream, warm green or orange, round cards, small pictures. English only for now. | P15.T31–T35 |
 | 2026-12-25 | **The account balance is one short line**: "Account balance: 3.25 UNIQ". Hours are not drawn as circles or clocks, neither on the home page nor for prices. | P15.T31 |
+| 2026-12-25 | **The look of the new pages is approved** (the owner saw pictures of T31 to T34). All other pages follow in the same way. The pages for running the platform (the admin, the operator's pages, the test world) stay as they are. | P15.T35 |
+| 2026-12-25 | **People can change an offer that is in the market, and take it out of the market.** Whoever may edit the offer can do both; what people have ordered or booked already stays as agreed. | docs/06 section 4, P15.T36 |
+| 2026-12-25 | **A login counts for 15 minutes.** Somebody who has just logged in is not asked for a second code before they vote, sign, confirm hours and so on. (The risk was named: whoever picks up the phone right after a login could do these things too.) | docs/08 section 3, P15.T37 |
 
 ## Choices made while writing, waiting for the owner
 
