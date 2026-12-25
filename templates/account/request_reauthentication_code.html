@@ -1,0 +1,12 @@
+{% extends "account/base_reauthenticate.html" %}
+{% load i18n ui_tags %}
+{% block reauthenticate_content %}
+<form method="post" action="{% url 'account_request_reauthentication_code' %}" novalidate>{% csrf_token %}
+  {{ form.non_field_errors }}
+  {% with addresses=form.recipient.field.choices %}{% if addresses|length == 1 %}{% for e in form.recipient.errors %}<p class="problem">{{ e }}</p>{% endfor %}
+  <p>{% blocktranslate with address=addresses.0.0 %}We send a code to <b>{{ address }}</b>.{% endblocktranslate %}</p><input type="hidden" name="recipient" value="{{ addresses.0.0 }}">
+  {% else %}{% translate "Where shall we send the code?" as l %}{% ask form.recipient label=l css="middle" %}{% endif %}{% endwith %}
+  {{ redirect_field }}
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Send me the code" %}</button></p>
+</form>
+{% endblock reauthenticate_content %}

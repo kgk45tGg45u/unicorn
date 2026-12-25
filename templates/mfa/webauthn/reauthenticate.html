@@ -1,0 +1,14 @@
+{% extends "account/base_reauthenticate.html" %}
+{% load i18n %}
+{% block reauthenticate_content %}
+<form method="post" action="{% url 'mfa_reauthenticate_webauthn' %}">{% csrf_token %}
+  {{ form.non_field_errors }}{{ form.credential.errors }}{{ form.credential }}
+  {{ redirect_field }}
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit" id="mfa_webauthn_reauthenticate">{% translate "Use my face, finger or phone lock" %}</button></p>
+</form>
+{{ js_data|json_script:"js_data" }}
+{% include "mfa/webauthn/snippets/scripts.html" %}
+<script data-allauth-onload="allauth.webauthn.forms.authenticateForm" type="application/json">{
+    "ids": {"authenticate": "mfa_webauthn_reauthenticate", "credential": "{{ form.credential.auto_id }}", "data": "js_data"}
+}</script>
+{% endblock reauthenticate_content %}

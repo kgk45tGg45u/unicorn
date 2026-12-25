@@ -64,6 +64,17 @@ window.addEventListener("load", function () {
   box.scrollIntoView({ block: "center" });
 });
 
+// Somebody puts an answer right: its red message has done its work and goes away. The button checks everything again.
+function putRight(field) {
+  var box = field.closest(".ask.has-problem");
+  if (!box) { return; }
+  box.classList.remove("has-problem");
+  box.querySelectorAll(".problem").forEach(function (p) { p.remove(); });
+}
+["input", "change"].forEach(function (kind) {
+  document.addEventListener(kind, function (e) { putRight(e.target); });
+});
+
 // "Everything in Unicorn": the list gets shorter while a word is typed. Without scripts the "Find" button does it.
 document.addEventListener("DOMContentLoaded", function () {
   document.querySelectorAll("input[data-filter]").forEach(function (field) {
@@ -95,6 +106,7 @@ document.addEventListener("click", function (e) {
   if (!button) { return; }
   var form = button.closest("form"), name = form.querySelector("[name=name]"), uom = form.querySelector("[name=uom]");
   name.value = button.dataset.pick;
+  putRight(name);
   if (uom && uom.querySelector('option[value="' + button.dataset.uom + '"]')) { uom.value = button.dataset.uom; }
   var made = form.querySelector("[name=source][value=unicorn]");
   if (made && button.dataset.made && !form.querySelector("[name=source]:checked")) {

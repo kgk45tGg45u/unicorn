@@ -694,7 +694,7 @@ The owner asked for pages that people with little computer experience can use: t
 
 ### - [ ] P15.T35 — All other pages: everyday words, less at once, hints
 
-*Starts when the owner has seen T31 to T34 and agreed.* Every other page gets the everyday words of docs/10, the main thing first with the rest under "Show more", and hints with examples for the harder fields. A test looks for the book's words on the pages.
+*Starts when the owner has seen T31 to T34 and agreed.* Every other page gets the everyday words of docs/10, the main thing first with the rest under "Show more", and hints with examples for the harder fields. That includes the pages of the login library: logging in with a face or a finger, recovery codes, email addresses, logging out. A test looks for the book's words on the pages.
 
 ---
 

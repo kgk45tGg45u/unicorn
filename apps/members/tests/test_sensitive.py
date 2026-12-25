@@ -3,6 +3,7 @@ from datetime import timedelta
 
 import pytest
 from allauth.account.models import EmailAddress
+from allauth.mfa.models import Authenticator
 from django.core import mail
 from django.http import HttpResponse
 from django.urls import path
@@ -60,6 +61,37 @@ def test_sensitive_view_needs_recent_authentication(client):
         response = client.get("/secret/")
         assert response.status_code == 302
         assert "reauthenticate" in response.url
+
+
+@pytest.mark.urls("apps.members.tests.test_sensitive")
+def test_the_extra_check_speaks_plain_words_and_leads_back(client):
+    """Members meet it before they confirm hours, vote or sign (P15.T32)."""
+    user = login_by_code(client)
+    page = client.get("/secret/", follow=True).content.decode()
+    assert "Is it really you?" in page and "We send a code to <b>a@x.org</b>." in page
+    assert "Confirm Access" not in page and "Recipient" not in page
+    goal = re.search(r'name="next" value="([^"]+)"', page).group(1)  # the page keeps where they wanted to go
+    ask = {"recipient": "a@x.org", "next": goal}
+    page = client.post("/accounts/reauthenticate/code/", ask, follow=True).content.decode()
+    assert "Look into your email" in page and "Use another email address" not in page and f'value="{goal}"' in page
+    assert "code for Unicorn" in mail.outbox[-1].subject
+    confirm = "/accounts/reauthenticate/code/confirm/"
+    page = client.post(confirm, {"code": "1111-1111", "next": goal}).content.decode()
+    assert "This is not the right code." in page
+    code = re.search(r"\b(\d{4}-\d{4})\b", mail.outbox[-1].body).group(1)
+    assert client.post(confirm, {"code": code, "next": goal}, follow=True).content == b"secret"
+    EmailAddress.objects.create(user=user, email="second@x.org", verified=True)
+    assert "Where shall we send the code?" in client.get("/accounts/reauthenticate/code/").content.decode()
+
+
+def test_the_extra_check_with_a_face_or_a_finger(client, monkeypatch):
+    user = login_by_code(client)
+    Authenticator.objects.create(user=user, type=Authenticator.Type.WEBAUTHN, data={"name": "My phone"})
+    assert "With my face, finger or phone lock" in client.get("/accounts/reauthenticate/code/").content.decode()
+    monkeypatch.setattr("allauth.mfa.webauthn.internal.auth.begin_authentication", lambda user=None: {})
+    page = client.get("/accounts/2fa/webauthn/reauthenticate/").content.decode()
+    assert "Is it really you?" in page and "Use my face, finger or phone lock" in page
+    assert "Send me a code by email" in page and 'id="js_data"' in page
 
 
 def test_last_active_updates_at_most_once_an_hour(rf):

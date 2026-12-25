@@ -1,0 +1,7 @@
+{% extends "account/base_entrance.html" %}
+{% load i18n %}
+{% block head_title %}{% translate "The code from your email" %}{% endblock head_title %}
+{% block content %}
+{% url 'account_confirm_reauthentication_code' as action_url %}{% translate "Go on" as go_on %}
+{% include "account/_code.html" with same_address=True %}
+{% endblock content %}

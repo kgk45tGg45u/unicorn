@@ -14,4 +14,4 @@
   {{ redirect_field }}<input type="hidden" name="action" value="change">
   <button class="btn btn-outline-primary" type="submit">{% translate "Send the code there" %}</button>
 </form></details>
-{% else %}<p><a href="{% url 'account_login' %}">{% translate "Use another email address" %}</a></p>{% endif %}
+{% elif not same_address %}<p><a href="{% url 'account_login' %}">{% translate "Use another email address" %}</a></p>{% endif %}
