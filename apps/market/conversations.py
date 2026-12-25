@@ -1,7 +1,8 @@
 """'Ask the provider': messages between a member and the unit of an offer (owner, 2026-12-20, P15.T25).
 
-Only the member and the unit's workers can read a conversation. A member may also choose to show a phone number or
-email on their offers, to members only; it is kept with their encrypted personal data (HF-14).
+Only the member and the unit's workers can read a conversation, and, while they help the two sides with a
+disagreement, the three mediators, who cannot write in it (owner, 2026-12-25, P15.T28). A member may also choose to
+show a phone number or email on their offers, to members only; it is kept with their encrypted personal data (HF-14).
 """
 
 from django.db import transaction
@@ -23,6 +24,37 @@ def can_read(member, conversation) -> bool:
     if member is None:
         return False
     return conversation.member_id == member.pk or unit_services.is_worker(member, conversation.offer.unit)
+
+
+def _between_the_sides(ticket, conversation) -> bool:
+    """Whether the two sides of this mediation wrote the conversation, about the offer it names (if it names one)."""
+    p = ticket.action_payload or {}
+    if p.get("offer") and p["offer"] != conversation.offer_id:
+        return False
+    numbers = set(p.get("members", []))
+    if conversation.member.number not in numbers:
+        return False
+    unit = conversation.offer.unit
+    others = numbers - {conversation.member.number}
+    return unit.pk in p.get("units", []) or unit_services.workers(unit).filter(member__number__in=others).exists()
+
+
+def mediation_for(member, conversation):
+    """The running mediation that lets this mediator read the conversation, or None. Reading only, never writing."""
+    from apps.tickets import mediation
+
+    if member is None:
+        return None
+    return next((t for t in mediation.running_for(member) if _between_the_sides(t, conversation)), None)
+
+
+def of_mediation(ticket):
+    """The conversations the mediators of this ticket may read while it runs."""
+    numbers = (ticket.action_payload or {}).get("members", [])
+    found = Conversation.objects.filter(member__number__in=numbers).select_related(
+        "offer__item", "offer__unit", "member"
+    )
+    return [c for c in found if _between_the_sides(ticket, c)]
 
 
 def conversation_for(member, offer):

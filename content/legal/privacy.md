@@ -25,7 +25,7 @@ Secret ballots hold no member: nobody, not even the people who run Unicorn, can 
 
 ## Who sees your data
 
-Only the people named in the data map: you, the members who work with you or who are drawn to look at something you did, the holders of the trade fund for payments, and the few people who run the server. Nothing is sent to anyone outside the European Union. We use no tracking, no advertising and no outside fonts or analytics.
+Only the people named in the data map: you, the members who work with you or who are drawn to look at something you did, the three members who help you and the other side with a disagreement (they can read your messages to each other until it is settled), the holders of the trade fund for payments, and the few people who run the server. Nothing is sent to anyone outside the European Union. We use no tracking, no advertising and no outside fonts or analytics.
 
 ## Your rights
 

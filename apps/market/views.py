@@ -11,6 +11,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from apps.catalogue.models import Offer
+from apps.core import audit
 from apps.core.decorators import sensitive_action
 from apps.members.assist import assist_allowed
 from apps.units import services as unit_services
@@ -460,8 +461,12 @@ def conversation_page(request, pk):
     from .models import Conversation
 
     conversation = get_object_or_404(Conversation.objects.select_related("offer__item", "offer__unit", "member"), pk=pk)
+    helping = None
     if not conversations.can_read(request.member, conversation):
-        raise Http404
+        helping = conversations.mediation_for(request.member, conversation)  # reading only (P15.T28)
+        if helping is None or request.method == "POST":
+            raise Http404
+        audit.record(request.member.number, "conversation.read_by_mediator", conversation, ticket=helping.number)
     if request.method == "POST":
         limit = get_param_value("security.comments_per_member_per_hour")
         if not hit(f"messages:{request.member.pk}", limit, 3600):
@@ -479,6 +484,7 @@ def conversation_page(request, pk):
             "c": conversation,
             "thread": conversation.messages.select_related("author"),
             "as_unit": conversation.member_id != request.member.pk,
+            "helping": helping,
         },
     )
 

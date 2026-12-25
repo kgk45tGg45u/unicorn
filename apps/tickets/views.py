@@ -13,7 +13,7 @@ from apps.core.ratelimit import rate_limited
 from apps.members.assist import assist_allowed
 
 from . import confirm, flags, mediation, routing, services, types
-from .forms import TicketForm
+from .forms import DisagreementForm, TicketForm
 from .models import Comment, Notification, Seat, Ticket
 
 
@@ -354,38 +354,49 @@ def contest_view(request, number):
 
 @login_required
 def mediation_new(request):
+    """ "Ask for help with a disagreement": the other side, what happened, and what would settle it (P15.T28)."""
+    from apps.catalogue.models import Offer
+    from apps.market import conversations
     from apps.members.models import Member
     from apps.units.models import Unit
 
-    form = TicketForm(request.POST or None, info=types.TYPES["mediation"])
-    if "unit" in form.fields:
-        del form.fields["unit"]
+    p = request.POST if request.method == "POST" else request.GET
+    offer = (
+        Offer.objects.select_related("item", "unit").exclude(status="draft").filter(pk=p.get("offer")).first()
+        if (p.get("offer") or "").isdigit()
+        else None
+    )
+    form = DisagreementForm(request.POST or None, initial={"other": request.GET.get("other", "")})
+    with_unit = offer is not None and not (p.get("other") or "").strip()  # a customer: the other side is the unit
+    if with_unit:
+        del form.fields["other"]
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
-        other = request.POST.get("other", "").strip()
-        member = Member.objects.filter(number=other.upper(), deleted=False).first()
-        unit = Unit.objects.filter(slug=other).first()
+        other = (d.get("other") or "").strip()
+        member = None if with_unit else Member.objects.filter(number=other.upper(), deleted=False).first()
+        unit = offer.unit if with_unit else (Unit.objects.filter(slug=other).first() if member is None else None)
         try:
             if member is None and unit is None:
                 raise mediation.MediationError(_("We could not find that member number or unit."))
-            ticket = mediation.open_mediation(
-                request.member,
-                d["title"],
-                d.get("body", ""),
-                parties_members=[member] if member else [],
-                parties_units=[unit] if unit else [],
-                brief=d.get("brief", ""),
-                check=form.check(),
+            ticket = mediation.ask_for_help(
+                request.member, d["happened"], d.get("wish", ""), other_member=member, other_unit=unit, offer=offer
             )
         except (mediation.MediationError, services.TicketError) as e:
             messages.error(request, str(e))
         else:
-            return redirect("tickets:detail", number=ticket.number)
-    return render(request, "tickets/mediation_new.html", {"form": form})
+            return redirect("tickets:mediation", number=ticket.number)
+    talked = offer is not None and conversations.conversation_for(request.member, offer) is not None
+    return render(
+        request,
+        "tickets/mediation_new.html",
+        {"form": form, "offer": offer, "with_unit": with_unit, "talked": talked},
+    )
 
 
 @login_required
 def mediation_page(request, number):
+    from apps.market import conversations
+
     ticket = get_object_or_404(Ticket, number=number, type="mediation")
     member = request.member
     if not mediation._may_see(member, ticket):
@@ -406,6 +417,7 @@ def mediation_page(request, number):
             "positions": p.get("positions", {}),
             "mine": p.get("positions", {}).get(member.number, ""),
             "open": ticket.status == "confirming",
+            "conversations": conversations.of_mediation(ticket) if ticket.status == "confirming" else [],
         },
     )
 

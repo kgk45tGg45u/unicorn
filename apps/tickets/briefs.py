@@ -302,3 +302,21 @@ def dispute(author, reason_label, what, unit, ref):
         check=check,
         action_payload={"dispute": {"reason": str(reason_label), **ref}, "units": [unit.pk]},
     )
+
+
+def mediation(author, other, about, happened, wish):
+    """The brief and check question of a disagreement, from what the asking member wrote (P15.T28).
+
+    Returns (brief, check); a panel reads it only when the mediators find no agreement."""
+    first = (
+        _("%(author)s asks for help with a disagreement with %(other)s about %(about)s.")
+        if about
+        else _("%(author)s asks for help with a disagreement with %(other)s.")
+    ) % {"author": author, "other": other, "about": about}
+    lines = [first, "", _("What happened, in the words of %(author)s:") % {"author": author}, happened]
+    if wish:
+        lines += ["", _("A good solution for %(author)s:") % {"author": author}, wish]
+    check = _check(
+        _("Who asked for help?"), author, [other, _("Nobody: it started by itself")], _("the first sentence")
+    )
+    return "\n".join(lines), check

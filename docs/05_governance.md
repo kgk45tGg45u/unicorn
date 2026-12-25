@@ -232,6 +232,7 @@ The owner: *"tickets that are related to tasks, and confirmation leads to the th
 **Mediation and judgement** (book p. 70: "a call for mediation or judgment on a subject, person or institution"):
 - Three mediators are drawn from members who volunteered for the mediator pool.
 - They seek an agreement within 14 days.
+- While they help, they can read (not write in) the messages between the two sides about the offer in dispute, or, if none is named, all messages between the two sides. Both sides are told (owner, 2026-12-25).
 - If there is none, a panel of 12 decides, and the decision binds within Unicorn's rules.
 - Nothing in Unicorn replaces the courts.
 

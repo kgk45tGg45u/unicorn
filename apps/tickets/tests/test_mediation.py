@@ -149,3 +149,120 @@ def test_the_mediation_pages_are_only_for_the_parties_and_mediators(client):
     assert client.get(reverse("tickets:mediation", args=[ticket.number])).status_code == 200
     client.post(reverse("tickets:mediation_action", args=[ticket.number, "post"]), {"body": "Hello"})
     assert ticket.mediation_messages.count() == 1
+
+
+# --- The messages of the disagreement (owner, 2026-12-25, P15.T28) ---
+
+
+def dispute_about_an_offer():
+    """Cem wrote to Pia's unit about her offer, and later asks for help. Three mediators are drawn."""
+    from apps.market import conversations
+    from apps.market.tests.test_conversations import offer_of
+
+    people = pool(25)
+    Member.objects.filter(pk__in=[m.pk for m in people[:4]]).update(is_mediator=True)
+    pia, cem = make_member("pia@x.org", "Pia"), make_member("cem@x.org", "Cem")
+    offer = offer_of(pia)
+    conversations.send(cem, offer=offer, text="You said two hours.")
+    talk = conversations.conversation_for(cem, offer)
+    ticket = mediation.ask_for_help(cem, "Nobody came on Saturday.", "A new day.", other_unit=offer.unit, offer=offer)
+    ticket.refresh_from_db()
+    return people, pia, cem, offer, talk, ticket
+
+
+def test_mediators_read_the_messages_and_cannot_write(client):
+    from django.urls import reverse
+
+    from apps.core.models import AuditEvent
+    from apps.market import conversations
+    from apps.market.services import MarketError
+
+    people, pia, cem, offer, talk, ticket = dispute_about_an_offer()
+    helper = mediator_members(ticket)[0]
+    url = reverse("market:conversation", args=[talk.pk])
+    client.force_login(helper.user)
+    page = client.get(reverse("tickets:mediation", args=[ticket.number])).content.decode()
+    assert url in page
+    page = client.get(url).content.decode()
+    assert "You said two hours." in page and "<textarea" not in page
+    assert AuditEvent.objects.filter(verb="conversation.read_by_mediator", actor_ref=helper.number).exists()
+    assert client.post(url, {"text": "Hello"}).status_code == 404
+    with pytest.raises(MarketError):
+        conversations.send(helper, conversation=talk, text="Hello")
+    assert talk.messages.count() == 1
+    client.force_login(cem.user)  # both sides are told
+    assert "can read the messages" in client.get(reverse("tickets:mediation", args=[ticket.number])).content.decode()
+    assert "can read them too" in client.get(url).content.decode()
+
+
+def test_nobody_else_reads_them_and_nobody_after_it_is_settled(client):
+    from django.urls import reverse
+
+    from apps.market import conversations
+
+    people, pia, cem, offer, talk, ticket = dispute_about_an_offer()
+    helpers = mediator_members(ticket)
+    url = reverse("market:conversation", args=[talk.pk])
+    other = next(m for m in people if m not in helpers)
+    client.force_login(other.user)
+    assert client.get(url).status_code == 404
+    # a mediator of another disagreement does not see this one
+    ann, bob = make_member("ann@x.org", "Ann"), make_member("bob@x.org", "Bob")
+    second = mediation.ask_for_help(ann, "We disagree.", other_member=bob)
+    for m in mediator_members(second):
+        if m not in helpers:
+            assert conversations.mediation_for(m, talk) is None
+    # a helper who was replaced, and every helper once it is settled
+    client.force_login(helpers[0].user)
+    assert client.get(url).status_code == 200
+    ticket.confirmations.get(round="mediation").seats.filter(member=helpers[1]).update(replaced=True)
+    assert conversations.mediation_for(helpers[1], talk) is None
+    mediation.propose_agreement(ticket, helpers[0], "A new day.")
+    for side in (cem, pia):
+        mediation.confirm_agreement(ticket, side)
+    assert client.get(url).status_code == 404
+
+
+def test_a_disagreement_opens_only_the_messages_it_is_about():
+    from apps.catalogue import services as cat
+    from apps.market import conversations
+    from apps.market.tests.conftest import unit_for
+
+    people, pia, cem, offer, talk, ticket = dispute_about_an_offer()
+    helper = mediator_members(ticket)[0]
+    item = cat.create_item("Printer repair", "service", "service")
+    second = cat.create_offer(pia, offer.unit, item, duration_minutes=30, capacity=1)
+    cat.publish_offer(second, pia)
+    conversations.send(cem, offer=second, text="Another matter.")
+    zoe = make_member("zoe@x.org", "Zoe")
+    third = cat.create_offer(zoe, unit_for(zoe, "zoes", kind="service"), item, duration_minutes=30, capacity=1)
+    cat.publish_offer(third, zoe)
+    conversations.send(cem, offer=third, text="A third unit.")
+    assert conversations.of_mediation(ticket) == [talk]  # the offer it names
+    assert conversations.mediation_for(helper, conversations.conversation_for(cem, second)) is None
+    ticket.action_payload = {k: v for k, v in ticket.action_payload.items() if k != "offer"}
+    ticket.save(update_fields=["action_payload"])
+    assert {c.offer_id for c in conversations.of_mediation(ticket)} == {offer.pk, second.pk}  # never the third unit's
+
+
+def test_asking_for_help_needs_only_what_happened(client):
+    from django.urls import reverse
+
+    from apps.market.tests.test_conversations import offer_of
+    from apps.tickets.models import Ticket
+
+    pool(12)
+    pia, cem = make_member("pia@x.org", "Pia"), make_member("cem@x.org", "Cem")
+    offer = offer_of(pia)
+    client.force_login(cem.user)
+    page = client.get(reverse("tickets:mediation_new") + f"?offer={offer.pk}").content.decode()
+    assert "Computer help" in page and "member number" not in page  # the other side is known
+    r = client.post(reverse("tickets:mediation_new"), {"offer": offer.pk, "happened": "Nobody came."})
+    ticket = Ticket.objects.get(type="mediation")
+    assert r["Location"] == reverse("tickets:mediation", args=[ticket.number])
+    assert ticket.action_payload["units"] == [offer.unit.pk] and ticket.action_payload["offer"] == offer.pk
+    assert "Nobody came." in ticket.brief_md and ticket.check_choices[ticket.check_correct] == "Cem"
+    client.post(reverse("tickets:mediation_new"), {"other": pia.number, "happened": "She was late."})
+    assert Ticket.objects.filter(type="mediation").count() == 2
+    client.post(reverse("tickets:mediation_new"), {"other": cem.number, "happened": "Me against me."})
+    assert Ticket.objects.filter(type="mediation").count() == 2

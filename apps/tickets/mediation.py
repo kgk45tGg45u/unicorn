@@ -47,20 +47,57 @@ def is_mediator_of(member, ticket) -> bool:
     return mediators(ticket).filter(pk=member.pk).exists()
 
 
-def open_mediation(author, title, body, parties_members=(), parties_units=(), brief="", check=None):
-    """A member asks for mediation. `parties_*` name the other side (the asking member is a party too)."""
+def running_for(member):
+    """The mediations this member helps with that are still running."""
+    seats = Seat.objects.filter(member=member, replaced=False, confirmation__round="mediation")
+    return Ticket.objects.filter(
+        type="mediation", status="confirming", pk__in=seats.values("confirmation__ticket_id")
+    ).order_by("pk")
+
+
+def open_mediation(author, title, body, parties_members=(), parties_units=(), brief="", check=None, offer=None):
+    """A member asks for mediation. `parties_*` name the other side (the asking member is a party too).
+
+    `offer` is the offer the disagreement is about, if any: its messages are what the mediators may read (P15.T28).
+    """
     members = {author.number, *(m.number for m in parties_members)}
     units = [u.pk for u in parties_units]
     if len(members) + len(units) < 2:
         raise MediationError(_("Mediation needs two sides. Please name the other member or unit."))
+    payload = {"members": sorted(members), "units": units, "positions": {}, "confirmed": []}
+    if offer is not None:
+        payload["offer"] = offer.pk
     return ticket_services.create_ticket(
-        "mediation",
+        "mediation", author, title, body, brief=brief, check=check, action_payload=payload
+    )
+
+
+def ask_for_help(author, happened, wish="", other_member=None, other_unit=None, offer=None):
+    """ "Ask for help with a disagreement": the member tells what happened; the app writes the brief (P15.T28)."""
+    from .briefs import mediation as brief_of
+
+    happened, wish = (happened or "").strip(), (wish or "").strip()
+    if not happened:
+        raise MediationError(_("Please say in a few words what happened."))
+    if other_member is not None and other_member.pk == author.pk:
+        raise MediationError(_("Please name the other side, not yourself."))
+    other = other_unit.name if other_unit is not None else getattr(other_member, "display_name", "")
+    about = offer.item.name if offer is not None else ""
+    title = (
+        _("Disagreement about %(item)s with %(other)s") % {"item": about, "other": other}
+        if about
+        else _("Disagreement with %(other)s") % {"other": other}
+    )
+    brief, check = brief_of(author.display_name, other, about, happened, wish)
+    return open_mediation(
         author,
         title,
-        body,
+        happened,
+        parties_members=[other_member] if other_member is not None else [],
+        parties_units=[other_unit] if other_unit is not None else [],
         brief=brief,
         check=check,
-        action_payload={"members": sorted(members), "units": units, "positions": {}, "confirmed": []},
+        offer=offer,
     )
 
 

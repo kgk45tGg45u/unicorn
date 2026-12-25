@@ -16,7 +16,7 @@
     </div>
     {% if line.order.acted_by %}<div class="small text-muted">{% blocktranslate with helper=line.order.acted_by.display_name number=line.order.acted_by.number %}Placed by {{ helper }} ({{ number }}) on your behalf{% endblocktranslate %}</div>{% endif %}
     {% if line.due_date and line.status != "delivered" and line.status != "cancelled" and line.status != "refused" %}<div class="small text-muted">{% blocktranslate with d=line.due_date|date:"j M Y" %}Expected {{ d }}{% endblocktranslate %}</div>{% endif %}
-    {% if line.disputed_at %}<div class="small text-warning">{% translate "You reported a problem with this order." %}</div>{% endif %}
+    {% if line.disputed_at %}<div class="small text-warning">{% translate "You reported a problem with this order." %}</div>{% include "market/_ask_for_help.html" with offer=line.offer %}{% endif %}
     {% if b.acted_by %}<div class="small text-muted">{% blocktranslate with helper=b.acted_by.display_name number=b.acted_by.number %}Booked by {{ helper }} ({{ number }}) on your behalf{% endblocktranslate %}</div>{% endif %}
     <div class="d-flex flex-wrap gap-2 mt-2">
       {% if "cancel" in line.actions %}<form method="post" action="{% url 'market:my_order_action' 'line' line.pk 'cancel' %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Cancel" %}</button></form>{% endif %}
@@ -55,6 +55,7 @@
           <button class="btn btn-sm btn-outline-warning" type="submit">{% translate "Report a problem" %}</button>
         </form>
       {% endif %}
+      {% if b.status == "disputed" %}{% include "market/_ask_for_help.html" with offer=b.slot.offer %}{% endif %}
       {% if "review" in b.actions %}<a class="btn btn-sm btn-outline-primary" href="{% url 'market:review_booking' b.pk %}">{% translate "Write a review" %}</a>{% endif %}
     </div>
   </div></div>
@@ -88,6 +89,7 @@
         </form>
       {% endif %}
       {% if "cancel" in j.actions %}<form method="post" action="{% url 'market:job_action' j.pk 'cancel' %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Cancel" %}</button></form>{% endif %}
+      {% if j.status == "disputed" %}{% include "market/_ask_for_help.html" with offer=j.offer %}{% endif %}
       {% if "review" in j.actions %}<a class="btn btn-sm btn-outline-primary" href="{% url 'market:review_job' j.pk %}">{% translate "Write a review" %}</a>{% endif %}
     </div>
   </div></div>

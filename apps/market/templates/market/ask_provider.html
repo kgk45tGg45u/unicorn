@@ -3,11 +3,12 @@
 {% block title %}{% translate "Ask the provider" %} · Unicorn{% endblock %}
 {% block content %}
 <h1>{% translate "Ask the provider" %}</h1>
-<p>{% blocktranslate with item=offer.item.name unit=offer.unit.name %}A message about {{ item }} to {{ unit }}. Only you and the people who work in the unit can read it.{% endblocktranslate %}</p>
+<p>{% blocktranslate with item=offer.item.name unit=offer.unit.name %}A message about {{ item }} to {{ unit }}.{% endblocktranslate %}</p>
 <form method="post">{% csrf_token %}
   <label class="form-label" for="text">{% translate "Your message" %}</label>
   <textarea class="form-control mb-2" id="text" name="text" rows="4" maxlength="2000" required placeholder="{% translate 'For example: how many hours would my flat need? Can you come on Saturday?' %}"></textarea>
   <button class="btn btn-primary" type="submit">{% translate "Send" %}</button>
   <a class="btn btn-link" href="{% url 'catalogue:offer' offer.pk %}">{% translate "Back to the offer" %}</a>
 </form>
+{% include "market/_who_reads.html" %}
 {% endblock %}

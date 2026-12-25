@@ -97,6 +97,32 @@ class TicketForm(forms.Form):
         }
 
 
+class DisagreementForm(forms.Form):
+    """Ask for help with a disagreement (P15.T28). The app writes the brief from these two answers."""
+
+    other = forms.CharField(
+        label=_("Who is the other side?"),
+        help_text=_("Their member number (M-XXXX-XXXX) or the short name of the unit."),
+        max_length=80,
+    )
+    happened = forms.CharField(
+        label=_("What happened?"),
+        help_text=_(
+            "Say it in your own words. For example: we agreed on two hours on Saturday, nobody came, and I got no "
+            "answer to my message."
+        ),
+        widget=forms.Textarea(attrs={"rows": 5, "maxlength": 2000}),
+        max_length=2000,
+    )
+    wish = forms.CharField(
+        label=_("What would be a good solution for you? (optional)"),
+        help_text=_("For example: we find a new day, or the UNIQ are set free."),
+        widget=forms.Textarea(attrs={"rows": 3, "maxlength": 1000}),
+        max_length=1000,
+        required=False,
+    )
+
+
 class HardFrameForm(forms.Form):
     rule = forms.CharField(label=_("The rule (HF-2) or the bound (a default's key) that should change"), max_length=120)
     new_text = forms.CharField(label=_("The new text or value"), widget=forms.Textarea(attrs={"rows": 3}))

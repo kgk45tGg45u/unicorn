@@ -585,7 +585,7 @@ The owner asked for pages that people with little computer experience can use: t
 
 ---
 
-### - [ ] P15.T28 — Mediators read the messages of the disagreement
+### - [x] P15.T28 — Mediators read the messages of the disagreement
 
 **Read:** docs/08; docs/privacy/data_map.md; `market.conversations`, `tickets.mediation`.
 **Files:** `apps/market/conversations.py`, `apps/tickets/mediation.py`, `apps/tickets/views.py`, the mediation page, the conversation pages, `apps/market/templates/market/my_orders.html`, docs/08, the data map, the privacy notice, tests

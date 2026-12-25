@@ -1,16 +1,20 @@
 {% extends "base.html" %}
 {% load i18n %}
-{% block title %}{% translate "Ask for mediation" %} · Unicorn{% endblock %}
+{% block title %}{% translate "Ask for help with a disagreement" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "Ask for mediation" %}</h1>
-<p>{% translate "Three volunteers help both sides find an agreement. If they do not, a panel of 12 members decides. Nothing here replaces the courts." %}</p>
-<form method="post">{% csrf_token %}
-  <div class="mb-3"><label class="form-label" for="other">{% translate "The other side: a member number (M-XXXX-XXXX) or the short name of a unit" %}</label>
-    <input class="form-control" id="other" name="other" required></div>
+<h1>{% translate "Ask for help with a disagreement" %}</h1>
+<p>{% translate "Three members who volunteered for this listen to both sides and help you find an agreement. It is free for you." %}</p>
+{% if with_unit %}<p class="lead">{% blocktranslate with item=offer.item.name unit=offer.unit.name %}It is about {{ item }}, with {{ unit }}.{% endblocktranslate %}</p>{% endif %}
+<form method="post" data-bootstrap-fields>{% csrf_token %}
+  {% if offer %}<input type="hidden" name="offer" value="{{ offer.pk }}">{% endif %}
   {% for field in form %}
   <div class="mb-3"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+    {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
     {% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
   {% endfor %}
-  <button class="btn btn-primary">{% translate "Send" %}</button>
+  <p class="small text-muted">{% if talked %}{% translate "The three members can also read the messages between you and the other side about this offer, until the disagreement is settled." %}{% else %}{% translate "If you wrote messages to each other about an offer, the three members can read them until the disagreement is settled." %}{% endif %}</p>
+  <button class="btn btn-primary">{% translate "Ask for help" %}</button>
 </form>
+<details class="mt-3"><summary>{% translate "What happens then?" %}</summary>
+  <p class="mt-2 mb-0">{% translate "The other side is told. You write to each other and to the three members on one private page. When both sides agree, it is settled. If you find no agreement within the time, 12 members chosen at random decide. Nothing here replaces the courts." %}</p></details>
 {% endblock %}

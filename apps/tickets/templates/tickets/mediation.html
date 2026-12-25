@@ -6,6 +6,14 @@
 <h1>{{ ticket.title }}</h1>
 <p class="text-muted">{{ ticket.status_note }}</p>
 <div>{{ ticket.brief_md|linebreaks }}</div>
+{% if conversations %}
+<h2 class="h5">{% translate "Messages between the two sides" %}</h2>
+{% if is_mediator %}
+<ul class="list-unstyled">{% for c in conversations %}<li><a href="{% url 'market:conversation' c.pk %}">{% blocktranslate with item=c.offer.item.name name=c.member.display_name unit=c.offer.unit.name %}{{ name }} and {{ unit }} about {{ item }}{% endblocktranslate %}</a></li>{% endfor %}</ul>
+{% else %}
+<p class="small text-muted">{% translate "While they help you, the three members can read the messages you wrote to each other about:" %} {% for c in conversations %}{{ c.offer.item.name }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>
+{% endif %}
+{% endif %}
 <h2 class="h5">{% translate "Private thread" %}</h2>
 <p class="small text-muted">{% translate "Only the two sides and the three mediators can read this." %}</p>
 {% for m in thread %}<div class="card mb-2"><div class="card-body py-2"><div class="small text-muted">{{ m.author.display_name }} · {{ m.created_at|date:"Y-m-d H:i" }}</div>{{ m.body|linebreaks }}</div></div>
