@@ -10,6 +10,11 @@
 <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">{% for c in matching %}{% include "market/_need_card.html" %}{% endfor %}</div>
 {% endif %}
 
+{% if postings %}
+<h2 class="h4 mt-4">{% translate "Looking for people" %}</h2>
+<ul class="list-group">{% for p in postings %}<li class="list-group-item">{% include "units/_posting.html" with p=p with_unit=True %}</li>{% endfor %}</ul>
+{% endif %}
+
 <h2 class="h4 mt-4">{% translate "Wanted now" %}</h2>
 <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
   {% for c in wanted %}{% include "market/_need_card.html" %}

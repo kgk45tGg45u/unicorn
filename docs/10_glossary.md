@@ -15,6 +15,7 @@ Words used in the app, the documents and the code. Code names are in `code font`
 | **Retirement account** | A member's own locked savings in UNIQ. | `Account.kind = retirement` |
 | **Former member** | Someone who left. They keep their UNIQ and can spend them, but earn none. | `Member.status = former` |
 | **Unit** | A group or one person that makes products or performs services. | `units.Unit` |
+| **People wanted** | A unit's search for people to work with. It informs; the unit decides who joins. | `units.PeopleWanted` |
 | **Working council** | All workers of a unit with two or more workers (unless its rules choose a smaller council). It approves the unit's hours and decides its production. | `units` council tables |
 | **Responsible** | The council member who, for a period, keeps the unit's profile and speaks for it. Rotates. | `units.Responsibility` |
 | **Council rules / internal contract** | The unit's own rules, signed by its workers. | `units.CouncilRules` |
@@ -74,6 +75,7 @@ Words used in the app, the documents and the code. Code names are in `code font`
 | UNIQ | UNIQ | One hour of work gives 1 UNIQ, the same for everyone. |
 | unit | workplace | One person or a group that works for others. For a person's own: "my workplace", or simply "my work". |
 | social unit | workplace that is free for everyone | Nobody pays for the help; everyone pays the hours together, through the tax. |
+| people wanted | looking for people | "2 people wanted, about 10 hours a week." |
 | working council | colleagues | "Your colleagues decide", "Our decisions", "Our rules". |
 | responsible | contact person | The one who speaks for the workplace for now. |
 | offer | offer | What a workplace does or makes for others. |

@@ -22,7 +22,8 @@ def today():
 
 
 def unit_of(member, kind, name=None, **kw):
-    return services.open_unit(member, {"name": name or f"A {kind} unit", "kind": kind, "mode": "on_order", **kw})
+    data = {"name": name or f"A {kind} unit", "kind": kind, "mode": "on_order", "reason": "people", **kw}
+    return services.open_unit(member, data)
 
 
 def test_hf20_hand_hours_refused_outside_social_and_projects():

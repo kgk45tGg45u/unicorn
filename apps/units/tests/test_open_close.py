@@ -18,6 +18,7 @@ pytestmark = pytest.mark.django_db
 
 def data(**kw):
     base = {"name": "Corner Bakery", "kind": "production", "mode": "continuous", "description": "Bread"}
+    base["reason"] = "town"  # asked only of somebody who already works in a unit (P15.T30)
     base.update(kw)
     return base
 

@@ -133,6 +133,7 @@ def worker_initiative(ctx, person):
         keep_sessions_open(ctx, person, offer)
     else:
         make_ahead(ctx, person, offer)
+    look_for_people(ctx, person, unit, offer)
     other_hours(ctx, person, unit)
 
 
@@ -152,6 +153,7 @@ def shopping(ctx, person, appetite):
 
 def find_a_unit(ctx, person):
     """Ask to join someone's unit of the same trade, or open one's own."""
+    from apps.units import finding
     from apps.units import services as units
     from apps.units.models import JoinRequest, Unit
 
@@ -177,12 +179,16 @@ def find_a_unit(ctx, person):
             if p.notes.get("unit")
         ]
         candidates = list(Unit.objects.filter(pk__in=same, status__in=("trial", "open")))
-        if candidates:
-            unit = ctx.rng.choice(candidates)
+        trade = trades.BY_KEY[person.trade]
+        looking = [s for s in finding.suggest(member, trade.item, trade.kind) if s.posting is not None]
+        if looking or candidates:
+            posting = looking[0].posting if looking else None  # a unit that looks for people comes first
+            unit = posting.unit if posting else ctx.rng.choice(candidates)
+            words = texts.say(texts.JOIN_MESSAGES, ctx.rng, person.lazy)
             request = ctx.act(
                 person,
                 "join_unit",
-                lambda: units.request_to_join(unit, member, texts.say(texts.JOIN_MESSAGES, ctx.rng, person.lazy)),
+                lambda: units.request_to_join(unit, member, words, posting=posting),
                 ok=_("%(who)s asked to work in %(unit)s.") % {"who": who(person), "unit": _unit_word(unit)},
                 what=_("join a unit"),
             )
@@ -222,7 +228,10 @@ def open_unit(ctx, person):
         if rng.random() < 0.3:
             data["postcode"], data["town"] = people.lazy_postcode(me, rng), rng.choice(["", me.town.lower()])
         person.notes["unit_tries"] = tries + 1
-    form = OpenUnitForm(data)
+    second = bool(units.works_in(person.member))
+    if second and not person.lazy:  # lazy people forget to say why, and the app asks again
+        data["reason"] = rng.choice(["town", "not_there"])
+    form = OpenUnitForm(data, second=second)
     if not form.is_valid():
         errors = "; ".join(f"{k}: {' '.join(v)}" for k, v in form.errors.items())
         ctx.record(person, "open_unit", "refused", _("%(who)s: the unit form said: %(why)s") % {
@@ -240,6 +249,26 @@ def open_unit(ctx, person):
     )
     if unit is not None:
         person.notes["unit"] = unit.pk
+
+
+def look_for_people(ctx, person, unit, offer):
+    """A small unit now and then looks for one more person for the work it offers."""
+    from apps.units import finding
+    from apps.units import services as units
+
+    if not chance(ctx, 0.02) or units.workers(unit).count() > 3 or not units.can_edit_unit(person.member, unit):
+        return
+    if unit.people_wanted.filter(status="open").exists():
+        return
+    ctx.act(
+        person,
+        "look_for_people",
+        lambda: finding.post(
+            person.member, unit, offer.item.name, people=1, hours_per_week=ctx.rng.choice([5, 10, 20]), item=offer.item
+        ),
+        ok=_("%(who)s looks for somebody to work at %(unit)s.") % {"who": who(person), "unit": _unit_word(unit)},
+        what=_("look for people"),
+    )
 
 
 def sign_rules(ctx, person, unit):

@@ -22,6 +22,7 @@ TABLES = [
     ("ledger.Account", ["member"]),
     ("units.UnitMembership", ["member"]),
     ("units.JoinRequest", ["member"]),
+    ("units.PeopleWanted", ["opened_by"]),
     ("units.CouncilVote", ["member"]),
     ("units.Responsibility", ["member"]),
     ("units.HoursEntry", ["member"]),

@@ -8,15 +8,17 @@ from django.views.decorators.http import require_POST
 from apps.core.decorators import sensitive_action
 from apps.members.assist import assist_allowed
 
-from . import services
+from . import finding, services
 from .models import JoinRequest, Unit
 
 
 def unit_list(request):
     """All units; a member's own units come first, each with its Work page and what it has in the market."""
     units = Unit.objects.exclude(status__in=["closed", "merged"]).exclude(kind="coordination")
-    mine = services.my_units_overview(request.member) if request.user.is_authenticated else []
-    return render(request, "units/list.html", {"units": units, "mine": mine})
+    member = request.member if request.user.is_authenticated else None
+    mine = services.my_units_overview(member) if member else []
+    postings = finding.postings_for(member)[:12]
+    return render(request, "units/list.html", {"units": units, "mine": mine, "postings": postings})
 
 
 def unit_page(request, slug):
@@ -46,7 +48,11 @@ def unit_page(request, slug):
             "can_edit": bool(member) and services.can_edit_unit(member, unit),
             "offers": offers,
             "in_market": any(o.status == "active" for o in offers),
-            "requests": unit.join_requests.filter(status="open").select_related("member") if can_decide else [],
+            "requests": unit.join_requests.filter(status="open").select_related("member", "posting")
+            if can_decide
+            else [],
+            "postings": unit.people_wanted.filter(status="open") if unit.status in finding.TAKING_PEOPLE else [],
+            "asked": bool(member) and unit.join_requests.filter(member=member, status="open").exists(),
         },
     )
 
@@ -55,12 +61,51 @@ def unit_page(request, slug):
 @require_POST
 def request_join(request, slug):
     unit = get_object_or_404(Unit, slug=slug)
+    posting = request.POST.get("posting", "")
+    posting = unit.people_wanted.filter(pk=posting).first() if posting.isdigit() else None
     try:
-        services.request_to_join(unit, request.member, request.POST.get("message", "")[:500])
-        messages.success(request, _("Your request was sent."))
+        services.request_to_join(unit, request.member, request.POST.get("message", "")[:500], posting=posting)
+        messages.success(request, _("Your request was sent. You get a message when they answer."))
     except services.UnitError as e:
         messages.error(request, str(e))
     return redirect("units:unit", slug=slug)
+
+
+@login_required
+def look_for_people(request, slug):
+    """ "We are looking for people": what for, how many, and the searches that are running (P15.T30)."""
+    from .forms import PeopleWantedForm
+
+    unit = get_object_or_404(Unit, slug=slug)
+    if not services.can_edit_unit(request.member, unit):
+        messages.error(request, _("Only the people who work here can look for others."))
+        return redirect("units:unit", slug=slug)
+    form = PeopleWantedForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            finding.post(request.member, unit, **form.cleaned_data)
+        except services.UnitError as e:
+            form.add_error(None, str(e))
+        else:
+            messages.success(request, _("People can see now that you are looking for them."))
+            return redirect("units:people", slug=slug)
+    postings = unit.people_wanted.filter(status="open")
+    return render(request, "units/people.html", {"unit": unit, "form": form, "postings": postings})
+
+
+@login_required
+@require_POST
+def stop_looking(request, pk):
+    from .models import PeopleWanted
+
+    posting = get_object_or_404(PeopleWanted.objects.select_related("unit"), pk=pk)
+    try:
+        finding.stop(request.member, posting)
+        messages.success(request, _("The search has ended."))
+    except services.UnitError as e:
+        messages.error(request, str(e))
+        return redirect("units:unit", slug=posting.unit.slug)
+    return redirect("units:people", slug=posting.unit.slug)
 
 
 @sensitive_action
@@ -183,7 +228,8 @@ def open_unit(request):
     from .forms import OpenUnitForm
 
     initial = {"item": request.GET.get("item")} if (request.GET.get("item") or "").isdigit() else {}
-    form = OpenUnitForm(request.POST or None, initial=initial)
+    mine = services.works_in(request.member)
+    form = OpenUnitForm(request.POST or None, initial=initial, second=bool(mine))
     if request.method == "POST" and form.is_valid():
         try:
             unit = services.open_unit(request.member, form.cleaned_data)
@@ -197,7 +243,8 @@ def open_unit(request):
                 return redirect(reverse("catalogue:offer_new", args=[unit.slug]) + f"?item={item.pk}")
             return redirect("units:unit", slug=unit.slug)
     item = Item.objects.filter(pk=initial.get("item") or 0).first()
-    return render(request, "units/open.html", {"form": form, "item": item})
+    suggestions = finding.suggest(request.member, item.name, item.kind, item=item) if item is not None else []
+    return render(request, "units/open.html", {"form": form, "item": item, "mine": mine, "suggestions": suggestions})
 
 
 @login_required

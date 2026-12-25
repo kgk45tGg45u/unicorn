@@ -7,6 +7,14 @@
 {% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}
 {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
 {% if item %}<p class="alert alert-info">{% blocktranslate with name=item.name %}After opening the unit, you describe how it makes {{ name }}.{% endblocktranslate %}</p>{% endif %}
+{% if mine %}
+<div class="alert alert-info"><p class="mb-2">{% translate "You already have a place to work. You can offer more there, without opening another one:" %}</p>
+  <ul class="mb-0">{% for u in mine %}<li><a href="{% url 'catalogue:offer_start' u.slug %}">{% blocktranslate with name=u.name %}Offer this at {{ name }}{% endblocktranslate %}</a></li>{% endfor %}</ul></div>
+{% endif %}
+{% if suggestions %}
+<div class="alert alert-info"><p class="mb-2">{% translate "Perhaps you would like to work together with others?" %}</p>
+  <ul class="mb-0">{% for s in suggestions %}<li><a href="{% url 'units:unit' s.unit.slug %}">{{ s.unit.name }}</a>{% if s.unit.town %} · {{ s.unit.town }}{% endif %} · {% if s.posting %}{% blocktranslate with what=s.posting.what %}looks for people for: {{ what }}{% endblocktranslate %}{% else %}{% translate "already makes this near you" %}{% endif %}</li>{% endfor %}</ul></div>
+{% endif %}
 <form method="post" data-bootstrap-fields>{% csrf_token %}
   {% for field in form.hidden_fields %}{{ field }}{% endfor %}
   {% for field in form.visible_fields %}

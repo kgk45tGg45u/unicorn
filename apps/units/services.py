@@ -81,7 +81,8 @@ def add_first_worker(unit, member):
         return membership
 
 
-def request_to_join(unit, member, message=""):
+def request_to_join(unit, member, message="", posting=None):
+    """Ask to work in a unit; `posting` is the search for people that this answers, if any (P15.T30)."""
     if not member_services.is_verified(member):  # HF-13
         raise UnitError(_("Only verified members can join a unit."))
     if unit.status in ("closed", "closing", "merged"):
@@ -92,11 +93,39 @@ def request_to_join(unit, member, message=""):
         existing = JoinRequest.objects.filter(unit=unit, member=member, status="open").first()
         if existing:
             return existing
-        request = JoinRequest.objects.create(unit=unit, member=member, message=message)
+        if posting is not None and (posting.unit_id != unit.pk or posting.status != "open"):
+            posting = None
+        request = JoinRequest.objects.create(unit=unit, member=member, message=message, posting=posting)
         audit.record(member.number, "unit.join_requested", unit)
         if admission_rule(unit) == "open":
             _accept(request, decider=None)
+        else:
+            _tell_deciders(request)
         return request
+
+
+def _tell_deciders(request):
+    from apps.core.notify import notify
+
+    unit = request.unit
+    text = _("%(who)s would like to work with you at %(unit)s. Please answer.") % {
+        "who": request.member.display_name,
+        "unit": unit.name,
+    }
+    for w in council_members(unit) if has_council(unit) else workers(unit):
+        notify(w.member, text, f"/units/{unit.slug}/", email=True)
+
+
+def _tell_answer(request):
+    """Whoever asked is told the answer (P15.T30)."""
+    from apps.core.notify import notify
+
+    words = {"unit": request.unit.name}
+    if request.status == "accepted":
+        text = _("%(unit)s said yes: you work there from now on. Welcome!") % words
+    else:
+        text = _("%(unit)s cannot take you now. You can look for another one, or work on your own.") % words
+    notify(request.member, text, f"/units/{request.unit.slug}/", email=True)
 
 
 def _accept(request, decider):
@@ -105,6 +134,9 @@ def _accept(request, decider):
     request.decided_at = timezone.now()
     request.save(update_fields=["status", "decided_by", "decided_at"])
     _add_worker(request.unit, request.member)
+    from . import finding
+
+    finding.answered(request)
 
 
 def can_decide_joins(member, unit) -> bool:
@@ -134,6 +166,7 @@ def decide_join(request, decider, accept):
         audit.record(
             decider.number, "unit.join_decided", request.unit, accepted=bool(accept), member=request.member.number
         )
+        _tell_answer(request)
         return request
 
 
@@ -470,11 +503,37 @@ def _slug_for(name):
     return slug
 
 
-RESERVED_SLUGS = {"open", "requests", "decisions", "me", "hours"}
+RESERVED_SLUGS = {"open", "requests", "decisions", "me", "hours", "people"}
+
+
+def works_in(member) -> list:
+    """The units a member works in now, without the coordination unit and those that are over."""
+    rows = member.unit_memberships.filter(left_at__isnull=True).exclude(unit__kind="coordination")
+    rows = rows.exclude(unit__status__in=["closing", "closed", "merged"]).select_related("unit")
+    return [m.unit for m in rows.order_by("unit__name")]
+
+
+def _second_reason(member, data) -> dict:
+    """Why a member who already works in a unit opens another one (owner, 2026-12-25). Nobody approves the reason."""
+    mine = works_in(member)
+    if not mine:
+        return {}
+    reason, words = (data.get("reason") or "").strip(), (data.get("reason_words") or "").strip()[:300]
+    if reason not in dict(Unit.SECOND_REASONS):
+        raise UnitError(
+            _("You already work in %(units)s. Please say why this work cannot be done there.")
+            % {"units": ", ".join(u.name for u in mine)}
+        )
+    if reason == "other" and not words:
+        raise UnitError(_("Please write the reason in a few words."))
+    return {"second_reason": reason, "second_reason_words": words}
 
 
 def open_unit(member, data):
-    """Open a unit. Hard-frame checks block (HF-13, HF-17); the plan check never refuses (HF-15)."""
+    """Open a unit. Hard-frame checks block (HF-13, HF-17); the plan check never refuses (HF-15).
+
+    Whoever already works in a unit gives a `reason` for another one (one of `Unit.SECOND_REASONS`, P15.T30).
+    """
     from datetime import timedelta  # noqa: F401
 
     from apps.plan import check as plan_check
@@ -489,6 +548,7 @@ def open_unit(member, data):
         raise UnitError(
             _("This trade needs a licence by law. Add your licence to your portfolio and wait until it is verified.")
         )
+    second = _second_reason(member, data)
     # HF-17 (owner, 2026-12-20): insurance is asked for, never required; offers show the answer to buyers.
     result = plan_check.check(
         {
@@ -518,7 +578,7 @@ def open_unit(member, data):
         if k in data
     }
     with transaction.atomic():
-        unit = Unit(slug=_slug_for(data["name"]), created_by=member, last_activity_at=now, **fields)
+        unit = Unit(slug=_slug_for(data["name"]), created_by=member, last_activity_at=now, **fields, **second)
         if result.color == "red":
             unit.status = "paused"
             unit.status_note = _("waiting for random confirmers")  # HF-15: a ticket, never a refusal
@@ -534,6 +594,7 @@ def open_unit(member, data):
             unit,
             check=result.color,
             points=[{"color": p.color, "text": p.text} for p in result.points],
+            **({"second_because": second["second_reason"]} if second else {}),
         )
         from apps.tickets import briefs
 

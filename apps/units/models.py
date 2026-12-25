@@ -70,11 +70,54 @@ class Unit(models.Model):
     merged_into = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT, related_name="merged_from")
     last_activity_at = models.DateTimeField(null=True, blank=True)
 
+    # Why somebody who already worked in a unit opened this one (owner, 2026-12-25, P15.T30). Nobody approves it.
+    SECOND_REASONS = [
+        ("town", _("It is in another town")),
+        ("people", _("Other people work there with me")),
+        ("free", _("The help there is free for everyone")),
+        ("not_there", _("The others where I work do not want to do this")),
+        ("other", _("Something else")),
+    ]
+    second_reason = models.CharField(max_length=10, choices=SECOND_REASONS, blank=True, default="")
+    second_reason_words = models.CharField(max_length=300, blank=True, default="")
+
     class Meta:
         ordering = ["name"]
 
     def __str__(self):
         return self.name
+
+
+class PeopleWanted(models.Model):
+    """A unit looks for people to work with (owner, 2026-12-25, P15.T30). It only informs (HF-10): whoever is
+    interested asks to join, and the unit decides (HF-20)."""
+
+    STATUSES = [("open", _("looking")), ("found", _("found")), ("stopped", _("no longer looking"))]
+
+    unit = models.ForeignKey(Unit, on_delete=models.PROTECT, related_name="people_wanted")
+    item = models.ForeignKey("catalogue.Item", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    what = models.CharField(max_length=120)  # the work in a few words: "baking bread"
+    people = models.PositiveSmallIntegerField(default=1)
+    hours_per_week = models.PositiveSmallIntegerField(null=True, blank=True)
+    text = models.CharField(max_length=500, blank=True)
+    status = models.CharField(max_length=8, choices=STATUSES, default="open")
+    found = models.PositiveSmallIntegerField(default=0)
+    opened_by = models.ForeignKey("members.Member", on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        verbose_name_plural = "people wanted"
+        indexes = [models.Index(fields=["status", "unit"])]
+
+    def __str__(self):
+        return f"{self.unit.name} looks for {self.people} for {self.what} ({self.status})"
+
+    @property
+    def still(self):
+        """How many more people are wanted."""
+        return max(0, self.people - self.found)
 
 
 class UnitMembership(models.Model):
@@ -108,6 +151,9 @@ class JoinRequest(models.Model):
     unit = models.ForeignKey(Unit, on_delete=models.PROTECT, related_name="join_requests")
     member = models.ForeignKey("members.Member", on_delete=models.PROTECT, related_name="join_requests")
     message = models.TextField(blank=True)
+    posting = models.ForeignKey(
+        PeopleWanted, null=True, blank=True, on_delete=models.SET_NULL, related_name="answers"
+    )  # the search this person answered
     status = models.CharField(max_length=10, choices=STATUSES, default="open")
     created_at = models.DateTimeField(auto_now_add=True)
     decided_by = models.ForeignKey(

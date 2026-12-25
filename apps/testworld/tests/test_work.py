@@ -148,3 +148,19 @@ def test_a_thing_that_lasts_is_bought_once_used_and_finished(ctx):
     assert row.lasts_for == 15 and ctx.step.total("error") == 0, ctx.step.log
     [new] = supplies.in_use(offer.unit)  # the booked session needs new gloves
     assert new != gloves
+
+
+def test_a_unit_that_looks_for_people_is_found_by_somebody_of_the_same_trade(ctx):
+    from apps.units.models import PeopleWanted
+
+    first, second = person(1, "worker", "bike_repair"), person(2, "worker", "bike_repair")
+    offer = ready(ctx, first)
+    work.look_for_people(ctx, first, offer.unit, offer)
+    posting = PeopleWanted.objects.get()
+    work.find_a_unit(ctx, second)
+    request = offer.unit.join_requests.get(member=second.member)
+    assert request.posting == posting and second.notes["asked_unit"] == offer.unit_id
+    work.council(ctx, first)
+    posting.refresh_from_db()
+    assert posting.status == "found" and units.is_worker(second.member, offer.unit)
+    assert ctx.step.total("error") == 0, ctx.step.log

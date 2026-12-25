@@ -57,6 +57,8 @@ MATRIX = {
     "units:submit_draft": MEMBER,
     "units:confirm_served": MEMBER,
     "units:open": MEMBER,
+    "units:people": MEMBER,
+    "units:stop_looking": MEMBER,
     "units:decide_join": MEMBER,
     "units:decision_vote": MEMBER,
     "units:decisions": MEMBER,

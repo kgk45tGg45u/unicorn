@@ -7,6 +7,7 @@
 {% if unit.status_note %}<p class="alert alert-warning">{{ unit.status_note|capfirst }}</p>{% endif %}
 {% if unit.status == "dormant" and is_worker %}<form method="post" action="{% url 'units:reopen' unit.slug %}">{% csrf_token %}<button class="btn btn-primary mb-2" type="submit">{% translate "Reopen this unit" %}</button></form>{% endif %}
 {% if unit.description %}<p>{{ unit.description }}</p>{% endif %}
+{% if unit.second_reason and user.is_authenticated %}<p class="small text-muted">{% translate "Opened as another place to work because:" %} {% if unit.second_reason == "other" %}{{ unit.second_reason_words }}{% else %}{{ unit.get_second_reason_display }}{% if unit.second_reason_words %} ({{ unit.second_reason_words }}){% endif %}{% endif %}</p>{% endif %}
 <p class="small">{% include "catalogue/_insured.html" with unit=unit %}{% if can_edit %} · <a href="{% url 'units:edit' unit.slug %}">{% translate "Change the unit's profile" %}</a>{% endif %}</p>
 {% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}
 {% if responsible %}<p>{% blocktranslate with name=responsible.member.display_name %}Responsible for now: {{ name }}{% endblocktranslate %}</p>{% endif %}
@@ -30,6 +31,13 @@
 {% else %}<p class="text-muted">{% translate "Nothing yet." %}</p>{% endif %}
 {% if is_worker and not in_market %}<div class="alert alert-info">{% translate "This unit is not in the market yet. The market lists what units offer, not the units themselves: add a service or product and publish it." %}</div>{% endif %}
 {% if can_edit %}<p><a class="btn btn-primary" href="{% url 'catalogue:offer_start' unit.slug %}">{% translate "Add a service or product" %}</a></p>{% endif %}
+{% if postings or can_edit %}
+<h2 class="h5">{% translate "Looking for people" %}</h2>
+{% for p in postings %}<div class="card mb-2"><div class="card-body py-2">{% include "units/_posting.html" with p=p %}
+  {% if can_join and not asked %}<form method="post" action="{% url 'units:join' unit.slug %}" class="mt-2">{% csrf_token %}<input type="hidden" name="posting" value="{{ p.pk }}"><button class="btn btn-sm btn-primary" type="submit">{% translate "I would like to do this" %}</button></form>{% endif %}</div></div>
+{% empty %}<p class="text-muted">{% translate "Not at the moment." %}</p>{% endfor %}
+{% if can_edit %}<p><a class="btn btn-sm btn-outline-primary" href="{% url 'units:people' unit.slug %}">{% if postings %}{% translate "Change" %}{% else %}{% translate "Look for people" %}{% endif %}</a></p>{% endif %}
+{% endif %}
 <h2 class="h5">{% translate "Approved hours per month" %}</h2>
 <ul>{% for m, minutes in monthly %}<li>{{ m }}: {{ minutes }} min</li>{% empty %}<li>{% translate "No approved hours yet." %}</li>{% endfor %}</ul>
 <p>{% blocktranslate count n=worker_count %}{{ n }} worker{% plural %}{{ n }} workers{% endblocktranslate %}</p>
@@ -38,6 +46,8 @@
 {% if is_worker %}
   <p><a href="{% url 'market:work' unit.slug %}">{% translate "Work" %}</a> · <a href="{% url 'units:rules' unit.slug %}">{% translate "Council rules" %}</a> · <a href="{% url 'units:decisions' unit.slug %}">{% translate "Council decisions" %}</a> · <a href="{% url 'units:unit_hours' unit.slug %}">{% translate "Hours" %}</a> · <a href="{% url 'units:approve' unit.slug %}">{% translate "Approve hours" %}</a> · <a href="{% url 'units:report' unit.slug %}">{% translate "Monthly report" %}</a> · <a href="{% url 'catalogue:join_forces' unit.slug %}">{% translate "Join-forces suggestions" %}</a></p>
   <form method="post" action="{% url 'units:leave' unit.slug %}">{% csrf_token %}<button class="btn btn-outline-secondary" type="submit">{% translate "Leave this unit" %}</button></form>
+{% elif asked %}
+  <p class="alert alert-info">{% translate "You asked to work here. You get a message when they answer." %}</p>
 {% elif can_join %}
   <form method="post" action="{% url 'units:join' unit.slug %}" class="mb-3">{% csrf_token %}
     <label class="form-label" for="message">{% translate "A few words for the council (optional)" %}</label>
@@ -49,7 +59,7 @@
   <h2 class="h5">{% translate "People asking to join" %}</h2>
   {% for r in requests %}
     <form method="post" action="{% url 'units:decide_join' r.pk %}" class="d-flex gap-2 align-items-center mb-2">{% csrf_token %}
-      <span>{{ r.member.display_name }}{% if r.message %} — {{ r.message }}{% endif %}</span>
+      <span>{{ r.member.display_name }}{% if r.posting %} · {{ r.posting.what }}{% endif %}{% if r.message %} — {{ r.message }}{% endif %}</span>
       <button class="btn btn-sm btn-primary" name="answer" value="accept">{% translate "Accept" %}</button>
       <button class="btn btn-sm btn-outline-secondary" name="answer" value="decline">{% translate "Decline" %}</button>
     </form>

@@ -289,8 +289,10 @@ def needs_board(member=None):
         codes = {c for c in member.skills.values_list("trade_code", flat=True) if c}
     matching = [c for c in wanted + outside if c["item"].trade_code and c["item"].trade_code in codes]
     from apps.plan import apply as plan_apply
+    from apps.units import finding
 
     return {
+        "postings": [p for p in finding.postings_for(member) if not p.mine][:12],
         "wanted": wanted,
         "outside": outside,
         "missing": _missing_near(member),

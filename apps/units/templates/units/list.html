@@ -9,6 +9,10 @@
 {% include "units/_my_units.html" with mine=mine %}
 <p><a class="btn btn-primary" href="{% url 'units:open' %}">{% translate "Open a unit" %}</a></p>
 {% endif %}
+{% if postings %}
+<h2 class="h5">{% translate "Looking for people" %}</h2>
+<ul class="list-group mb-3">{% for p in postings %}<li class="list-group-item">{% include "units/_posting.html" with p=p with_unit=True %}</li>{% endfor %}</ul>
+{% endif %}
 <h2 class="h5">{% translate "All units" %}</h2>
 <ul class="list-group">
 {% for u in units %}

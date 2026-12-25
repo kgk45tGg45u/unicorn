@@ -49,6 +49,56 @@ class OpenUnitForm(forms.Form):
             "Not required. Buyers see on each offer whether it is insured, for example by a liability insurance."
         ),
     )
+    # Only asked of somebody who already works in a unit (P15.T30)
+    reason = forms.ChoiceField(
+        choices=Unit.SECOND_REASONS,
+        required=False,
+        widget=forms.RadioSelect,
+        label=_("Why can this work not be done where you already work?"),
+        help_text=_("Nobody has to agree. Members can read your answer on the page of the new one."),
+    )
+    reason_words = forms.CharField(
+        max_length=300,
+        required=False,
+        label=_("The reason in your own words"),
+        help_text=_("Only needed for 'Something else'. For example: this work needs its own licence."),
+    )
+
+    def __init__(self, *args, second=False, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not second:
+            del self.fields["reason"], self.fields["reason_words"]
+
+
+class PeopleWantedForm(forms.Form):
+    """ "We are looking for people" (P15.T30)."""
+
+    what = forms.CharField(
+        max_length=120,
+        label=_("For which work do you need people?"),
+        help_text=_("In a few words. For example: baking bread, or cleaning flats."),
+    )
+    people = forms.IntegerField(
+        min_value=1,
+        max_value=50,
+        initial=1,
+        label=_("How many people?"),
+        help_text=_("When as many people have joined, the search ends by itself."),
+    )
+    hours_per_week = forms.IntegerField(
+        min_value=1,
+        max_value=60,
+        required=False,
+        label=_("About how many hours a week for each? (optional)"),
+        help_text=_("For example 10. Leave it empty if it does not matter."),
+    )
+    text = forms.CharField(
+        max_length=500,
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 3, "maxlength": 500}),
+        label=_("Anything people should know? (optional)"),
+        help_text=_("For example: early mornings, no experience needed, we show you everything."),
+    )
 
 
 class UnitProfileForm(forms.ModelForm):

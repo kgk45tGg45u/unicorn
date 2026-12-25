@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Looking for people" %} · {{ unit.name }}{% endblock %}
+{% block content %}
+<h1>{% translate "Looking for people" %}</h1>
+<p>{% blocktranslate with name=unit.name %}Say what work you need people for at {{ name }}. Members who can do it see it and can ask to work with you. You decide who joins.{% endblocktranslate %} <a href="{% url 'units:unit' unit.slug %}">{% translate "Back" %}</a></p>
+{% if postings %}
+<h2 class="h5">{% translate "You are looking now" %}</h2>
+<ul class="list-group mb-4">
+{% for p in postings %}<li class="list-group-item d-flex flex-wrap justify-content-between gap-2"><div>{% include "units/_posting.html" with p=p %}</div>
+  <form method="post" action="{% url 'units:stop_looking' p.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Stop looking" %}</button></form></li>{% endfor %}
+</ul>
+{% endif %}
+<form method="post" data-bootstrap-fields>{% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+  {% for field in form %}
+  <div class="mb-3"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+    {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+    {% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
+  {% endfor %}
+  <button class="btn btn-primary" type="submit">{% translate "Show that we are looking" %}</button>
+</form>
+{% endblock %}

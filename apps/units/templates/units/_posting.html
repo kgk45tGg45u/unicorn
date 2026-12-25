@@ -1,0 +1,4 @@
+{% load i18n %}{# One search for people: p. With `with_unit` it also says who is looking. #}
+<strong>{{ p.what }}</strong>{% if with_unit %} · <a href="{% url 'units:unit' p.unit.slug %}">{{ p.unit.name }}</a>{% endif %}
+<div class="small text-muted">{% blocktranslate count n=p.still %}{{ n }} person wanted{% plural %}{{ n }} people wanted{% endblocktranslate %}{% if p.hours_per_week %} · {% blocktranslate count h=p.hours_per_week %}about {{ h }} hour a week{% plural %}about {{ h }} hours a week{% endblocktranslate %}{% endif %}{% if with_unit and p.unit.town %} · {{ p.unit.town }}{% endif %}{% if p.km is not None %} · {% if p.km < 2 %}{% translate "very near you" %}{% else %}{% blocktranslate with km=p.km %}about {{ km }} km from you{% endblocktranslate %}{% endif %}{% endif %}</div>
+{% if p.text %}<div>{{ p.text }}</div>{% endif %}

@@ -59,6 +59,14 @@ A unit for an item on the plan's focus list is marked "plan focus" (no colour). 
 
 The ticket records everything (docs/05, section 9).
 
+**One place to work, not one for each kind of work (owner, 2026-12-25).** People should not open a new unit only because they did not find the one they have, or one that fits:
+- The opening page first shows the units the member already works in ("Offer this at …") and units they could join.
+- **Whoever already works in a unit gives a reason for another one:** it is in another town; other people work there with them; it is free for everyone; the others where they work do not want to do this; or their own words. Nobody approves the reason: it is written on the unit and in the records, and the unit opens as above.
+
+**Units look for people (owner, 2026-12-25).** The responsible or the council can say for which work they need people, how many, about how many hours a week, and a few words more. The search is shown on the unit's page, on the list of units and on the needs board: the ones that fit the member's skills first, then the near ones. Whoever is interested asks to join, and the unit decides as always (HF-20). The search ends by itself when enough people have joined. It only informs (HF-10).
+
+**Suggestions for somebody who wants to offer something:** first the units that look for people for the same work; for something physical, only those near enough (`governance.units.join_forces_km`), and also near units that already make it. Works are compared by their words ("Gardening" fits "garden help").
+
 **The same check runs for:** purchase requests, new offers that need euros, and plan proposals.
 
 ## 3. Hours: recording, approving, paying

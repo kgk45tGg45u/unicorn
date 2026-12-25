@@ -9,6 +9,7 @@ from .models import (
     HoursApproval,
     HoursEntry,
     JoinRequest,
+    PeopleWanted,
     Responsibility,
     TimerSession,
     Unit,
@@ -24,6 +25,11 @@ class UnitAdmin(ReadOnlyAdmin):
 @admin.register(UnitMembership)
 class UnitMembershipAdmin(ReadOnlyAdmin):
     list_display = ("unit", "member", "is_council", "joined_at", "left_at")
+
+
+@admin.register(PeopleWanted)
+class PeopleWantedAdmin(ReadOnlyAdmin):
+    list_display = ("unit", "what", "people", "found", "status", "created_at")
 
 
 @admin.register(JoinRequest)

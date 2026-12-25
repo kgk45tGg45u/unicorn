@@ -616,7 +616,7 @@ The owner asked for pages that people with little computer experience can use: t
 
 ---
 
-### - [ ] P15.T30 — Units look for people; a second unit needs a reason
+### - [x] P15.T30 — Units look for people; a second unit needs a reason
 
 **Read:** docs/06 section 2; docs/11 (2026-12-25); `units.services` (open_unit, request_to_join), `logistics.geo`.
 **Files:** `apps/units/` (model `PeopleWanted`; `finding.py`; services, views, forms, pages), `apps/market/needs.py` and `needs.html`, `apps/testworld/work.py`, docs/06, the permission matrix, tests
