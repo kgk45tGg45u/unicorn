@@ -1,21 +1,20 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n ui_tags market_tags %}
 {% block title %}{{ reference }} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'outside:shop' %}">{% icon "back" %}{% translate "Shop" %}</a>{% endblock %}
 {% block content %}
-<h1>{% translate "Your order" %} {{ reference }}</h1>
-<dl class="row">
-  <dt class="col-sm-3">{% translate "What" %}</dt><dd class="col-sm-9">{{ line.quantity|floatformat:"-2" }} × {{ line.offer.item.name }}</dd>
-  <dt class="col-sm-3">{% translate "Total" %}</dt><dd class="col-sm-9">{{ total }} {{ line.currency }}</dd>
-  <dt class="col-sm-3">{% translate "Seller" %}</dt><dd class="col-sm-9">{{ profile.trader_name }}</dd>
-  <dt class="col-sm-3">{% translate "Ready from" %}</dt><dd class="col-sm-9">{{ line.due_date }}</dd>
-  <dt class="col-sm-3">{% translate "Status" %}</dt><dd class="col-sm-9">{% if order.withdrawn_at %}{% translate "withdrawn" %}{% elif line.status == "cancelled" %}{% translate "cancelled" %}{% elif order.paid_at %}{{ line.get_status_display }}{% else %}{% translate "waiting for your payment" %}{% endif %}</dd>
-</dl>
-{% if not order.paid_at and line.status != "cancelled" %}
-<div class="alert alert-info">{% if iban %}{% blocktranslate %}Please pay to the account number {{ iban }} with the reference {{ reference }}.{% endblocktranslate %}{% else %}{% blocktranslate %}Please pay the seller in person. Reference: {{ reference }}.{% endblocktranslate %}{% endif %} {% translate "The order is made after the seller confirms your payment, and cancelled after 14 days without payment." %}</div>
-{% endif %}
-{% if shipment %}<p>{% translate "Delivery" %}: {{ shipment.get_mode_display }} · {{ shipment.get_status_display }}{% if shipment.tracking %} · {% translate "tracking" %} {{ shipment.tracking }}{% endif %}</p>
-{% if shipment.courier_line %}<p>{% blocktranslate with ref=shipment.courier_line.order.public_token %}The courier is paid separately: see the courier's order page.{% endblocktranslate %} <a href="{% url 'outside:order' shipment.courier_line.order.public_token %}">{% translate "Pay the courier" %}</a></p>{% endif %}
-{% if shipment.status == "sent" or shipment.status == "delivered" and shipment.mode == "unicorn_courier" and line.status != "delivered" %}<form method="post" action="{% url 'outside:received' order.public_token %}">{% csrf_token %}<button class="btn btn-success">{% translate "It arrived" %}</button></form>{% endif %}{% endif %}
-{% if invoice %}<p><a href="{% url 'outside:customer_invoice' order.public_token %}">{% translate "Your invoice" %} {{ invoice.number }}</a></p>{% endif %}
-{% if can_withdraw %}<p><a href="{% url 'outside:withdraw' order.public_token %}">{% translate "Withdraw from this order" %}</a></p>{% endif %}
+<h1>{% translate "Your order" %}</h1>
+<p class="lead">{{ line.quantity|qty }} × {{ line.offer.item.name }}, {{ total }} {{ line.currency }}</p>
+{% if order.withdrawn_at %}<div class="alert alert-info">{% translate "You have withdrawn from this order. The seller gives you your money back." %}</div>
+{% elif line.status == "cancelled" %}<div class="alert alert-info">{% translate "This order was cancelled." %}</div>
+{% elif not order.paid_at %}<section class="card narrow mb-4"><div class="card-body"><h2 class="h4">{% translate "Please pay now" %}</h2>
+  {% if iban %}<dl class="facts mb-2"><dt>{% translate "How much" %}</dt><dd>{{ total }} {{ line.currency }}</dd><dt>{% translate "To" %}</dt><dd>{{ profile.trader_name }}</dd><dt>{% translate "Account number" %}</dt><dd>{{ iban }}</dd><dt>{% translate "Write with it" %}</dt><dd>{{ reference }}</dd></dl>
+  {% else %}<p>{% blocktranslate with name=profile.trader_name %}Please pay {{ name }} in person. The number of your order is {{ reference }}.{% endblocktranslate %}</p>{% endif %}
+  <p class="text-muted mb-0">{% translate "It is made for you as soon as the money is there. If it does not arrive within 14 days, the order is cancelled." %}</p></div></section>
+{% else %}<p class="reading">{% if line.status == "delivered" %}{% translate "You have it. Thank you!" %}{% elif line.status == "ready" or line.status == "from_stock" or line.status == "handed_over" %}{% translate "It is ready." %}{% else %}{% blocktranslate with d=line.due_date|day %}It is paid, and it is ready about {{ d }}.{% endblocktranslate %}{% endif %}</p>{% endif %}
+{% if shipment %}<p>{{ shipment.get_mode_display|capfirst }}: {{ shipment.get_status_display }}.{% if shipment.tracking %} {% blocktranslate with n=shipment.tracking %}The parcel number is {{ n }}.{% endblocktranslate %}{% endif %}</p>
+{% if shipment.courier_line %}<p>{% translate "You pay for bringing it separately." %} <a href="{% url 'outside:order' shipment.courier_line.order.public_token %}">{% translate "Pay for bringing it" %}</a></p>{% endif %}
+{% if shipment.status == "sent" or shipment.status == "delivered" and shipment.mode == "unicorn_courier" and line.status != "delivered" %}<form method="post" action="{% url 'outside:received' order.public_token %}">{% csrf_token %}<button class="btn btn-primary" type="submit">{% translate "It arrived" %}</button></form>{% endif %}{% endif %}
+<dl class="facts mt-4"><dt>{% translate "Number of the order" %}</dt><dd>{{ reference }}</dd><dt>{% translate "Seller" %}</dt><dd>{{ profile.trader_name }}</dd>{% if invoice %}<dt>{% translate "Invoice" %}</dt><dd><a href="{% url 'outside:customer_invoice' order.public_token %}">{{ invoice.number }}</a></dd>{% endif %}</dl>
+{% if can_withdraw %}<p class="reading">{% translate "You changed your mind? Within 14 days you can give it back, without a reason." %} <a href="{% url 'outside:withdraw' order.public_token %}">{% translate "Withdraw from this order" %}</a></p>{% endif %}
 {% endblock %}

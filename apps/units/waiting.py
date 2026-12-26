@@ -5,8 +5,8 @@ from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
 from apps.core import waiting
-from apps.core.templatetags.ui_tags import day, daytime, hm
 from apps.core.waiting import BUY, DECIDE, WORK, Waiting
+from apps.core.words import day, daytime, hm
 
 from . import services
 from .models import CouncilDecision, HoursEntry, JoinRequest, TimerSession

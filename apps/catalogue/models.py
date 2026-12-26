@@ -7,14 +7,14 @@ from apps.core.models import AppendOnlyModel
 
 class UnitOfMeasure(models.Model):
     DIMENSIONS = [
-        ("count", _("count")),
-        ("mass", _("mass")),
+        ("count", _("number")),
+        ("mass", _("weight")),
         ("volume", _("volume")),
         ("length", _("length")),
         ("area", _("area")),
         ("energy", _("energy")),
         ("time", _("time")),
-        ("service", _("service")),
+        ("service", _("help")),
         ("distance", _("distance")),
     ]
 
@@ -29,8 +29,12 @@ class UnitOfMeasure(models.Model):
 class Item(models.Model):
     """A kind of thing: "rye bread, 750 g", "haircut". Offers (one per unit) say how it is made."""
 
-    KINDS = [("product", _("product")), ("service", _("service"))]
-    STATUSES = [("active", _("active")), ("placeholder", _("not made in Unicorn")), ("retired", _("retired"))]
+    KINDS = [("product", _("thing")), ("service", _("help"))]
+    STATUSES = [
+        ("active", _("in the market")),
+        ("placeholder", _("nobody in Unicorn makes it yet")),
+        ("retired", _("not used any more")),
+    ]
 
     name = models.CharField(max_length=120)
     kind = models.CharField(max_length=8, choices=KINDS)
@@ -52,28 +56,32 @@ class Item(models.Model):
 
     def clean(self):
         if self.kind == "service" and self.uom_id not in ("service", "h"):
-            raise ValidationError(_("A service is counted per service or per hour."))
+            raise ValidationError(_("Help is counted by the hour, or for each person."))
         if self.kind == "service" and self.shelf_life_days is not None:
-            raise ValidationError(_("Only products have a shelf life."))
+            raise ValidationError(_("Only things can go bad."))
 
 
 class Offer(models.Model):
     """One unit's way of making an item: its cycle, recipe and price. Each offer is its own row of the table."""
 
     STATUSES = [
-        ("draft", _("draft")),
-        ("active", _("active")),
-        ("paused", _("paused")),
-        ("retired", _("retired")),
-        ("value_error", _("price cannot be computed")),
+        ("draft", _("not in the market yet")),
+        ("active", _("in the market")),
+        ("paused", _("out of the market for now")),
+        ("retired", _("not used any more")),
+        ("value_error", _("we cannot work out the price")),
     ]
-    PLACES = [("unit", _("at the unit")), ("customer", _("at the customer's place")), ("online", _("online"))]
+    PLACES = [
+        ("unit", _("at their place")),
+        ("customer", _("at the customer's place")),
+        ("online", _("by phone or computer")),
+    ]
     BOOKING_MODES = [
-        ("sessions", _("sessions at set times")),
-        ("ask", _("the customer asks for a job")),
-        ("free_time", _("the customer picks a free time")),
+        ("sessions", _("on dates that you enter")),
+        ("ask", _("people ask for it")),
+        ("free_time", _("people choose a free time")),
     ]
-    BASES = [("declared", _("from the recipe")), ("measured", _("measured from the last 3 months"))]
+    BASES = [("declared", _("as you think")), ("measured", _("as it really was in the last 3 months"))]
 
     unit = models.ForeignKey("units.Unit", on_delete=models.PROTECT, related_name="offers")
     item = models.ForeignKey(Item, on_delete=models.PROTECT, related_name="offers")
@@ -147,29 +155,29 @@ class Offer(models.Model):
             return
         if self.item.kind == "product":
             if not self.batch_size or self.batch_size <= 0:
-                errors.append(_("A product needs a batch size above zero."))
+                errors.append(_("Please say how many you make in one go."))
             if not self.direct_minutes_per_batch or self.direct_minutes_per_batch <= 0:
-                errors.append(_("A product needs the working time of a batch."))
+                errors.append(_("Please say how long the work for one go takes."))
             if self.duration_minutes or self.capacity or self.travel_minutes or self.max_per_week:
-                errors.append(_("A product has no session fields: duration, capacity, travel or sessions a week."))
+                errors.append(_("For things, please leave out how long a date takes and how many people can come."))
         else:
             if not self.duration_minutes or self.duration_minutes <= 0:
-                errors.append(_("A service needs a duration above zero."))
+                errors.append(_("Please say how long it takes."))
             if not self.capacity or self.capacity < 1:
-                errors.append(_("A service needs a capacity of at least 1."))
+                errors.append(_("Please say how many people can come at once."))
             if self.batch_size or self.min_batch or self.direct_minutes_per_batch or self.setup_minutes:
-                errors.append(_("A service has no batch fields: batch size, setup or working time of a batch."))
+                errors.append(_("For help, please leave out how many you make in one go."))
             if self.booking_mode in ("ask", "free_time"):
                 if self.duration_minutes != 60 or self.capacity != 1:
-                    errors.append(_("A job is counted per hour of work for one customer."))
+                    errors.append(_("Help by the hour is always counted for one hour and one customer."))
                 if not self.job_min_minutes:
-                    errors.append(_("Please say how many hours a job takes at least."))
+                    errors.append(_("Please say how long people can ask for you at least."))
                 elif self.job_max_minutes and self.job_max_minutes < self.job_min_minutes:
-                    errors.append(_("The most hours of a job cannot be fewer than the least."))
+                    errors.append(_("The longest time has to be longer than the shortest one."))
             elif self.job_min_minutes or self.job_max_minutes:
-                errors.append(_("Sessions at set times have no hours per job."))
+                errors.append(_("For dates that you enter, please leave out how long people can ask for you."))
         if self.item.kind == "product" and self.booking_mode != "sessions":
-            errors.append(_("A product is ordered, not booked."))
+            errors.append(_("Things are ordered. Only help can be booked."))
         if errors:
             raise ValidationError(errors)
 
@@ -178,9 +186,9 @@ class OfferInput(models.Model):
     """One input of a recipe, per batch (or per session), with where it comes from (docs/04 section 5)."""
 
     SOURCES = [
-        ("unicorn", _("Made in Unicorn")),
-        ("own_free", _("I provide it free")),
-        ("buy_outside", _("Buy it from outside")),
+        ("unicorn", _("Another workplace makes it")),
+        ("own_free", _("I have it")),
+        ("buy_outside", _("It is bought in a shop")),
     ]
 
     # How often a new one is needed (owner, 2026-12-25, P15.T29). Empty: every time.
@@ -245,9 +253,9 @@ class OfferTool(models.Model):
     """A durable thing a recipe uses again and again."""
 
     SOURCES = [
-        ("unicorn_owned", _("Owned by Unicorn")),
-        ("own_free", _("I provide it free")),
-        ("to_buy", _("Not there yet: must be bought")),
+        ("unicorn_owned", _("It belongs to everyone")),
+        ("own_free", _("I have it")),
+        ("to_buy", _("It has to be bought first")),
     ]
 
     offer = models.ForeignKey(Offer, on_delete=models.CASCADE, related_name="tools")
@@ -320,7 +328,7 @@ class JoinForcesSuggestion(models.Model):
         ("new", _("new")),
         ("seen", _("seen")),
         ("dismissed", _("not now")),
-        ("discussed", _("discussed")),
+        ("discussed", _("being talked about")),
     ]
 
     offer_high = models.ForeignKey(Offer, on_delete=models.CASCADE, related_name="+")

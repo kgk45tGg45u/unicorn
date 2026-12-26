@@ -1,19 +1,24 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n ui_tags catalogue_tags %}
 {% block title %}{{ offer.item.name }} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'outside:shop' %}">{% icon "back" %}{% translate "Shop" %}</a>{% endblock %}
 {% block content %}
 <h1>{{ offer.item.name }}</h1>
-<p>{{ offer.outside_price }} {{ offer.outside_currency }} · {% translate "Sold by" %} {{ profile.trader_name }}</p>
-<form method="post" class="mw-34 mb-4">{% csrf_token %}
-  <div class="mb-3"><label class="form-label" for="q">{% translate "How many" %}</label><input class="form-control" id="q" name="quantity" value="1" inputmode="decimal"></div>
-  <div class="mb-3"><label class="form-label" for="dl">{% translate "How do you get it?" %}</label><select class="form-select" id="dl" name="delivery"><option value="pickup">{% translate "Pick up" %}</option><option value="deliver">{% translate "Deliver to me (parcel carrier)" %}</option></select></div>
-  <div class="mb-3"><label class="form-label" for="pc">{% translate "Postcode for delivery" %}</label><input class="mw-10 form-control" id="pc" name="postcode"></div>
-  <div class="mb-3"><label class="form-label" for="n">{% translate "Your name" %}</label><input class="form-control" id="n" name="name" autocomplete="name"></div>
-  <div class="mb-3"><label class="form-label" for="e">{% translate "Your email address" %}</label><input class="form-control" id="e" name="email" type="email" autocomplete="email"></div>
-  <div class="mb-3"><label class="form-label" for="a">{% translate "Your address" %}</label><textarea class="form-control" id="a" name="address" rows="2" autocomplete="street-address"></textarea></div>
-  <div class="mb-3"><label class="form-label" for="c">{% translate "Country (two letters)" %}</label><input class="mw-6 form-control" id="c" name="country" maxlength="2"></div>
-  <div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="ri" name="read_info"><label class="form-check-label" for="ri">{% translate "I have read the consumer information" %} (<a href="{% url 'outside:consumer_info' %}" target="_blank">{% translate "open" %}</a>)</label></div>
-  <div class="form-check mb-3"><input class="form-check-input" type="checkbox" id="co" name="consent"><label class="form-check-label" for="co">{% translate "I agree that my contact details are stored encrypted and deleted 90 days after delivery." %}</label></div>
-  <button class="btn btn-primary" type="submit">{% translate "Order with obligation to pay" %}</button>
+<p class="price">{{ offer.outside_price }} {{ offer.outside_currency }} <small>{% blocktranslate with u=offer.item.uom.name %}for one {{ u }}{% endblocktranslate %}</small></p>
+<p class="text-muted">{% blocktranslate with name=profile.trader_name %}Sold by {{ name }}{% endblocktranslate %}</p>
+{% firstof offer.description offer.item.description as words %}{% if words %}<p class="reading ws-pre-line">{{ words }}</p>{% endif %}
+{% for e in form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ e }}</div>{% endfor %}
+<form method="post" novalidate>{% csrf_token %}
+  {% ask form.quantity css="short" mode="decimal" unit=offer.item.uom|measure %}
+  {% ask form.delivery needed=True %}
+  {% ask form.postcode css="short" show_if="delivery=deliver" needed=True %}
+  {% ask form.name css="middle" %}
+  {% ask form.email css="middle" %}
+  {% translate "Garden Street 5, 04109 Leipzig" as address_example %}{% ask form.address css="middle" example=address_example %}
+  {% ask form.country css="middle" %}
+  <p><a href="{% url 'outside:consumer_info' %}" target="_blank" rel="noopener">{% translate "What you should know before you buy" %}</a></p>
+  {% ask form.read_info %}
+  {% ask form.consent %}
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Order with obligation to pay" %}</button></p>
 </form>
 {% endblock %}

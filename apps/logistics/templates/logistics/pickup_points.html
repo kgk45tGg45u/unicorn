@@ -1,7 +1,9 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n ui_tags %}
 {% block title %}{% translate "Pickup points" %} · Unicorn{% endblock %}
 {% block content %}
 <h1>{% translate "Pickup points" %}</h1>
-<ul class="list-group">{% for p in points %}<li class="list-group-item"><strong>{{ p.name }}</strong> · {{ p.address_public }}, {{ p.postcode }}<br><span class="small text-muted">{{ p.opening_notes }}</span></li>{% empty %}<li class="list-group-item text-muted">{% translate "There are no pickup points yet." %}</li>{% endfor %}</ul>
+<p class="lead reading">{% translate "Places where you can collect what you ordered. You choose one when you order." %}</p>
+{% if points %}<ul class="rows">{% for p in points %}<li class="need"><span><b>{{ p.name }}</b><span class="line">{{ p.address_public }}, {{ p.postcode }}</span>{% if p.opening_notes %}<span class="line">{{ p.opening_notes }}</span>{% endif %}</span></li>{% endfor %}</ul>
+{% else %}<p class="reading">{% translate "There is none yet. You collect things where they are made, or somebody brings them to you." %}</p>{% endif %}
 {% endblock %}

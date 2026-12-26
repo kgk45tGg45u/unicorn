@@ -45,10 +45,10 @@ def test_the_marketplace_marks_offers_deliverable_or_pickup_only(world, client):
     far = member_at("far@x.org", "20095")
     client.force_login(near.user)
     page = client.get("/market/?q=Bread").content.decode()
-    assert "Deliverable to you" in page and "Pickup only" not in page
-    assert "Pickup only" in client.get("/market/?q=Flour").content.decode()
+    assert "can be brought to you" in page and "you collect it" not in page
+    assert "you collect it" in client.get("/market/?q=Flour").content.decode()
     client.force_login(far.user)
-    assert "Pickup only" in client.get("/market/?q=Bread").content.decode()
+    assert "you collect it" in client.get("/market/?q=Bread").content.decode()
     filtered = client.get("/market/?deliverable=1").content.decode()
     assert "Bread" not in filtered and "Flour" in filtered
 
@@ -56,4 +56,4 @@ def test_the_marketplace_marks_offers_deliverable_or_pickup_only(world, client):
 def test_a_member_three_kilometres_away_sees_deliverable(world, client):
     member = member_at("near@x.org", "10405")
     client.force_login(member.user)
-    assert "Deliverable to you" in client.get("/market/?q=Bread&deliverable=1").content.decode()
+    assert "can be brought to you" in client.get("/market/?q=Bread&deliverable=1").content.decode()

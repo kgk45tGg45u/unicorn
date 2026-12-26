@@ -12,7 +12,7 @@ from freezegun import freeze_time
 
 from apps.catalogue import services as cat
 from apps.core import waiting
-from apps.core.templatetags.ui_tags import hm
+from apps.core.words import hm
 from apps.market import hourly
 from apps.market import services as market
 from apps.market.models import InputRequest, OrderLine
@@ -195,7 +195,7 @@ def test_a_time_that_is_no_time_is_asked_for_again_in_plain_words(client):
         client.force_login(w.ada.user)
         for typed, said in (
             ({"time_h": "two"}, "Please write the hours as a number, for example 1 or 1.5."),
-            ({"time_h": "", "time_m": "0"}, "Please enter the hours you worked."),
+            ({"time_h": "", "time_m": "0"}, "Please say how long it took."),
             ({"time_h": "30"}, "That is too long. Please look at the hours again."),
         ):
             answer(client, row(w.ada, f"job-{job.pk}"), **typed)

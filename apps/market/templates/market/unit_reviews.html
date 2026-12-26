@@ -1,14 +1,10 @@
 {% extends "base.html" %}
-{% load i18n ticket_tags %}
-{% block title %}{% translate "Reviews" %} · {{ unit.name }}{% endblock %}
+{% load i18n ui_tags ticket_tags %}
+{% block title %}{% translate "What people say about your work" %} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'units:unit' unit.slug %}">{% icon "back" %}{{ unit.name }}</a>{% endblock %}
 {% block content %}
-<h1>{% blocktranslate with u=unit.name %}Reviews of {{ u }}{% endblocktranslate %}</h1>
-<p class="text-muted">{% translate "Only the unit's council sees all reviews. They are feedback, not a ranking." %}</p>
-<ul class="list-unstyled">
-  {% for r in reviews %}
-    <li class="mb-3">{% if r|is_hidden %}<em>{% translate "Hidden while members review a report" %}</em>{% else %}<strong>{{ r.offer.item.name }}</strong> · {{ r.stars }} ★ {{ r.text }} <span class="text-muted small">— {{ r.author.display_name }}, {{ r.created_at|date:"j M Y" }}</span> {% include "partials/flag_button.html" with target_type="review" target_id=r.pk %}{% endif %}</li>
-  {% empty %}
-    <li class="text-muted">{% translate "No reviews yet." %}</li>
-  {% endfor %}
-</ul>
+<h1>{% translate "What people say about your work" %}</h1>
+<p class="reading">{% translate "Only you and your colleagues see all of it. It should help you, it is no competition." %}</p>
+<ul class="rows">{% for r in reviews %}<li class="need">{% if r|is_hidden %}<span class="text-muted">{% translate "Hidden while some members look at a report about it" %}</span>{% else %}<span><b>{{ r.offer.item.name }}: {% blocktranslate with s=r.stars %}{{ s }} of 5 stars{% endblocktranslate %}</b>{{ r.text }}<span class="line">{{ r.author.display_name }}, {{ r.created_at|day }}</span></span>{% include "partials/flag_button.html" with target_type="review" target_id=r.pk %}{% endif %}</li>
+{% empty %}<li>{% translate "Nobody has said anything yet." %}</li>{% endfor %}</ul>
 {% endblock %}

@@ -151,7 +151,7 @@ def test_closing_is_blocked_while_orders_are_open(world):
     line = services.place_order(world.buyer(), world.bread, D(2))
     blockers = us.close_unit(world.bakery_unit, "Stopping", member=world.baker)
     world.bakery_unit.refresh_from_db()
-    assert world.bakery_unit.status == "closing" and any("production orders" in b for b in blockers)
+    assert world.bakery_unit.status == "closing" and any("people ordered" in b for b in blockers)
     services.cancel_line(line, line.order.buyer)
     assert us.close_unit(world.bakery_unit, "Stopping", member=world.baker) == []
     world.bakery_unit.refresh_from_db()
@@ -163,4 +163,4 @@ def test_closing_is_blocked_while_future_sessions_have_bookings(salon):
     slot = salon.slot()
     services.book(customer, slot)
     blockers = us.close_unit(salon.unit, "Stopping", member=salon.provider)
-    assert any("coming sessions" in b for b in blockers)
+    assert any("People have booked" in b for b in blockers)

@@ -3,7 +3,7 @@ from decimal import Decimal
 import pytest
 from django.urls import reverse
 
-from apps.core.templatetags.ui_tags import hm
+from apps.core.words import hm
 from apps.units import services
 
 from .conftest import make_member, make_unit

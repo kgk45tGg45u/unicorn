@@ -12,13 +12,13 @@ pytestmark = pytest.mark.django_db
 
 
 def test_activating_without_being_a_holder_is_refused(world):
-    with pytest.raises(services.OutsideError, match="holder"):
+    with pytest.raises(services.OutsideError, match="euro keeper"):
         services.activate_seller(world.baker, "Baker", "Street 1")
 
 
 def test_activating_needs_a_verified_member():
     stranger = make_member("n@x.org", "New", verified=False)
-    with pytest.raises(services.OutsideError, match="verified"):
+    with pytest.raises(services.OutsideError, match="Only members"):
         services.activate_seller(stranger, "New", "Street 1")
 
 
@@ -38,7 +38,7 @@ def test_invoice_name_and_address_are_needed(world):
 
 
 def test_changing_the_tax_reserve_needs_a_reason_that_is_kept(shop):
-    with pytest.raises(services.OutsideError, match="reason"):
+    with pytest.raises(services.OutsideError, match="write why"):
         services.change_tax_reserve(shop.baker, "0.2", " ")
     services.change_tax_reserve(shop.baker, "0.2", "My adviser says so")
     shop.profile.refresh_from_db()
@@ -49,7 +49,7 @@ def test_changing_the_tax_reserve_needs_a_reason_that_is_kept(shop):
 
 def test_an_offer_is_sold_outside_only_with_a_seller_of_record(world):
     other = make_member("o@x.org", "Other")
-    with pytest.raises(services.OutsideError, match="seller of record"):
+    with pytest.raises(services.OutsideError, match="The person who sells it"):
         services.apply_outside_offer(world.bread, "5.00", "EUR", other)
     fund.become_holder(world.baker, "EUR", IBAN)
     services.activate_seller(world.baker, "Baker", "Street 1")
@@ -77,7 +77,7 @@ def test_the_council_decides_by_a_decision_and_a_one_person_unit_directly(world)
 def test_only_products_are_sold_outside(shop):
     item = cat.create_item("Haircut", "service", "h")
     offer = cat.create_offer(shop.baker, shop.bakery_unit, item, duration_minutes=60, capacity=1)
-    with pytest.raises(services.OutsideError, match="products"):
+    with pytest.raises(services.OutsideError, match="Only things"):
         services.apply_outside_offer(offer, "20.00", "EUR", shop.baker)
 
 

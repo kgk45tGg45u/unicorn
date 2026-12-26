@@ -35,7 +35,7 @@ def test_confirming_captures_the_hold_into_fund_1(world):
     assert line.status == "delivered" and line.delivered_at and line.hold.status == "captured"
     assert ledger.balance(ledger.fund1()) - fund1 == D("0.2850")
     tx = ledger.Transaction.objects.filter(kind="purchase").latest("seq")
-    assert tx.reason == "Bought 2 Bread from Bakery"
+    assert tx.reason == "2 × Bread from Bakery"
     assert ledger.balance(ledger.member_account(buyer)) == D(10) - D("0.2850")
 
 
@@ -53,7 +53,7 @@ def test_a_line_served_from_the_shelf_draws_its_stock_when_confirmed(world):
 
 def test_only_the_buyer_confirms_and_only_a_worker_hands_over(world):
     buyer, line = ready_line(world)
-    with pytest.raises(services.MarketError, match="work in this unit"):
+    with pytest.raises(services.MarketError, match="who work there"):
         services.hand_over(line, buyer)
     with pytest.raises(services.MarketError, match="not your order"):
         services.confirm_received(line, world.baker)
@@ -69,7 +69,7 @@ def test_handing_over_asks_the_buyer_to_confirm(world):
     buyer, line = ready_line(world)
     mail.outbox.clear()
     services.hand_over(line, world.baker)
-    assert any("confirm you received" in m.subject for m in mail.outbox)
+    assert any("Do you have your" in m.subject for m in mail.outbox)
 
 
 def test_auto_confirm_after_48_hours(world):
@@ -122,7 +122,7 @@ def test_refusing_after_the_start_still_charges_the_buyer(world):
     assert ledger.balance(ledger.fund1()) - fund1 == D("0.2850")
     lot = StockLot.objects.get()
     assert lot.origin == "refused" and lot.quantity == 2 and lot.production_order == line.production_order
-    assert any("binding" in m.body for m in mail.outbox)
+    assert any("being made for you already" in m.body for m in mail.outbox)
 
 
 def test_refusing_something_not_yet_made_is_a_free_cancel(world):

@@ -88,5 +88,5 @@ def place_unit(unit) -> bool:
 
 def placement_note(unit) -> str:
     if unit.postcode and (unit.lat is None or unit.lng is None):
-        return str(_("We could not place this postcode"))
+        return str(_("We do not know this postcode. Please look at it again."))
     return ""

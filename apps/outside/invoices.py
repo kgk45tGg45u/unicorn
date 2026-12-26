@@ -10,6 +10,7 @@ from django.utils.translation import gettext as _
 from apps.core import audit
 from apps.core.money import cur
 from apps.core.notify import notify
+from apps.core.words import plain
 from apps.members import crypto
 from apps.tradefund import fx
 
@@ -35,7 +36,7 @@ def vat_note(profile, total) -> str:
         return str(_("No VAT is charged under § 19 UStG (small business)."))
     vat = cur(total - total / (1 + VAT_RATE))
     return str(_("The total includes VAT at %(rate)s%%: %(vat)s. VAT ID: %(id)s")) % {
-        "rate": (VAT_RATE * 100).normalize(),
+        "rate": plain(VAT_RATE * 100),
         "vat": vat,
         "id": profile.vat_id or "-",
     }
@@ -58,7 +59,7 @@ def issue_invoice(order, line, profile, amount, tax_reserve, setaside) -> Invoic
         lines=[
             {
                 "item": line.offer.item.name,
-                "quantity": str(line.quantity.normalize()),
+                "quantity": plain(line.quantity),
                 "unit_price": str(unit_price),
                 "total": str(total),
             }
@@ -106,8 +107,9 @@ def check_small_business(seller):
     return notify(
         seller,
         _(
-            "Your sales are near the small-business limits (25,000 euros last year, 100,000 euros this year). "
-            "Above them you must charge VAT. Please ask your tax adviser."
+            "You have sold nearly as much as a small business may: 25,000 euros in the year before, or "
+            "100,000 euros this year. Above that there has to be VAT on your invoices. Please ask your tax "
+            "office or a tax adviser."
         ),
         "/shop/seller/",
         email=True,

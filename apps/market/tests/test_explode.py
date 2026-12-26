@@ -53,7 +53,7 @@ def test_an_own_free_input_waits_for_its_provider(world):
     services.place_order(world.buyer(), world.bread, D(4))
     request = InputRequest.objects.get(item__name="Garden herbs")
     assert request.status == "open" and request.provided_by == giver and request.quantity == D("0.2")
-    with pytest.raises(services.MarketError, match="provides this input"):
+    with pytest.raises(services.MarketError, match="who has this"):
         services.confirm_input(request, world.baker)
     services.confirm_input(request, giver)
     request.refresh_from_db()
@@ -82,12 +82,12 @@ def test_hf05_units_exchange_no_uniq(world):
 def test_delivery_between_units_is_recorded_and_guarded(world):
     services.place_order(world.buyer(), world.bread, D(2))
     request = InputRequest.objects.get(item__name="Flour")
-    with pytest.raises(services.MarketError, match="not been handed over"):
+    with pytest.raises(services.MarketError, match="not brought it yet"):
         services.mark_received(request, world.baker)
-    with pytest.raises(services.MarketError, match="work in this unit"):
+    with pytest.raises(services.MarketError, match="who work there"):
         services.mark_delivered(request, world.baker)  # only the mill's workers hand flour over
     services.mark_delivered(request, world.miller)
-    with pytest.raises(services.MarketError, match="work in this unit"):
+    with pytest.raises(services.MarketError, match="who work there"):
         services.mark_received(request, world.miller)  # only the bakery's workers receive it
     services.mark_received(request, world.baker)
     request.refresh_from_db()

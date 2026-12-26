@@ -59,8 +59,8 @@ def test_a_deliver_needs_payment_and_the_seller(shop):
 
     order = shop.order(1)
     line = order.lines.get()
-    with pytest.raises(services.OutsideError, match="payment"):
+    with pytest.raises(services.OutsideError, match="money is there"):
         services.deliver(line, shop.baker)
-    with pytest.raises(services.OutsideError, match="Only the seller"):
+    with pytest.raises(services.OutsideError, match="Only the person who sells"):
         services.deliver(line, make_member("z@x.org", "Z"))
     assert timedelta(0) == timedelta(0)

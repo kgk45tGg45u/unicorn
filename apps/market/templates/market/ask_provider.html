@@ -1,14 +1,14 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Ask the provider" %} · Unicorn{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Ask something first" %} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'catalogue:offer' offer.pk %}">{% icon "back" %}{{ offer.item.name }}</a>{% endblock %}
 {% block content %}
-<h1>{% translate "Ask the provider" %}</h1>
-<p>{% blocktranslate with item=offer.item.name unit=offer.unit.name %}A message about {{ item }} to {{ unit }}.{% endblocktranslate %}</p>
+<h1>{% blocktranslate with unit=offer.unit.name %}Ask {{ unit }}{% endblocktranslate %}</h1>
 <form method="post">{% csrf_token %}
-  <label class="form-label" for="text">{% translate "Your message" %}</label>
-  <textarea class="form-control mb-2" id="text" name="text" rows="4" maxlength="2000" required placeholder="{% translate 'For example: how many hours would my flat need? Can you come on Saturday?' %}"></textarea>
-  <button class="btn btn-primary" type="submit">{% translate "Send" %}</button>
-  <a class="btn btn-link" href="{% url 'catalogue:offer' offer.pk %}">{% translate "Back to the offer" %}</a>
+  <div class="ask"><label class="form-label" for="text">{% translate "What do you want to know?" %}</label>
+  <div class="form-text" id="text-hint">{% translate "For example: How long would you need for three rooms? Can you come on a Saturday?" %}</div>
+  <textarea class="form-control" id="text" name="text" rows="4" maxlength="2000" required aria-describedby="text-hint"></textarea></div>
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Send" %}</button></p>
 </form>
 {% include "market/_who_reads.html" %}
 {% endblock %}

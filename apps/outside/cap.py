@@ -75,7 +75,10 @@ def tell_unit(offer):
     for w in unit_services.workers(offer.unit).select_related("member"):
         notify(
             w.member,
-            _("The plan's cap on outside sales is full this month. New outside orders for %(item)s start next month.")
+            _(
+                "You have sold as much %(item)s to people outside this month as the plan for the year allows. "
+                "Orders that come now are made next month."
+            )
             % {"item": offer.item.name},
             f"/units/{offer.unit.slug}/",
         )

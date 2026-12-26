@@ -1,16 +1,11 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Join-forces suggestions" %} · Unicorn{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Work together with others" %} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'units:unit' unit.slug %}">{% icon "back" %}{{ unit.name }}</a>{% endblock %}
 {% block content %}
-<h1>{% blocktranslate with name=unit.name %}Suggestions for {{ name }}{% endblocktranslate %}</h1>
-<p>{% translate "These are only ideas. Nobody has to do anything." %}</p>
-{% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}
-{% for s, text in rows %}
-  <form method="post" class="card card-body mb-3">{% csrf_token %}
-    <p>{{ text }}</p>
-    <input type="hidden" name="suggestion" value="{{ s.pk }}">
-    <div class="d-flex gap-2"><button class="btn btn-primary" name="answer" value="talk">{% translate "Start a conversation" %}</button><button class="btn btn-outline-secondary" name="answer" value="not_now">{% translate "Not now" %}</button></div>
-  </form>
-{% empty %}<p>{% translate "There are no suggestions." %}</p>{% endfor %}
-<p><a href="{% url 'units:unit' unit.slug %}">{% translate "Back to the unit" %}</a></p>
+<h1>{% translate "Work together with others" %}</h1>
+<p class="lead reading">{% translate "Sometimes two workplaces make the same thing, and one of them needs much less time. These are only ideas. Nobody has to do anything." %}</p>
+{% for s, text in rows %}<form method="post" class="card narrow mb-3">{% csrf_token %}<input type="hidden" name="suggestion" value="{{ s.pk }}"><div class="card-body"><p>{{ text }}</p>
+<div class="other-answers mt-0"><button class="btn btn-primary" name="answer" value="talk">{% translate "Let us talk about it" %}</button><button class="btn btn-outline-secondary" name="answer" value="not_now">{% translate "Not now" %}</button></div></div></form>
+{% empty %}<p>{% translate "There are no ideas at the moment." %}</p>{% endfor %}
 {% endblock %}

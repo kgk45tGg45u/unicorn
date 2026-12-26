@@ -79,16 +79,16 @@ class Shipment(models.Model):
     """How one order line gets to its buyer."""
 
     MODES = [
-        ("pickup", _("pickup at the unit")),
-        ("pickup_point", _("pickup at a pickup point")),
-        ("unicorn_courier", _("Unicorn courier")),
-        ("capitalist_carrier", _("carrier")),
+        ("pickup", _("you collect it")),
+        ("pickup_point", _("you collect it at a pickup point")),
+        ("unicorn_courier", _("a member brings it")),
+        ("capitalist_carrier", _("a parcel service brings it")),
     ]
     STATUSES = [
-        ("planned", _("planned")),
-        ("sent", _("sent")),
-        ("delivered", _("delivered")),
-        ("failed", _("failed")),
+        ("planned", _("not sent yet")),
+        ("sent", _("on its way")),
+        ("delivered", _("arrived")),
+        ("failed", _("it did not arrive")),
     ]
 
     order = models.ForeignKey("market.Order", on_delete=models.PROTECT, related_name="shipments")

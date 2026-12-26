@@ -1,13 +1,14 @@
 {% load i18n ui_tags catalogue_tags %}{% if free %}
   <p class="price mb-1">{% translate "Free for everyone" %}</p>
-  <p class="text-muted mb-0">{% translate "You get your UNIQ for the hours you work: everyone pays them together, through the tax." %}</p>
+  <p class="text-muted mb-0">{% if others %}{% translate "Everyone pays for this work together, through the tax." %}{% else %}{% translate "You get your UNIQ for the hours you work: everyone pays them together, through the tax." %}{% endif %}</p>
 {% else %}
   <p class="price mb-1">{{ price.total|uniq }} UNIQ <small>{% if offer.is_job %}{% translate "for an hour" %}{% elif offer.is_service %}{% translate "for one person" %}{% else %}{% blocktranslate with u=offer.item.uom.name %}for one {{ u }}{% endblocktranslate %}{% endif %}</small></p>
   {% if price.per_job > 0 %}<p class="mb-1">{% blocktranslate with n=price.per_job|uniq %}and {{ n }} UNIQ once for each job{% endblocktranslate %}</p>{% endif %}
   <details class="more mb-0"><summary>{% translate "How is the price made?" %}</summary>
   <p>{% translate "Nobody chooses a price. It is the time of work inside, and nothing else." %}</p>
-  <dl class="facts mb-0"><dt>{% translate "Direct work" %}</dt><dd>{{ price.direct|as_minutes|hm }}<br><span class="text-muted">{% translate "your own work" %}</span></dd>
-  <dt>{% translate "Indirect work" %}</dt><dd>{{ price.indirect|as_minutes|hm }}<br><span class="text-muted">{% translate "the work inside the things you need" %}</span></dd>
-  {% if price.per_job > 0 %}<dt>{% translate "Once for each job" %}</dt><dd>{{ price.per_job|as_minutes|hm }}<br><span class="text-muted">{% translate "the way, and what you need only once" %}</span></dd>{% endif %}
-  <dt>{% translate "Bought in shops" %}</dt><dd>{% if price.euro > 0 %}{{ price.euro|euros }}{% if price.euro_per_job > 0 %}, {% blocktranslate with e=price.euro_per_job|euros %}and {{ e }} for each job{% endblocktranslate %}{% endif %}{% elif price.euro_per_job > 0 %}{% blocktranslate with e=price.euro_per_job|euros %}{{ e }} for each job{% endblocktranslate %}{% else %}{% translate "nothing" %}{% endif %}{% if price.euro > 0 or price.euro_per_job > 0 %}<br><span class="text-muted">{% translate "The shared euros of all members pay for it, not the customer." %}</span>{% endif %}</dd></dl></details>
+  <dl class="facts mb-0"><dt>{% translate "Direct work" %}</dt><dd>{{ price.direct|as_minutes|hm }}<br><span class="text-muted">{% if others %}{% translate "the work on the thing itself" %}{% else %}{% translate "your own work" %}{% endif %}</span></dd>
+  <dt>{% translate "Indirect work" %}</dt><dd>{{ price.indirect|as_minutes|hm }}<br><span class="text-muted">{% if others %}{% translate "the work inside everything that is needed for it" %}{% else %}{% translate "the work inside the things you need" %}{% endif %}</span></dd>
+  {% if price.per_job > 0 %}<dt>{% translate "Once for each job" %}</dt><dd>{{ price.per_job|as_minutes|hm }}<br><span class="text-muted">{% if others %}{% translate "the way to you, and what is needed only once" %}{% else %}{% translate "the way, and what you need only once" %}{% endif %}</span></dd>{% endif %}
+  <dt>{% translate "Bought in shops" %}</dt><dd>{% if price.euro > 0 %}{{ price.euro|euros }}{% if price.euro_per_job > 0 %}, {% blocktranslate with e=price.euro_per_job|euros %}and {{ e }} for each job{% endblocktranslate %}{% endif %}{% elif price.euro_per_job > 0 %}{% blocktranslate with e=price.euro_per_job|euros %}{{ e }} for each job{% endblocktranslate %}{% else %}{% translate "nothing" %}{% endif %}{% if price.euro > 0 or price.euro_per_job > 0 %}<br><span class="text-muted">{% translate "The shared euros of all members pay for it, not the customer." %}</span>{% endif %}</dd></dl>
+  {% if offer.value_basis == "measured" %}<p class="text-muted mt-2 mb-0">{% translate "The time is the one the work really took in the last three months." %}</p>{% endif %}</details>
 {% endif %}

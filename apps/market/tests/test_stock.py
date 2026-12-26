@@ -102,7 +102,7 @@ def test_the_advance_limit_is_enforced_in_the_first_months_by_the_councils_estim
         services.start_advance(world.bread, 1, world.baker)  # no estimate and no orders yet: nothing may be made ahead
     first = services.start_advance(world.bread, 5, world.baker, estimate=100)  # 10% of 100 a month is 10
     assert first.origin == "advance" and first.quantity == 5
-    with pytest.raises(services.MarketError, match="up to 5"):
+    with pytest.raises(services.MarketError, match="5 at most"):
         services.start_advance(world.bread, 6, world.baker, estimate=100)
     assert services.start_advance(world.bread, 5, world.baker, estimate=100)
 
@@ -119,9 +119,9 @@ def test_the_advance_limit_later_follows_the_last_three_months_of_orders(world):
 
 def test_only_a_worker_can_make_ahead(world):
     stranger = world.buyer("s@x.org")
-    with pytest.raises(services.MarketError, match="work in this unit"):
+    with pytest.raises(services.MarketError, match="who work there"):
         services.start_advance(world.bread, 1, stranger, estimate=100)
-    with pytest.raises(services.MarketError, match="work in this unit"):
+    with pytest.raises(services.MarketError, match="who work there"):
         services.start_own_initiative(world.bread, 5, stranger)
 
 
@@ -179,7 +179,7 @@ def test_unsold_own_initiative_hours_stay_unpaid_and_the_unit_is_told(world):
         services.write_off_lots()
     entry.refresh_from_db()
     assert entry.status == "pending_sale" and entry.paid_fraction == D("0.1")
-    assert any("written off" in m.subject for m in mail.outbox)
+    assert any("nobody bought" in m.subject for m in mail.outbox)
 
 
 def test_a_made_ahead_batch_pays_its_hours_at_once(world):

@@ -198,9 +198,10 @@ def offer_page(request, pk):
         "catalogue/offer.html",
         {
             "offer": offer,
+            "price": services.price_now(offer),
+            "free": offer.unit.kind == "social",
             "inputs": offer.inputs.select_related("item", "item__uom"),
             "tools": offer.tools.select_related("tool_item"),
-            "lead_time": services.lead_time_days(offer),
             "can_edit": can_edit,
             "contacts": _contacts(offer, member),
             "declarations": _declarations(offer),
@@ -329,7 +330,10 @@ def join_forces(request, slug):
         try:
             if request.POST.get("answer") == "talk":
                 services.start_conversation(request.member, s)
-                messages.success(request, _("A decision to talk about it was opened in both units."))
+                messages.success(
+                    request,
+                    _("Thank you. The people of both workplaces are asked now whether they want to talk about it."),
+                )
             else:
                 services.dismiss_suggestion(request.member, s)
         except services.CatalogueError as e:
@@ -363,9 +367,11 @@ def switch_input(request, pk):
     try:
         decision = services.switch_input_source(row, "unicorn", request.member)
         if decision is not None:
-            messages.info(request, _("A council decision was opened. The input switches when the council approves."))
+            messages.info(
+                request, _("Your colleagues are asked now. When they say yes, you get it from the other workplace.")
+            )
         else:
-            messages.success(request, _("The input now comes from Unicorn."))
+            messages.success(request, _("Done. You get it from the other workplace now."))
     except services.CatalogueError as e:
         messages.error(request, str(e))
     except unit_services_error() as e:

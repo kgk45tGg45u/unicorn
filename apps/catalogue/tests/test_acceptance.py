@@ -6,6 +6,7 @@ import pytest
 from django.urls import reverse
 
 from apps.catalogue import services
+from apps.core.words import hm
 from apps.units import services as us
 from apps.units.tests.conftest import make_member, make_unit
 
@@ -68,11 +69,11 @@ def test_the_worked_examples_show_on_the_offer_pages(client):
         return client.get(reverse("catalogue:offer", args=[offer.pk])).content.decode()
 
     p = page(bread)
-    assert "0.14 UNIQ" in p and "Direct 0.11 h + indirect 0.03 h" in p and "€0.13 of this" in p
+    assert "0.14 UNIQ" in p and f"{hm(7)}<br>" in p and f"{hm(2)}<br>" in p and "0.13 euros" in p
     p = page(cut)
-    assert "1.00 UNIQ" in p and "Direct 1.00 h + indirect 0.00 h" in p and "€0.30 of this" in p
+    assert "1 UNIQ" in p and f"{hm(60)}<br>" in p and f"{hm(0)}<br>" in p and "0.30 euros" in p
     p = page(chair)
-    assert "4.30 UNIQ" in p and "Direct 4.25 h + indirect 0.05 h" in p and "€38.30 of this" in p
+    assert "4.3 UNIQ" in p and f"{hm(255)}<br>" in p and f"{hm(3)}<br>" in p and "38.30 euros" in p
 
     for name in ("io_offers_csv", "io_inputs_csv", "io_tools_csv"):
         assert client.get(reverse(f"catalogue:{name}")).status_code == 200

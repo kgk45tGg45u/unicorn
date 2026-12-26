@@ -14,7 +14,7 @@ def test_the_summary_page(client):
     world()
     services.recompute_values()
     page = client.get(reverse("catalogue:io_table")).content.decode()
-    assert "Active offers" in page and "€0.13" in page
+    assert "Offers in the market" in page and "0.13 euros" in page
     assert "not yet" not in page
 
 

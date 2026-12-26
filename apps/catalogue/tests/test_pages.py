@@ -5,6 +5,7 @@ from django.urls import reverse
 
 from apps.catalogue import services
 from apps.catalogue.models import Offer
+from apps.core.words import hm
 from apps.units import services as us
 from apps.units.tests.conftest import make_member, make_unit
 
@@ -19,11 +20,11 @@ def test_the_offer_page_shows_the_direct_and_indirect_split(client):
     services.recompute_values()
     page = client.get(reverse("catalogue:offer", args=[bake.pk])).content.decode()
     assert "0.14 UNIQ" in page
-    assert "Direct 0.11 h + indirect 0.03 h" in page
-    assert "€0.13 of this is bought from outside" in page
-    assert "From the recipe" in page
-    assert "How is this price made?" in page
-    assert "provided free by a member" not in page  # no inputs of that kind here
+    assert f"{hm(7)}<br>" in page and f"{hm(2)}<br>" in page  # 0.11 h of direct work and 0.0325 h of indirect work
+    assert "0.13 euros" in page and "The shared euros of all members pay for it" in page
+    assert "How is the price made?" in page
+    assert "The time is the one the work really took" not in page  # the hours are still the ones from the recipe
+    assert "somebody there has it" not in page  # no inputs of that kind here
 
 
 def test_a_draft_offer_is_hidden_from_the_public():

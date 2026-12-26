@@ -65,5 +65,5 @@ def test_the_phase_05_acceptance_check(client):
 
     # 5. The needs board shows salt under "Bought from outside".
     page = client.get(reverse("market:needs")).content.decode()
-    assert "Bought from outside" in page and "Salt" in page
-    assert page.index("Bought from outside") < page.index("Salt")
+    assert "what we still buy in shops" in page and "Salt" in page
+    assert page.index("what we still buy in shops") < page.index("Salt")

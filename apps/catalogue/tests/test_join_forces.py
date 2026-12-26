@@ -6,6 +6,7 @@ from django.utils import timezone
 
 from apps.catalogue import services
 from apps.catalogue.models import JoinForcesSuggestion, Offer
+from apps.core import words
 from apps.units import services as us
 from apps.units.models import CouncilDecision
 from apps.units.tests.conftest import make_member, make_unit
@@ -36,7 +37,8 @@ def test_a_30_percent_gap_creates_a_suggestion():
     assert s.offer_high.unit.slug == "oak-corner" and s.gap == D("0.3000")
     assert services.make_join_forces_suggestions() == 0  # one open suggestion per pair
     text = services.suggestion_text(s)
-    assert "Woodshop" in text and "Oak-Corner" in text and "2.2 h" in text and "1.7 h" in text
+    assert "Woodshop" in text and "Oak-Corner" in text and words.hm(s.offer_high.value_total * 60) in text
+    assert words.hm(s.offer_low.value_total * 60) in text
 
 
 def test_a_20_percent_gap_does_not():

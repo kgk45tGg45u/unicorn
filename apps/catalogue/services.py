@@ -6,13 +6,14 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.utils.translation import gettext as _
 
-from apps.core import audit
+from apps.core import audit, words
 from apps.core.money import uniq
 from apps.members import services as member_services
 from apps.rules.services import get_param
 from apps.units import services as unit_services
 
 from .models import Item, Offer, OfferInput, OfferTool, OfferValueHistory, OwnFreeConfirmation, ValueRun
+from .words import euros
 
 
 class CatalogueError(ValueError):
@@ -34,12 +35,12 @@ def create_item(name, kind, uom, unit=None, **extra):
     except ValidationError as e:
         raise CatalogueError(" ".join(e.messages)) from None
     if not item.name:
-        raise CatalogueError(_("Please give the item a name."))
+        raise CatalogueError(_("Please write a name."))
     try:
         with transaction.atomic():
             item.save()
     except IntegrityError:
-        raise CatalogueError(_("There is already an item with this name and unit of measure.")) from None
+        raise CatalogueError(_("This name is there already, counted in the same way.")) from None
     return item
 
 
@@ -67,12 +68,12 @@ def item_for_offer(member, unit, name, kind, uom="", description="", shelf_life_
     otherwise a new item is made. A service is counted per service (sessions) or per hour (jobs, P15.T22).
     """
     if not unit_services.can_edit_unit(member, unit):
-        raise CatalogueError(_("Only the unit's responsible or council can change its offers."))
+        raise CatalogueError(_("Only the people who decide for this workplace can change what it offers."))
     name = (name or "").strip()
     if not name:
-        raise CatalogueError(_("Please say what the unit offers."))
+        raise CatalogueError(_("Please write what you offer."))
     if kind not in ("product", "service"):
-        raise CatalogueError(_("Please choose a product or a service."))
+        raise CatalogueError(_("Please choose: do you help people, or do you make things?"))
     if kind == "service":
         uom = "h" if per_hour else "service"
     else:
@@ -80,7 +81,7 @@ def item_for_offer(member, unit, name, kind, uom="", description="", shelf_life_
     existing = Item.objects.filter(name__iexact=name, uom_id=uom).exclude(status="retired").first()
     if existing is not None:
         if existing.kind != kind:
-            raise CatalogueError(_("There is already an item with this name and another kind. Please choose a name."))
+            raise CatalogueError(_("Somebody uses this name for something else already. Please choose another one."))
         return existing
     extra = {}
     if description:
@@ -150,9 +151,9 @@ def job_price(offer, minutes) -> Decimal:
 def create_offer(member, unit, item, **data):
     """A new draft offer. Only the unit's responsible or council can do it (HF-20)."""
     if not unit_services.can_edit_unit(member, unit):
-        raise CatalogueError(_("Only the unit's responsible or council can change its offers."))
+        raise CatalogueError(_("Only the people who decide for this workplace can change what it offers."))
     if item.status == "retired":
-        raise CatalogueError(_("This item is retired."))
+        raise CatalogueError(_("Nobody uses this name any more. Please choose another one."))
     offer = Offer(unit=unit, item=item, status="draft")
     if item.kind == "product":
         offer.advance_share = Decimal(str(get_param("economy.products.advance_share")))
@@ -279,12 +280,15 @@ def validate_recipe(offer) -> list[str]:
                     % {"item": name}
                 )
         if r.preferred_supplier_id and (r.source != "unicorn" or r.preferred_supplier.item_id != r.item_id):
-            problems.append(_("The preferred supplier of %(item)s must be an offer of that item.") % {"item": name})
+            problems.append(
+                _("The workplace that you chose for %(item)s does not make it. Please choose another one.")
+                % {"item": name}
+            )
         if r.source == "buy_outside":
             if not r.euro_price_estimate or r.euro_price_estimate <= 0:
                 problems.append(_("Please write what %(item)s costs in a shop, about.") % {"item": name})
             if r.currency != "EUR":
-                problems.append(_("For now, outside prices can only be given in euros (%(item)s).") % {"item": name})
+                problems.append(_("Please write what %(item)s costs in euros.") % {"item": name})
         if r.source == "own_free" and (r.provided_by_id is None or r.provided_by_id not in workers):
             problems.append(_("Please say who has %(item)s.") % {"item": name})
     for t in offer.tools.select_related("tool_item"):
@@ -297,15 +301,15 @@ def validate_recipe(offer) -> list[str]:
         if t.source == "own_free" and (t.provided_by_id is None or t.provided_by_id not in workers):
             problems.append(_("Please say who has %(item)s.") % {"item": name})
         if t.source == "unicorn_owned" and not (t.value_uniq > 0 or t.euro_price > 0):
-            problems.append(_("Please give the value or the price of the tool %(item)s.") % {"item": name})
+            problems.append(_("Please write what the machine %(item)s costs, about.") % {"item": name})
     return problems
 
 
 def _need_editor(member, offer):
     if not unit_services.can_edit_unit(member, offer.unit):
-        raise CatalogueError(_("Only the unit's responsible or council can change its offers."))
+        raise CatalogueError(_("Only the people who decide for this workplace can change what it offers."))
     if offer.status == "retired":
-        raise CatalogueError(_("This offer is retired."))
+        raise CatalogueError(_("This offer is not used any more."))
 
 
 def _rhythm_question(rhythm):
@@ -344,11 +348,11 @@ def add_input(member, offer, name, uom, quantity, source, rhythm="", lasts_for=N
     if item is None:
         item = get_or_create_placeholder(name, uom, offer.unit)
     if Decimal(str(quantity)) <= 0:
-        raise CatalogueError(_("The quantity must be above zero."))
+        raise CatalogueError(_("Please write how much of it you need."))
     if source not in dict(OfferInput.SOURCES):
-        raise CatalogueError(_("Please choose where the input comes from."))
+        raise CatalogueError(_("Please choose where it comes from."))
     if extra.get("per_job") and not offer.is_job:
-        raise CatalogueError(_("Only a job by the hour has inputs needed once per job."))
+        raise CatalogueError(_("Only for work by the hour can something be needed once for each job."))
     rhythm, lasts_for = _checked_rhythm(source, item.name, rhythm, lasts_for)
     from django.utils import timezone
 
@@ -381,7 +385,7 @@ def update_input(member, row, quantity=None, euro_price_estimate=None, lasts_for
         except InvalidOperation:
             raise CatalogueError(_("Please check the numbers.")) from None
         if not fine:
-            raise CatalogueError(_("The quantity and the price must be above zero."))
+            raise CatalogueError(_("Please write how much you need, and what it costs, about."))
         setattr(row, name, value)
         changed.append(name)
     if lasts_for is not None and row.rhythm:
@@ -431,7 +435,7 @@ def add_tool(member, offer, name, source, uses_per_batch, lifetime_uses, **extra
     if item is None:
         item = create_item(name, "product", "pc", unit=offer.unit)
     if Decimal(str(uses_per_batch)) <= 0 or Decimal(str(lifetime_uses)) <= 0:
-        raise CatalogueError(_("Uses and lifetime must be above zero."))
+        raise CatalogueError(_("Please write how often you use it, and how often it can be used in all."))
     row = OfferTool.objects.create(
         offer=offer, tool_item=item, source=source, uses_per_batch=uses_per_batch, lifetime_uses=lifetime_uses, **extra
     )
@@ -481,7 +485,7 @@ def publish_offer(offer, member, approved_by=None):
     with transaction.atomic():
         offer = Offer.objects.select_for_update().get(pk=offer.pk)
         if offer.status in ("active", "retired"):
-            raise CatalogueError(_("This offer cannot be published now."))
+            raise CatalogueError(_("This is in the market already, or it is not used any more."))
         problems = validate_recipe(offer)
         unit = offer.unit
         if unit.licence_kind_required:
@@ -503,7 +507,7 @@ def publish_offer(offer, member, approved_by=None):
             {"type": "offer", "offer": offer.pk, "euros_per_batch": str(_euros_per_batch(offer)), "unit": unit.pk}
         )
         if result.color == "red" and approved_by is None:
-            offer.status_note = _("waiting for random confirmers")
+            offer.status_note = _("Members chosen at random look at it first.")
             offer.save(update_fields=["status_note"])
             audit.record(member.number, "offer.publish_held", offer, check="red")
             from apps.tickets import briefs
@@ -549,17 +553,17 @@ def on_publish(offer):
             if w.is_council or unit_services.workers(unit).count() == 1:
                 unit_services._notify(
                     w.member,
-                    _("%(unit)s now makes %(item)s") % {"unit": offer.unit.name, "item": item.name},
+                    _("%(unit)s makes %(item)s now") % {"unit": offer.unit.name, "item": item.name},
                     _(
-                        "%(unit)s now makes %(item)s (%(value).2f UNIQ per %(uom)s, €%(euro).2f). "
-                        "Switch your input to Unicorn?"
+                        "%(unit)s makes %(item)s now: %(value)s UNIQ for one %(uom)s, and %(euro)s from the "
+                        "shared euros. You need it for your offer. Do you want to get it from them?"
                     )
                     % {
                         "unit": offer.unit.name,
                         "item": item.name,
-                        "value": p.total,
+                        "value": words.uniq(p.total),
                         "uom": item.uom.name,
-                        "euro": p.euro,
+                        "euro": euros(p.euro),
                     },
                 )
     audit.record("system", "item.placeholder_activated", item, units_told=len(told))
@@ -572,7 +576,7 @@ def can_switch(row) -> bool:
 def switch_input_source(row, source, member):
     """Switch an input to Unicorn-made. A unit with a council decides it; a one-person unit switches at once."""
     if source != "unicorn":
-        raise CatalogueError(_("An input can only be switched to Made in Unicorn."))
+        raise CatalogueError(_("You can only change to a workplace in Unicorn here."))
     _need_editor(member, row.offer)
     if not active_offers_of(row.item).exists():
         raise CatalogueError(_("Nobody in Unicorn makes %(item)s yet.") % {"item": row.item.name})
@@ -581,8 +585,11 @@ def switch_input_source(row, source, member):
         return unit_services.open_decision(
             member,
             unit,
-            _("Switch %(item)s to Made in Unicorn") % {"item": row.item.name},
-            _("Use %(item)s from Unicorn in the recipe of %(offer)s instead of providing or buying it outside.")
+            _("Get %(item)s from another workplace in Unicorn?") % {"item": row.item.name},
+            _(
+                "%(offer)s needs %(item)s. From now on we would get it from a workplace in Unicorn, not from a "
+                "shop or from one of us."
+            )
             % {"item": row.item.name, "offer": str(row.offer)},
             kind="production",
             payload={"switch_input": row.pk},
@@ -641,7 +648,7 @@ def confirm_own_free(member, row):
     from django.utils import timezone
 
     if row.provided_by_id != member.pk:
-        raise CatalogueError(_("Only the member who provides it can confirm."))
+        raise CatalogueError(_("Only the person who has it can say yes to this."))
     month = first_of_month(timezone.localdate())
     conf, _created = OwnFreeConfirmation.objects.get_or_create(input=row, month=month)
     if conf.confirmed_at is None:
@@ -667,23 +674,29 @@ def ask_own_free(today=None):
         if created and row.provided_by is not None:
             unit_services._notify(
                 row.provided_by,
-                _("Do you still provide %(item)s?") % {"item": row.item.name},
-                _("Please confirm on the recipe page of %(offer)s that you still provide it free.")
-                % {"offer": str(row.offer)},
+                _("Do you still have %(item)s?") % {"item": row.item.name},
+                _(
+                    "%(offer)s needs %(item)s, and you said that you have it. Is that still so? Please say yes "
+                    "on the page “What it needs” of this offer."
+                )
+                % {"offer": str(row.offer), "item": row.item.name},
             )
         old = OwnFreeConfirmation.objects.filter(input=row, month__in=[prev1, prev2])
         if old.count() == 2 and not old.filter(confirmed_at__isnull=False).exists() and conf.confirmed_at is None:
             offer = row.offer
             offer.status = "paused"
-            offer.status_note = _("waiting for %(item)s to be confirmed") % {"item": row.item.name}
+            offer.status_note = _("Nobody has said lately that %(item)s is still there.") % {"item": row.item.name}
             offer.save(update_fields=["status", "status_note"])
             audit.record("system", "offer.paused_unconfirmed", offer, item=row.item_id)
             boss = unit_services.responsible(offer.unit)
             if boss is not None:
                 unit_services._notify(
                     boss.member,
-                    _("%(offer)s is paused") % {"offer": str(offer)},
-                    _("Nobody confirmed for two months that %(item)s is still provided free.")
+                    _("%(offer)s is out of the market for now") % {"offer": str(offer)},
+                    _(
+                        "It needs %(item)s, and for two months nobody has said that it is still there. Please "
+                        "ask the person who has it, or choose where else it comes from."
+                    )
                     % {"item": row.item.name},
                 )
             paused += 1
@@ -794,7 +807,7 @@ def recompute_values():
                 errors[o.pk] = res.error
             if o.pk in errors:
                 o.status = "value_error"
-                o.status_note = _("The price cannot be computed: %(why)s") % {"why": errors[o.pk]}
+                o.status_note = _("We cannot work out the price: %(why)s") % {"why": errors[o.pk]}
                 o.save(update_fields=["status", "status_note"])
                 continue
             basis = "measured" if o.measured_hours_per_unit is not None else "declared"
@@ -897,6 +910,18 @@ def preview(offer, inputs=None) -> Preview:
                     indirect += r.quantity_per_use * value / q
                     euro += r.quantity_per_use * eur / q
     return Preview(direct, uniq(indirect), uniq(direct + indirect), uniq(euro), uniq(job_hours), uniq(job_euro))
+
+
+def price_now(offer) -> Preview:
+    """The price as it stands in the market: what the last calculation wrote down."""
+    return Preview(
+        offer.value_direct,
+        offer.value_indirect,
+        offer.value_total,
+        offer.euro_content,
+        offer.value_per_job,
+        offer.euro_per_job,
+    )
 
 
 # --- Lead time ---
@@ -1003,14 +1028,14 @@ def models_q_unit(unit):
 def suggestion_text(s) -> str:
     high, low = s.offer_high, s.offer_low
     return _(
-        "%(high_unit)s and %(low_unit)s both make %(item)s; %(low_unit)s needs %(low).1f h, "
-        "%(high_unit)s %(high).1f h. You might share recipes, tools or workers, or join."
+        "%(high_unit)s and %(low_unit)s both make %(item)s. %(low_unit)s needs %(low)s for one, and "
+        "%(high_unit)s needs %(high)s. Perhaps you can learn from each other, share tools or work together."
     ) % {
         "high_unit": high.unit.name,
         "low_unit": low.unit.name,
         "item": high.item.name.lower(),
-        "low": low.value_total,
-        "high": high.value_total,
+        "low": words.hm(low.value_total * 60),
+        "high": words.hm(high.value_total * 60),
     }
 
 
@@ -1024,7 +1049,7 @@ def dismiss_suggestion(member, suggestion):
     from django.utils import timezone
 
     if not _can_act(member, suggestion):
-        raise CatalogueError(_("Only the councils of the two units can answer this."))
+        raise CatalogueError(_("Only the people who decide for the two workplaces can answer this."))
     suggestion.status = "dismissed"
     suggestion.decided_at = timezone.now()
     suggestion.save(update_fields=["status", "decided_at"])
@@ -1037,9 +1062,9 @@ def start_conversation(member, suggestion):
     from django.utils import timezone
 
     if not _can_act(member, suggestion):
-        raise CatalogueError(_("Only the councils of the two units can answer this."))
+        raise CatalogueError(_("Only the people who decide for the two workplaces can answer this."))
     text = suggestion_text(suggestion)
-    title = _("Talk with %(a)s and %(b)s about making %(item)s together") % {
+    title = _("Shall %(a)s and %(b)s talk about making %(item)s together?") % {
         "a": suggestion.offer_high.unit.name,
         "b": suggestion.offer_low.unit.name,
         "item": suggestion.offer_high.item.name.lower(),

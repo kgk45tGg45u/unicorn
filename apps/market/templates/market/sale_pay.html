@@ -1,22 +1,14 @@
 {% extends "base.html" %}
-{% load i18n market_tags %}
-{% block title %}{% translate "Pay in person" %} · Unicorn{% endblock %}
+{% load i18n ui_tags market_tags %}
+{% block title %}{% translate "Pay" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "Pay in person" %}</h1>
-{% if sale.status == "paid" %}
-  <div class="alert alert-success">{% translate "This sale has been paid." %}</div>
-{% elif sale.status == "expired" %}
-  <div class="alert alert-warning">{% translate "This payment code has expired. Please ask the seller for a new one." %}</div>
-{% else %}
-  <p class="lead">{% blocktranslate with q=sale.quantity|qty item=sale.offer.item.name unit=sale.offer.unit.name %}{{ q }} × {{ item }} from {{ unit }}{% endblocktranslate %}</p>
-  <p class="display-6">{{ sale.amount_uniq|floatformat:2 }} UNIQ</p>
-  <p class="text-muted">{% translate "The UNIQ go to the common fund (Fund 1). Nobody else receives them." %}</p>
-  {% if own %}
-    <div class="alert alert-info">{% translate "You cannot pay your own sale. Show this code to the buyer." %}</div>
-  {% else %}
-    <form method="post">{% csrf_token %}
-      <button class="btn btn-primary btn-lg" type="submit">{% translate "Pay" %}</button>
-    </form>
-  {% endif %}
-{% endif %}
+{% if sale.status == "paid" %}<div class="hello">{% picture "done" "picture-lg" %}<h1>{% translate "It is paid" %}</h1><p>{{ sale.quantity|qty }} × {{ sale.offer.item.name }}, {{ sale.amount_uniq|uniq }} UNIQ</p></div>
+<p><a class="btn btn-primary" href="{% url 'core:home' %}">{% translate "Back to the start" %}</a></p>
+{% elif sale.status == "expired" %}<h1>{% translate "This does not work any more" %}</h1><p class="lead reading">{% translate "The 10 minutes are over. Please ask the seller for a new picture." %}</p>
+{% else %}<h1>{{ sale.quantity|qty }} × {{ sale.offer.item.name }}</h1>
+<p class="text-muted">{{ sale.offer.unit.name }}</p>
+<p class="price">{{ sale.amount_uniq|uniq }} UNIQ</p>
+{% if own %}<div class="tip">{% icon "bulb" %}<p>{% translate "This is your own sale. The buyer has to open it on their phone." %}</p></div>
+{% else %}<form method="post">{% csrf_token %}<p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Pay" %}</button></p></form>
+<p class="text-muted reading">{% translate "The UNIQ are used up when you pay. Nobody else gets them: the seller is paid for the time of work." %}</p>{% endif %}{% endif %}
 {% endblock %}

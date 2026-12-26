@@ -39,9 +39,9 @@ def test_the_customer_details_are_stored_encrypted_and_mailed(shop):
 
 
 def test_checkout_needs_the_ticks_and_the_details(shop):
-    with pytest.raises(services.OutsideError, match="consumer information"):
+    with pytest.raises(services.OutsideError, match="should know before you buy"):
         services.place_outside_order(shop.bread, 1, "C", "c@x.org", "A", "DE", False, True)
-    with pytest.raises(services.OutsideError, match="privacy"):
+    with pytest.raises(services.OutsideError, match="keep your name"):
         services.place_outside_order(shop.bread, 1, "C", "c@x.org", "A", "DE", True, False)
     with pytest.raises(services.OutsideError, match="email"):
         services.place_outside_order(shop.bread, 1, "C", "nope", "A", "DE", True, True)
@@ -71,7 +71,7 @@ def test_the_shop_pages_work_without_a_login(shop, client):
             "name": "Cora",
             "email": "c@x.org",
             "address": "Street 1",
-            "country": "de",
+            "country": "DE",
             "read_info": "on",
             "consent": "on",
         },

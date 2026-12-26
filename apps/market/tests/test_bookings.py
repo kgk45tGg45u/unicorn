@@ -132,7 +132,7 @@ def test_a_social_service_costs_the_customer_nothing_but_pays_the_provider():
 
 
 def test_hf09_services_cannot_be_stored(salon):
-    with pytest.raises(services.MarketError, match="cannot be stored"):
+    with pytest.raises(services.MarketError, match="cannot be kept for later"):
         services.make_lot(salon.offer, D(1), "advance")
     with pytest.raises(ValueError):
         StockLot(offer=salon.offer, quantity=1, quantity_left=1, made_at=timezone.now(), origin="advance").save()
@@ -177,16 +177,16 @@ def test_only_the_customer_confirms_and_only_a_worker_marks_performed(salon):
     with pytest.raises(services.MarketError, match="not your booking"):
         services.confirm_performed(booking, salon.provider)
     other = salon.slot(days=3)
-    with pytest.raises(services.MarketError, match="work in this unit"):
+    with pytest.raises(services.MarketError, match="who work there"):
         services.mark_performed(other, customer)
-    with pytest.raises(services.MarketError, match="not happened yet"):
+    with pytest.raises(services.MarketError, match="still to come"):
         services.mark_performed(other, salon.provider)
 
 
 def test_the_customer_is_asked_to_confirm(salon):
     mail.outbox.clear()
     performed(salon)
-    assert any("confirm your" in m.subject for m in mail.outbox)
+    assert any("did it take place?" in m.subject for m in mail.outbox)
 
 
 def test_cancelling_a_booking_frees_the_seat_and_the_hold(salon):
@@ -212,10 +212,10 @@ def test_cancelling_a_slot_cancels_every_booking(salon):
 
 def test_booking_rules(salon):
     slot = salon.slot()
-    with pytest.raises(services.MarketError, match="own session"):
+    with pytest.raises(services.MarketError, match="your own date"):
         services.book(salon.provider, slot)
     poor = salon.customer("poor@x.org", uniq=D("0.5"))
-    with pytest.raises(services.MarketError, match="Not enough UNIQ available"):
+    with pytest.raises(services.MarketError, match="not have enough UNIQ"):
         services.book(poor, slot)
     customer = salon.customer()
     services.book(customer, slot)
@@ -236,15 +236,15 @@ def test_weekly_slots_keep_their_local_time_across_the_clock_change(salon):
 
 def test_a_provider_cannot_offer_two_sessions_at_once_or_too_many_a_week(salon):
     slot = salon.slot()
-    with pytest.raises(services.MarketError, match="another session"):
+    with pytest.raises(services.MarketError, match="another date at this time"):
         services.create_slot(salon.provider, salon.offer, slot.starts_at + timedelta(minutes=10))
     salon.offer.max_per_week = 1
     salon.offer.save()
-    with pytest.raises(services.MarketError, match="at most 1 times a week"):
+    with pytest.raises(services.MarketError, match="at most 1 times? a week"):
         services.create_slot(salon.provider, salon.offer, slot.starts_at + timedelta(hours=5))
 
 
 def test_the_world_of_bread_has_no_service_slots():
     world = World()
-    with pytest.raises(services.MarketError, match="active service"):
+    with pytest.raises(services.MarketError, match="that is in the market"):
         services.create_slot(world.baker, world.bread, timezone.now() + timedelta(days=1))

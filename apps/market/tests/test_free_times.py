@@ -9,7 +9,7 @@ from django.utils import timezone
 from freezegun import freeze_time
 
 from apps.catalogue import services as cat
-from apps.core.templatetags.ui_tags import hm
+from apps.core.words import hm
 from apps.market import hourly
 from apps.market.models import Job
 from apps.market.services import BERLIN, MarketError
@@ -68,12 +68,12 @@ def test_a_start_inside_a_free_time_is_agreed_at_once():
 def test_outside_overlapping_or_too_long_is_refused():
     w = Help()
     c, d = w.customer(), w.customer("d@x.org")
-    with pytest.raises(MarketError, match="must fit"):
+    with pytest.raises(MarketError, match="does not fit"):
         hourly.pick_free_time(c, w.free, w.start - timedelta(hours=1), 60)
-    with pytest.raises(MarketError, match="must fit"):
+    with pytest.raises(MarketError, match="does not fit"):
         hourly.pick_free_time(c, w.free, w.start + timedelta(hours=5), 60)  # 60 + 30 minutes of travel
     hourly.pick_free_time(c, w.free, w.start + timedelta(hours=1), 120)  # 10:00 to 12:30 with the travel
-    with pytest.raises(MarketError, match="already busy"):
+    with pytest.raises(MarketError, match="already booked"):
         hourly.pick_free_time(d, w.free, w.start + timedelta(hours=2), 60)
     assert hourly.pick_free_time(d, w.free, w.start + timedelta(hours=3, minutes=30), 60).status == "booked"
     with pytest.raises(MarketError):
@@ -82,7 +82,7 @@ def test_outside_overlapping_or_too_long_is_refused():
 
 def test_free_times_never_overlap_and_a_booked_one_stays():
     w = Help()
-    with pytest.raises(MarketError, match="already marked"):
+    with pytest.raises(MarketError, match="already entered a free time"):
         hourly.add_free_time(w.provider, w.offer, w.start + timedelta(hours=2), w.start + timedelta(hours=8))
     with pytest.raises(MarketError):
         hourly.add_free_time(w.provider, w.offer, w.start + timedelta(days=1), w.start + timedelta(days=1, minutes=30))
@@ -105,7 +105,7 @@ def test_asking_is_refused_for_a_free_time_offer_and_the_pages_work(client):
     client.force_login(c.user)
     page = client.get(reverse("catalogue:offer", args=[w.offer.pk])).content.decode()
     assert reverse("market:pick_time", args=[w.free.pk]) in page
-    r = client.post(reverse("market:pick_time", args=[w.free.pk]), {"start": "11:15", "hours": "1.5"})
+    r = client.post(reverse("market:pick_time", args=[w.free.pk]), {"start": "11:15", "time_h": "1", "time_m": "30"})
     assert r.status_code == 302 and r["Location"] == reverse("market:my_orders")
     job = Job.objects.get()
     assert job.starts_at.astimezone(BERLIN).strftime("%H:%M") == "11:15" and job.minutes == 90

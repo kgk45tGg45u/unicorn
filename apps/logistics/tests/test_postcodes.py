@@ -33,5 +33,5 @@ def test_an_unknown_postcode_leaves_the_coordinates_empty_and_says_so():
     unit = make_unit("shop", postcode="99999", town="Nowhere", country="DE")
     unit.refresh_from_db()
     assert unit.lat is None and unit.lng is None
-    assert geo.placement_note(unit) == "We could not place this postcode"
+    assert geo.placement_note(unit) == "We do not know this postcode. Please look at it again."
     assert geo.placement_note(make_unit("other", postcode="10115", country="DE")) == ""

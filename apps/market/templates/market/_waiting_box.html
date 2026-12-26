@@ -1,17 +1,12 @@
-{% load i18n %}
-{% if show %}
-<section aria-labelledby="wait-title" class="my-4 p-3 border rounded">
-  <h2 class="h5" id="wait-title">{% translate "Tell me when it is available" %}</h2>
-  <p>{% translate "Nobody can deliver this within 30 days. Put yourself on the waiting list: it shows the units that this is wanted. Nobody is told to make it." %}</p>
-  {% if entry %}
-    <form method="post" action="{% url 'market:wait' item.pk %}">{% csrf_token %}<input type="hidden" name="leave" value="1">
-      <p>{% blocktranslate with q=entry.quantity|floatformat:"-4" %}You are on the waiting list for {{ q }}.{% endblocktranslate %} <button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Take me off" %}</button></p></form>
-  {% elif can_buy %}
-    <form method="post" action="{% url 'market:wait' item.pk %}" class="row g-2 align-items-end">{% csrf_token %}
-      <div class="col-6 col-md-3"><label class="form-label" for="wait-q">{% translate "How many?" %}</label><input class="form-control" id="wait-q" name="quantity" inputmode="decimal" value="1"></div>
-      <div class="col-6 col-md-3"><button class="btn btn-primary" type="submit">{% translate "Tell me" %}</button></div>
-    </form>
-  {% elif not member %}<p class="small text-muted mb-0"><a href="{% url 'account_login' %}">{% translate "Sign in" %}</a> {% translate "to join the waiting list." %}</p>
-  {% else %}<p class="small text-muted mb-0">{% translate "Only members can join a waiting list." %}</p>{% endif %}
-</section>
-{% endif %}
+{% load i18n catalogue_tags %}{% if show %}
+<section class="card mb-4 narrow" aria-labelledby="wait-title"><div class="card-body">
+  <h2 class="h4" id="wait-title">{% translate "Tell me when I can get it" %}</h2>
+  {% if entry %}<form method="post" action="{% url 'market:wait' item.pk %}">{% csrf_token %}<input type="hidden" name="leave" value="1">
+    <p>{% blocktranslate with q=entry.quantity|amount:item.uom %}You wait for {{ q }}. You get a message when somebody makes it.{% endblocktranslate %}</p><button class="btn btn-outline-secondary" type="submit">{% translate "I do not need it any more" %}</button></form>
+  {% else %}<p>{% translate "Nobody can bring it within a month. If you want it, put yourself on the list: then others see that it is missing, and you get a message when somebody makes it." %}</p>
+  {% if can_buy %}<form method="post" action="{% url 'market:wait' item.pk %}">{% csrf_token %}
+    <div class="ask"><label class="form-label" for="wait-q">{% translate "How many do you want?" %}</label><div class="with-unit"><input class="form-control short" id="wait-q" name="quantity" inputmode="decimal" value="1"><span>{{ item.uom|measure }}</span></div></div>
+    <button class="btn btn-primary" type="submit">{% translate "Tell me" %}</button></form>
+  {% elif not member %}<p class="mb-0"><a class="btn btn-outline-primary" href="{% url 'account_login' %}?next={{ request.path|urlencode }}">{% translate "Log in for that" %}</a></p>
+  {% else %}<p class="mb-0">{% translate "You can do that as soon as you are a member." %}</p>{% endif %}{% endif %}
+</div></section>{% endif %}

@@ -151,4 +151,4 @@ def test_the_offer_page_shows_the_declaration(client):
     consumers.declare(solo_member, offer, guideline)
     client.force_login(people[0].user)
     page = client.get(f"/offers/{offer.pk}/").content.decode()
-    assert "We follow the guideline Fresh and local" in page and "Good food" in page
+    assert "what they promise" in page and "“Fresh and local”" in page and "Good food" in page

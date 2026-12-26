@@ -128,4 +128,4 @@ def test_the_marketplace_shows_paused_offers(client):
     client.force_login(w.baker.user)
     response = client.get("/market/")
     assert response.status_code == 200
-    assert b"Paused: the trade fund is short of euros" in response.content
+    assert b"These wait for euros" in response.content

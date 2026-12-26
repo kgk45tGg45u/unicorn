@@ -1,0 +1,26 @@
+{% load i18n ui_tags %}<article class="card hours-card{% if r.group == 'answer' %} is-running{% endif %}" id="{{ r.key }}"><div class="card-body">
+  <h3 class="h5 mb-1"><a href="{% url 'catalogue:offer' r.offer.pk %}">{{ r.title }}</a></h3>
+  <p class="text-muted mb-2">{{ r.offer.unit.name }}{% if r.cost %} · {{ r.cost }}{% endif %}</p>
+  <p class="mb-0">{{ r.state }}</p>
+  {% if r.helper %}<p class="text-muted mb-0">{% blocktranslate with helper=r.helper.display_name %}{{ helper }} did this for you.{% endblocktranslate %}</p>{% endif %}
+  {% if r.actions or r.in_dispute %}<div class="other-answers">
+  {% if r.kind == "job" %}
+    {% if "accept_proposal" in r.actions %}<form method="post" action="{% url 'market:job_action' r.thing.pk 'accept_proposal' %}">{% csrf_token %}<button class="btn btn-primary" type="submit">{% translate "Yes, that is fine" %}</button></form>
+    <form method="post" action="{% url 'market:job_action' r.thing.pk 'decline_proposal' %}">{% csrf_token %}<button class="btn btn-outline-secondary" type="submit">{% translate "No, thank you" %}</button></form>{% endif %}
+    {% if "accept_extra" in r.actions %}<form method="post" action="{% url 'market:job_action' r.thing.pk 'accept_extra' %}">{% csrf_token %}<button class="btn btn-primary" type="submit">{% blocktranslate with t=r.thing.real_minutes|hm %}Yes, I pay for all {{ t }}{% endblocktranslate %}</button></form>
+    <form method="post" action="{% url 'market:job_action' r.thing.pk 'confirm' %}">{% csrf_token %}<button class="btn btn-outline-primary" type="submit">{% blocktranslate with t=r.thing.minutes|hm %}Yes, but I pay only for the {{ t }} we agreed on{% endblocktranslate %}</button></form>
+    {% elif "confirm" in r.actions %}<form method="post" action="{% url 'market:job_action' r.thing.pk 'confirm' %}">{% csrf_token %}<button class="btn btn-primary" type="submit">{% if r.in_dispute %}{% translate "It is all right now" %}{% else %}{% translate "Yes, everything is right" %}{% endif %}</button></form>{% endif %}
+    {% if "cancel" in r.actions and "accept_proposal" not in r.actions %}<form method="post" action="{% url 'market:job_action' r.thing.pk 'cancel' %}">{% csrf_token %}<button class="btn btn-outline-secondary" type="submit">{% translate "Cancel it" %}</button></form>{% endif %}
+  {% else %}
+    {% if "confirm" in r.actions %}<form method="post" action="{% url 'market:my_order_action' r.kind r.thing.pk 'confirm' %}">{% csrf_token %}<button class="btn btn-primary" type="submit">{% if r.in_dispute %}{% translate "It is all right now" %}{% elif r.kind == "line" %}{% translate "Yes, I have it" %}{% else %}{% translate "Yes, it took place" %}{% endif %}</button></form>{% endif %}
+    {% if "refuse" in r.actions %}<form method="post" action="{% url 'market:my_order_action' r.kind r.thing.pk 'refuse' %}">{% csrf_token %}<button class="btn btn-outline-secondary" type="submit">{% translate "I do not want it any more" %}</button></form>{% endif %}
+    {% if "cancel" in r.actions %}<form method="post" action="{% url 'market:my_order_action' r.kind r.thing.pk 'cancel' %}">{% csrf_token %}<button class="btn btn-outline-secondary" type="submit">{% translate "Cancel it" %}</button></form>{% endif %}
+  {% endif %}
+  {% if "review" in r.actions %}<a class="btn btn-outline-primary" href="{% if r.kind == 'line' %}{% url 'market:review_line' r.thing.pk %}{% elif r.kind == 'booking' %}{% url 'market:review_booking' r.thing.pk %}{% else %}{% url 'market:review_job' r.thing.pk %}{% endif %}">{% translate "Say how it was" %}</a>{% endif %}
+  {% if r.in_dispute %}{% include "market/_ask_for_help.html" with offer=r.offer %}{% endif %}</div>{% endif %}
+  {% if "dispute" in r.actions %}<details class="more mb-0"><summary>{% translate "Something is wrong" %}</summary>
+  <form method="post" action="{% if r.kind == 'job' %}{% url 'market:job_action' r.thing.pk 'dispute' %}{% else %}{% url 'market:my_order_action' r.kind r.thing.pk 'dispute' %}{% endif %}">{% csrf_token %}
+    {% if r.kind == "line" %}<fieldset class="ask"><legend class="form-label">{% translate "What is wrong?" %}</legend><div class="choices choices-2">{% for key, label in reasons.items %}<label class="choice" for="why-{{ r.key }}-{{ key }}"><input class="form-check-input" type="radio" id="why-{{ r.key }}-{{ key }}" name="reason" value="{{ key }}"{% if forloop.first %} checked{% endif %}><span><b>{{ label }}</b></span></label>{% endfor %}</div></fieldset>{% endif %}
+    <div class="ask"><label class="form-label" for="text-{{ r.key }}">{% translate "What happened?" %}</label><div class="form-text">{% translate "A few words are enough. Some members chosen at random look at it." %}</div><input class="form-control" id="text-{{ r.key }}" name="text" maxlength="250"></div>
+    <button class="btn btn-outline-danger" type="submit">{% translate "Report it" %}</button></form></details>{% endif %}
+</div></article>

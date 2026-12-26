@@ -99,6 +99,11 @@ document.addEventListener("DOMContentLoaded", function () {
   });
 });
 
+// Choosing "Things" or "Help" searches at once. Without scripts the "Search" button does it.
+document.addEventListener("change", function (e) {
+  if (e.target.matches("[data-send]")) { e.target.form.requestSubmit(); }
+});
+
 // Names that exist already ("Do you mean one of these?"): a press writes the name into the field, with what it is
 // counted in, and chooses "made in Unicorn" when somebody makes it and nothing was chosen yet.
 document.addEventListener("click", function (e) {

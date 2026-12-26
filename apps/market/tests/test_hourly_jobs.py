@@ -9,6 +9,7 @@ from django.utils import timezone
 from freezegun import freeze_time
 
 from apps.catalogue import services as cat
+from apps.core.words import hm
 from apps.ledger import services as ledger
 from apps.ledger.models import Account, Hold, Transaction
 from apps.market import hourly
@@ -167,9 +168,9 @@ def test_cancel_decline_and_no_show_release_the_hold():
 def test_the_rules_of_asking():
     w = Cleaning()
     c = w.customer(uniq=1)
-    with pytest.raises(MarketError, match="between 2:00 and 4:00"):
+    with pytest.raises(MarketError, match="between 2.h and 4.h"):
         hourly.ask_job(c, w.offer, 60)
-    with pytest.raises(MarketError, match="Not enough UNIQ"):
+    with pytest.raises(MarketError, match="not have enough UNIQ"):
         hourly.ask_job(c, w.offer, 120)
     with pytest.raises(MarketError):
         hourly.ask_job(w.provider, w.offer, 120)  # not one's own unit
@@ -193,10 +194,10 @@ def test_the_pages_of_a_job(client):
     c = w.customer()
     client.force_login(c.user)
     page = client.get(reverse("catalogue:offer", args=[w.offer.pk])).content.decode()
-    assert "Ask for this job" in page and "2 to 4" in page
+    assert "Ask for it" in page and hm(120) in page and hm(240) in page
     r = client.post(
         reverse("market:ask_job", args=[w.offer.pk]),
-        {"hours": "2.5", "wished_time": "morning", "note": "the kitchen too"},
+        {"time_h": "2", "time_m": "30", "wished_time": "morning", "note": "the kitchen too"},
     )
     assert r.status_code == 302
     job = Job.objects.get()
@@ -252,6 +253,6 @@ def test_agreed_jobs_stop_a_unit_from_closing():
     w = Cleaning()
     job = hourly.ask_job(w.customer(), w.offer, 120)
     [reason] = units.close_unit(w.unit, "moving away", member=w.provider)
-    assert "1 job is still asked for" in reason
+    assert "asked for 1 job" in reason
     hourly.decline_job(job, w.provider)
     assert units.close_unit(w.unit, "moving away", member=w.provider) == []

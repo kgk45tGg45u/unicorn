@@ -1,24 +1,15 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Sell in person" %} · Unicorn{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Sell something in person" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "Sell in person" %}</h1>
-<p>{% translate "Choose what you are selling from your unit's shelf. You will get a code for the buyer to scan. It works for 10 minutes." %}</p>
-{% if offers %}
-<form method="post" class="col-md-6">{% csrf_token %}
-  <div class="mb-3">
-    <label class="form-label" for="offer">{% translate "What are you selling?" %}</label>
-    <select class="form-select" id="offer" name="offer" required>
-      {% for o in offers %}<option value="{{ o.pk }}">{{ o.item.name }} ({{ o.unit.name }}) · {{ o.value_total|floatformat:2 }} UNIQ</option>{% endfor %}
-    </select>
-  </div>
-  <div class="mb-3">
-    <label class="form-label" for="quantity">{% translate "How many?" %}</label>
-    <input class="form-control" id="quantity" name="quantity" inputmode="decimal" value="1" required>
-  </div>
-  <button class="btn btn-primary" type="submit">{% translate "Show the code" %}</button>
+<h1>{% translate "Sell something in person" %}</h1>
+{% if offers %}<p class="lead reading">{% translate "Somebody stands in front of you and wants to buy something that is there already. You get a picture. They scan it with their phone and pay." %}</p>
+<form method="post">{% csrf_token %}
+  <div class="ask"><label class="form-label" for="offer">{% translate "What do they buy?" %}</label><select class="form-select middle" id="offer" name="offer" required>{% for o in offers %}<option value="{{ o.pk }}">{{ o.item.name }}, {{ o.value_total|uniq }} UNIQ</option>{% endfor %}</select></div>
+  <div class="ask"><label class="form-label" for="quantity">{% translate "How many?" %}</label><input class="form-control short" id="quantity" name="quantity" inputmode="decimal" value="1" required></div>
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Show the picture" %}</button></p>
 </form>
-{% else %}
-<p class="text-muted">{% translate "You do not work in a unit that makes products yet." %}</p>
-{% endif %}
+<p class="text-muted reading">{% translate "The picture works for 10 minutes." %}</p>
+{% else %}<p class="lead reading">{% translate "This is for things that you make. You do not offer any yet." %}</p>
+<p><a class="btn btn-primary" href="{% url 'catalogue:offer_work' %}">{% translate "Offer my work" %}</a></p>{% endif %}
 {% endblock %}

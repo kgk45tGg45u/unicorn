@@ -6,6 +6,7 @@ from django.urls import reverse
 from django.utils import timezone
 from freezegun import freeze_time
 
+from apps.core.words import daytime
 from apps.ledger import services as ledger
 from apps.market import services
 from apps.market.models import Booking, OrderLine, ProductionOrder, StandingOrder, WeeklyPlan
@@ -32,17 +33,16 @@ def page(client, name, *args, **kw):
 def test_the_search_finds_offers_by_item_name_and_shows_the_card(world, salon, client):
     text = page(client, "market:index", q="brea")
     assert "Bread" in text and "Bakery" in text
-    assert "0.14 UNIQ" in text and "Direct 0.11 h + indirect 0.03 h" in text
-    assert "€0.01 bought from outside" in text and "Ready around" in text and "No reviews yet" in text
+    assert "0.14 UNIQ" in text and "for one" in text and "Ready about" in text and "of 5 stars" not in text
     assert "Haircut" not in text
-    assert "Nothing matches" in page(client, "market:index", q="zebra")
+    assert "Nobody offers this yet." in page(client, "market:index", q="zebra")
 
 
 def test_a_service_card_shows_the_next_free_session(salon, client):
-    assert "No open session yet" in page(client, "market:index", kind="service")
+    assert "No date yet" in page(client, "market:index", kind="service")
     slot = salon.slot()
     text = page(client, "market:index", kind="service")
-    assert "Next free session" in text and f"{slot.starts_at.astimezone(services.BERLIN):%-d %b}" in text
+    assert f"Next date: {daytime(slot.starts_at)}" in text
 
 
 def test_the_list_puts_the_members_area_first_then_alphabetical(world, client):
@@ -71,10 +71,10 @@ def test_the_list_puts_the_members_area_first_then_alphabetical(world, client):
 
 def test_the_offer_page_has_an_order_form_for_members_only(world, client):
     anonymous = page(client, "catalogue:offer", world.bread.pk)
-    assert "Sign in" in anonymous and 'name="quantity"' not in anonymous
+    assert "Log in to order" in anonymous and 'name="quantity"' not in anonymous
     client.force_login(world.buyer().user)
     member = page(client, "catalogue:offer", world.bread.pk)
-    assert 'name="quantity"' in member and "Pick it up at the unit" in member and "Every week" in member
+    assert 'name="quantity"' in member and "I collect it" in member and "Every week" in member
 
 
 def test_ordering_through_the_page_makes_a_line_and_a_standing_order(world, client):
@@ -87,14 +87,14 @@ def test_ordering_through_the_page_makes_a_line_and_a_standing_order(world, clie
     so = StandingOrder.objects.get()
     assert so.every == "week" and so.next_date > services.today()
     text = page(client, "market:my_orders")
-    assert "3 × Bread" in text and "Standing orders" in text and "every week" in text
+    assert "3 × Bread" in text and "What comes again and again" in text and "Every week" in text
 
 
 def test_a_failed_order_shows_what_happened_in_plain_words(world, client):
     poor = world.buyer("poor@x.org", uniq=1)
     client.force_login(poor.user)
     response = client.post(reverse("market:order", args=[world.bread.pk]), {"quantity": "100"}, follow=True)
-    assert "Not enough UNIQ available" in response.content.decode()
+    assert "You do not have enough UNIQ for this." in response.content.decode()
     assert not OrderLine.objects.exists()
 
 
@@ -103,7 +103,7 @@ def test_booking_through_the_calendar(salon, client):
     customer = salon.customer()
     client.force_login(customer.user)
     text = page(client, "catalogue:offer", salon.offer.pk)
-    assert "Book a session" in text and f"/slots/{slot.pk}/book/" in text
+    assert "Choose a date" in text and f"/slots/{slot.pk}/book/" in text
     client.post(reverse("market:book", args=[slot.pk]))
     booking = Booking.objects.get()
     assert booking.customer == customer
@@ -166,7 +166,7 @@ def test_cancel_confirm_and_dispute_from_my_orders(world, client):
     action(client, "line", line.pk, "confirm")
     line.refresh_from_db()
     assert line.status == "delivered"
-    assert "Write a review" in page(client, "market:my_orders")
+    assert "Say how it was" in page(client, "market:my_orders")
 
 
 def test_refuse_after_the_start_from_my_orders(world, client):
@@ -200,7 +200,7 @@ def test_pause_and_end_a_standing_order_from_my_orders(world, client):
     action(client, "standing", so.pk, "resume")
     action(client, "standing", so.pk, "end")
     so.refresh_from_db()
-    assert so.status == "ended" and "Standing orders" in page(client, "market:my_orders")
+    assert so.status == "ended" and "What comes again and again" not in page(client, "market:my_orders")
 
 
 def test_booking_buttons_from_my_orders(salon, client):
@@ -339,6 +339,6 @@ def test_the_work_page_makes_ahead_on_own_initiative_and_sets_a_weekly_plan(clie
 
 def test_pages_work_at_phone_width_and_are_translatable(world, client):
     text = page(client, "market:index")
-    assert 'name="viewport"' in text and "row-cols-1" in text
+    assert 'name="viewport"' in text and 'class="offers' in text
     assert ledger  # the ledger module is the one the pages rely on for UNIQ
     assert ServiceWorld

@@ -17,7 +17,8 @@ from apps.core.notify import seen
 from apps.members.assist import assist_allowed
 from apps.units import services as unit_services
 
-from . import needs, services
+from . import hourly, needs, services
+from .forms import JobForm, OrderForm, ReviewForm
 
 
 def _qr_svg(text):
@@ -113,21 +114,16 @@ def _review(request, kind, pk):
         if thing.customer_id != request.member.pk:
             raise Http404
         offer, args = thing.slot.offer, {"booking": thing}
-    if request.method == "POST":
+    form = ReviewForm(request.POST if request.method == "POST" else None)
+    if request.method == "POST" and form.is_valid():
         try:
-            services.write_review(
-                request.member,
-                stars=request.POST.get("stars"),
-                text=request.POST.get("text", ""),
-                as_thanks=bool(request.POST.get("as_thanks")),
-                **args,
-            )
+            services.write_review(request.member, **form.cleaned_data, **args)
         except services.MarketError as e:
-            messages.error(request, str(e))
+            form.add_error(None, str(e))
         else:
-            messages.success(request, _("Thank you for your review."))
+            messages.success(request, _("Thank you. Your words stand next to the offer now."))
             return redirect("catalogue:offer", pk=offer.pk)
-    return render(request, "market/review_form.html", {"offer": offer})
+    return render(request, "market/review_form.html", {"offer": offer, "form": form})
 
 
 @login_required
@@ -169,9 +165,26 @@ def _card(offer, member=None):
         "offer": offer,
         "average": average,
         "count": count,
-        "expected": services.expected_date(offer),
-        "deliverable": geo.covers(offer.unit, member.country, postcode) if postcode else None,
+        "when": _how_soon(offer),
+        "deliverable": geo.covers(offer.unit, member.country, postcode) if postcode and not offer.is_service else None,
     }
+
+
+def _how_soon(offer) -> str:
+    """When somebody can have it, in a few words for the card."""
+    from apps.core.words import day, daytime, hm
+
+    if offer.is_job:
+        least, most = offer.job_min_minutes, offer.job_max_minutes or offer.job_min_minutes
+        long = hm(least) if least == most else _("%(a)s to %(b)s, you choose") % {"a": hm(least), "b": hm(most)}
+        if offer.booking_mode != "free_time":
+            return long
+        free = hourly.open_free_times(offer)
+        return _("free: %(when)s") % {"when": daytime(free[0].starts_at)} if free else _("no free time at the moment")
+    expected = services.expected_date(offer)
+    if offer.is_service:
+        return _("next date: %(when)s") % {"when": daytime(expected)} if expected else _("no date yet")
+    return _("ready about %(day)s") % {"day": day(expected)}
 
 
 def market_index(request):
@@ -185,9 +198,9 @@ def market_index(request):
     deliverable_only = request.GET.get("deliverable") == "1"
     if deliverable_only:
         cards = [c for c in cards if c["deliverable"]]
-    cards = cards[:60]
-    if q and not offers:
-        needs.record_search_miss(request.member, q)  # counted by area; the searcher is never stored
+    missed = None
+    if q and not offers:  # counted by area; the searcher is never stored
+        missed = needs.record_search_miss(request.member, q)
     trades = sorted(
         set(
             Offer.objects.filter(status="active")
@@ -199,14 +212,17 @@ def market_index(request):
         request,
         "market/index.html",
         {
-            "cards": cards,
+            "cards": cards[:60],
             "q": q,
             "kind": kind,
+            "kinds": [("", _("Everything")), ("service", _("Help")), ("product", _("Things"))],
             "trade": trade,
             "town": town,
             "deliverable_only": deliverable_only,
             "trades": trades,
-            "more": len(offers) > 60,
+            "searched": any((q, kind, trade, town, deliverable_only)),
+            "missed": missed,
+            "more": len(cards) > 60,
             "paused_for_euros": Offer.objects.filter(paused_for_euros=True).select_related("item", "unit")[:30],
         },
     )
@@ -236,40 +252,57 @@ def _shipment_action(request, unit, member, action):
         raise services.MarketError(str(e)) from None
 
 
-def _delivery_from(request, offer):
+def _delivery_from(data):
     """What the order form says about delivery: pickup, a pickup point, or delivery to a postcode."""
     from apps.logistics.models import PickupPoint
 
-    choice = request.POST.get("delivery", "pickup")
+    choice = data["delivery"]
     if choice == "pickup":
         return None
     if choice.startswith("point:"):
         point = PickupPoint.objects.filter(pk=choice[6:], active=True).first()
         return {"mode": "pickup", "point": point}
-    return {
-        "mode": "deliver",
-        "postcode": request.POST.get("postcode", ""),
-        "country": request.POST.get("country", "DE"),
-    }
+    return {"mode": "deliver", "postcode": data["postcode"], "country": data["country"] or "DE"}
+
+
+def _offer_again(request, offer, form):
+    """The offer's page once more, with what was typed and what is wrong with it."""
+    from apps.catalogue.views import offer_page
+
+    request.order_form = form
+    return offer_page(request, offer.pk)
 
 
 @assist_allowed("orders")
 @login_required
 @require_POST
 def order_offer(request, pk):
-    offer = get_object_or_404(Offer, pk=pk)
+    from apps.logistics.services import points_for
+
+    offer = get_object_or_404(Offer.objects.select_related("item", "unit"), pk=pk)
+    form = OrderForm(request.POST, offer=offer, member=request.member, points=points_for(offer.unit))
+    if not form.is_valid():
+        return _offer_again(request, offer, form)
+    data, every = form.cleaned_data, form.cleaned_data["repeat"]
     try:
-        delivery = _delivery_from(request, offer)
-        line = services.place_order(request.member, offer, request.POST.get("quantity", ""), delivery=delivery)
-        every = request.POST.get("repeat", "")
-        if every in ("week", "month"):
+        line = services.place_order(request.member, offer, data["quantity"], delivery=_delivery_from(data))
+        if every:
             first = services._next_standing_date(services.today(), every)
             services.create_standing_order(request.member, offer, line.quantity, every, first_date=first)
     except services.MarketError as e:
-        messages.error(request, str(e))
-        return redirect("catalogue:offer", pk=offer.pk)
-    messages.success(request, _("Your order is placed. The UNIQ are held until you receive it."))
+        form.add_error(None, str(e))
+        return _offer_again(request, offer, form)
+    messages.success(request, _said(_("Ordered."), line.total_uniq))
     return redirect("market:my_orders")
+
+
+def _said(first, amount) -> str:
+    """ "Ordered. 0.5 UNIQ are set aside until you have it." """
+    from apps.core.words import uniq
+
+    if not amount:
+        return first
+    return f"{first} {_('%(n)s UNIQ are set aside for it, and used when everything is done.') % {'n': uniq(amount)}}"
 
 
 @assist_allowed("bookings")
@@ -280,11 +313,11 @@ def book_slot(request, pk):
 
     slot = get_object_or_404(ServiceSlot, pk=pk)
     try:
-        services.book(request.member, slot)
+        booking = services.book(request.member, slot)
     except services.MarketError as e:
         messages.error(request, str(e))
         return redirect("catalogue:offer", pk=slot.offer_id)
-    messages.success(request, _("Booked. The UNIQ are held until the session is done."))
+    messages.success(request, _said(_("Your place is booked."), booking.price_uniq if booking.hold_id else 0))
     return redirect("market:my_orders")
 
 
@@ -308,7 +341,7 @@ def _minutes_from(p, hours_key="hours", minutes_key="minutes"):
         hours = Decimal((p.get(hours_key) or "0").replace(",", "."))
         minutes = int(p.get(minutes_key) or 0)
     except (InvalidOperation, ValueError):
-        raise services.MarketError(_("Please enter the hours as a number, for example 2.5.")) from None
+        raise services.MarketError(_("Please write the hours as a number, for example 2.5.")) from None
     return int(hours * 60) + minutes
 
 
@@ -316,27 +349,26 @@ def _minutes_from(p, hours_key="hours", minutes_key="minutes"):
 @login_required
 @require_POST
 def ask_job(request, pk):
-    from datetime import date
-
-    from . import hourly
-
     offer = get_object_or_404(Offer.objects.select_related("item", "unit"), pk=pk)
-    p = request.POST
+    form = JobForm(request.POST, offer=offer)
+    if not form.is_valid():
+        return _offer_again(request, offer, form)
+    data = form.cleaned_data
     try:
-        wished = date.fromisoformat(p["wished_date"]) if p.get("wished_date") else None
-        hourly.ask_job(
+        job = hourly.ask_job(
             request.member,
             offer,
-            _minutes_from(p),
-            wished_date=wished,
-            wished_time=p.get("wished_time", ""),
-            note=p.get("note", ""),
+            data["time"],
+            wished_date=data["wished_date"],
+            wished_time=data["wished_time"],
+            note=data["note"],
             acted_by=getattr(request, "acting_helper", None),
         )
-    except ValueError as e:
-        messages.error(request, str(e) if isinstance(e, services.MarketError) else _("Please check the day."))
-        return redirect("catalogue:offer", pk=pk)
-    messages.success(request, _("Asked. The UNIQ are held until the job is done; the unit will answer."))
+    except services.MarketError as e:
+        form.add_error(None, str(e))
+        return _offer_again(request, offer, form)
+    said = _("%(who)s gets your question now, and you get a message with the answer.") % {"who": offer.unit.name}
+    messages.success(request, _said(said, job.price_uniq))
     return redirect("market:my_orders")
 
 
@@ -347,30 +379,28 @@ def pick_time(request, pk):
     """The customer picks a start and the hours in a free time (P15.T24)."""
     from datetime import datetime
 
-    from . import hourly
     from .models import FreeTime
 
     free = get_object_or_404(FreeTime.objects.select_related("offer__item", "offer__unit"), pk=pk)
-    p = request.POST
+    offer = free.offer
+    form = JobForm(request.POST, offer=offer, free=free)
+    form.free_pk = free.pk
+    if not form.is_valid():
+        return _offer_again(request, offer, form)
+    data, day = form.cleaned_data, free.starts_at.astimezone(services.BERLIN).date()
     try:
-        day = free.starts_at.astimezone(services.BERLIN).date()
-        try:
-            clock = datetime.strptime((p.get("start") or "").strip(), "%H:%M").time()
-        except ValueError:
-            raise services.MarketError(_("Please enter the start like 10:30.")) from None
-        starts_at = datetime.combine(day, clock, tzinfo=services.BERLIN)
-        hourly.pick_free_time(
+        job = hourly.pick_free_time(
             request.member,
             free,
-            starts_at,
-            _minutes_from(p),
-            note=p.get("note", ""),
+            datetime.combine(day, data["start"], tzinfo=services.BERLIN),
+            data["time"],
+            note=data["note"],
             acted_by=getattr(request, "acting_helper", None),
         )
     except services.MarketError as e:
-        messages.error(request, str(e))
-        return redirect("catalogue:offer", pk=free.offer_id)
-    messages.success(request, _("Booked. The UNIQ are held until the job is done."))
+        form.add_error(None, str(e))
+        return _offer_again(request, offer, form)
+    messages.success(request, _said(_("It is agreed."), job.price_uniq))
     return redirect("market:my_orders")
 
 
@@ -526,45 +556,11 @@ def get_param_value(key):
 
 @login_required
 def my_orders(request):
-    from .models import Booking, OrderLine, StandingOrder
+    """What I ordered and booked: what waits for my answer, what is still to come, what comes again, what is over."""
+    from . import bought
 
-    member = request.member
-    lines = list(
-        OrderLine.objects.filter(order__buyer=member)
-        .select_related("offer__item", "offer__unit", "production_order", "order__acted_by")
-        .order_by("-created_at", "-id")[:100]
-    )
-    for line in lines:
-        line.actions = services.line_actions(line)
-    bookings = list(
-        Booking.objects.filter(customer=member)
-        .select_related("slot__offer__item", "slot__offer__unit", "acted_by")
-        .order_by("-created_at", "-id")[:100]
-    )
-    for booking in bookings:
-        booking.actions = services.booking_actions(booking)
-    standing = StandingOrder.objects.filter(member=member).exclude(status="ended").select_related("offer__item")
-    from . import hourly
-    from .models import Job
-
-    jobs = list(
-        Job.objects.filter(customer=member)
-        .select_related("offer__item", "offer__unit", "provider", "acted_by")
-        .order_by("-created_at", "-id")[:100]
-    )
-    for job in jobs:
-        job.actions = hourly.customer_actions(job)
-    return render(
-        request,
-        "market/my_orders.html",
-        {
-            "lines": lines,
-            "bookings": bookings,
-            "jobs": jobs,
-            "standing": standing,
-            "reasons": services.DISPUTE_REASONS,
-        },
-    )
+    found = bought.all_of(request.member)
+    return render(request, "market/my_orders.html", {**found, "reasons": services.DISPUTE_REASONS})
 
 
 @login_required

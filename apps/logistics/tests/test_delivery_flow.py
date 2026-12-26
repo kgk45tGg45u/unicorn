@@ -36,7 +36,7 @@ def test_a_damaged_delivery_opens_a_flag_and_the_holds_stay(world):
     assert Ticket.objects.filter(type="flag", action_payload__dispute__order_line=line.pk).exists()
     assert line.hold.status == "active" and shipment.courier_line.hold.status == "active"
     assert market.auto_confirm_deliveries(now=None) == 0  # a disputed line is never auto-confirmed
-    with pytest.raises(services.LogisticsError, match="damaged or missing"):
+    with pytest.raises(services.LogisticsError, match="broken or did not arrive"):
         services.report_problem(shipment, buyer, "lost", "")
 
 
@@ -67,7 +67,7 @@ def test_refund_releases_the_holds(world):
     assert line.status == "cancelled" and line.hold.status == "released"
     assert shipment.courier_line.hold.status == "released" and not Hold.objects.filter(status="active").exists()
     assert ledger.available(ledger.member_account(buyer)) == before + line.total_uniq + shipment.courier_line.total_uniq
-    with pytest.raises(services.LogisticsError, match="nothing to settle"):
+    with pytest.raises(services.LogisticsError, match="is settled"):
         services.resolve(shipment, world.baker, "refund", "again")
 
 
@@ -94,7 +94,7 @@ def test_only_the_buyer_reports_and_only_the_unit_resolves(world):
     with pytest.raises(services.LogisticsError, match="not your"):
         services.report_problem(shipment, world.baker, "damaged", "x")
     services.report_problem(shipment, buyer, "damaged", "x")
-    with pytest.raises(services.LogisticsError, match="selling unit"):
+    with pytest.raises(services.LogisticsError, match="who work there"):
         services.resolve(shipment, courier, "refund", "reason")
-    with pytest.raises(services.LogisticsError, match="reason"):
+    with pytest.raises(services.LogisticsError, match="write why"):
         services.resolve(shipment, world.baker, "refund", " ")

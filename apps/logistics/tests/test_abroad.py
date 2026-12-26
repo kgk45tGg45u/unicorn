@@ -18,13 +18,13 @@ def test_a_destination_abroad_shows_only_carriers_for_that_country(world):
     assert services.carriers_for("FR") == []
     p = services.propose(world.bakery_unit, "AT", "1010")
     assert p.mode == "capitalist_carrier" and p.carrier.name == "DHL parcel"
-    with pytest.raises(services.LogisticsError, match="cannot bring"):
+    with pytest.raises(services.LogisticsError, match="Nobody can bring it"):
         services.propose(world.bakery_unit, "FR", "75001")
 
 
 def test_outside_the_eu_the_notice_appears():
     notice = services.abroad_notice("DE", "CH")
-    assert "Customs declaration needed" in notice and "tax adviser" in notice
+    assert "customs paper" in notice and "tax adviser" in notice
     assert services.abroad_notice("DE", "AT") == "" and services.abroad_notice("DE", "DE") == ""
 
 
@@ -33,7 +33,7 @@ def test_a_proposal_for_a_non_eu_country_carries_the_notice(world):
     PostcodePoint.objects.create(
         country="CH", postcode="8001", town="Zurich", lat=Decimal("47.37"), lng=Decimal("8.54")
     )
-    assert "Customs" in services.propose(world.bakery_unit, "CH", "8001").notice
+    assert "customs" in services.propose(world.bakery_unit, "CH", "8001").notice
 
 
 def test_couriers_never_deliver_across_a_border(world):

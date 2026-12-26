@@ -1,15 +1,7 @@
-{% load i18n ticket_tags %}
-<section aria-labelledby="reviews-title" class="mt-4">
-  <h2 class="h5" id="reviews-title">{% translate "Reviews" %}</h2>
-  {% if count %}
-    <p>{% blocktranslate with avg=average|floatformat:1 n=count %}{{ avg }} out of 5 stars from {{ n }} reviews.{% endblocktranslate %}</p>
-    <ul class="list-unstyled">
-      {% for r in reviews %}
-        {% if not r|is_hidden %}<li class="mb-2"><span aria-label="{% blocktranslate with s=r.stars %}{{ s }} out of 5 stars{% endblocktranslate %}">{{ r.stars }} ★</span> {{ r.text }} <span class="text-muted small">— {{ r.author.display_name }}, {{ r.created_at|date:"j M Y" }}</span></li>{% endif %}
-      {% endfor %}
-    </ul>
-  {% else %}
-    <p class="text-muted">{% translate "No reviews yet." %}</p>
-  {% endif %}
-  <p class="small text-muted">{% translate "Reviews go to the unit's council as feedback. They never change the price, anyone's pay or the order of the list." %}{% if is_council %} <a href="{% url 'market:unit_reviews' offer.unit.slug %}">{% translate "Read all reviews" %}</a>{% endif %}</p>
+{% load i18n ui_tags ticket_tags %}<section aria-labelledby="reviews-title">
+<h2 id="reviews-title">{% translate "What others say" %}</h2>
+{% if count %}<p>{% blocktranslate count n=count with avg=average|floatformat:1 %}{{ avg }} of 5 stars, from {{ n }} person.{% plural %}{{ avg }} of 5 stars, from {{ n }} people.{% endblocktranslate %}</p>
+<ul class="rows mb-3">{% for r in reviews %}{% if not r|is_hidden %}<li class="need"><span><b>{% blocktranslate with s=r.stars %}{{ s }} of 5 stars{% endblocktranslate %}</b>{% if r.text %}{{ r.text }}{% endif %}<span class="line">{{ r.author.display_name }}, {{ r.created_at|day }}</span></span></li>{% endif %}{% endfor %}</ul>
+{% else %}<p class="text-muted">{% translate "Nobody has said anything yet. Whoever ordered it can do so afterwards." %}</p>{% endif %}
+{% if is_council %}<p><a href="{% url 'market:unit_reviews' offer.unit.slug %}">{% translate "Read everything people said about your work" %}</a></p>{% endif %}
 </section>

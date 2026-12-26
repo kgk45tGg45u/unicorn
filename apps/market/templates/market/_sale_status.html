@@ -1,13 +1,6 @@
-{% load i18n %}
-<div id="sale-status" aria-live="polite"{% if sale.status == "open" %} hx-get="{% url 'market:sale' sale.code %}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
-  {% if sale.status == "paid" %}
-    <div class="alert alert-success">{% translate "Paid. The buyer confirmed the payment." %}</div>
-  {% elif sale.status == "expired" %}
-    <div class="alert alert-warning">{% translate "This code has expired. Make a new sale to get a new code." %}</div>
-  {% else %}
-    <div class="text-center">
-      <div class="mw-18 mx-auto mb-3" role="img" aria-label="{% translate 'QR code for the buyer to scan' %}">{{ qr|safe }}</div>
-      <p class="text-muted small">{% translate "Waiting for the buyer to scan the code and confirm." %}</p>
-    </div>
-  {% endif %}
+{% load i18n ui_tags %}<div id="sale-status" aria-live="polite"{% if sale.status == "open" %} hx-get="{% url 'market:sale' sale.code %}" hx-trigger="every 3s" hx-swap="outerHTML"{% endif %}>
+{% if sale.status == "paid" %}<div class="alert alert-success">{% translate "It is paid. Thank you!" %}</div>
+{% elif sale.status == "expired" %}<div class="alert alert-warning">{% translate "This picture does not work any more, because the 10 minutes are over." %} <a href="{% url 'market:sell' %}">{% translate "Make a new one" %}</a></div>
+{% else %}<div class="mw-18 mb-3" role="img" aria-label="{% translate 'The picture that the buyer scans' %}">{{ qr|safe }}</div>
+<p class="reading">{% translate "Let them scan this picture with the camera of their phone. This page tells you when it is paid." %}</p>{% endif %}
 </div>

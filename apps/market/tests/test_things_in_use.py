@@ -252,7 +252,7 @@ def test_after_two_months_far_from_the_estimate_the_contact_person_is_told():
     assert not Notification.objects.filter(text__contains="Phone").exists()
     assert supplies.close_ended(date(year, 3, 20)) == 1
     told = Notification.objects.get(text__contains="Phone")
-    assert told.member == w.me and "less work" in told.text
+    assert told.member == w.me and "shorter" in told.text
     [question] = supplies.questions(w.unit)
     assert question.real_words == "5 jobs" and question.expected_words == "10 jobs"
 

@@ -54,7 +54,7 @@ def test_an_applicant_cannot_order(world):
 def test_not_enough_uniq_is_refused_in_plain_words(world):
     poor = make_member("poor@x.org", "Poor")
     fund(poor, D("0.1"))
-    with pytest.raises(services.MarketError, match="Not enough UNIQ available"):
+    with pytest.raises(services.MarketError, match="not have enough UNIQ"):
         services.place_order(poor, world.bread, D(1))
     assert OrderLine.objects.count() == 0  # nothing is left behind
 

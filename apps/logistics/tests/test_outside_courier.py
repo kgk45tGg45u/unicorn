@@ -101,14 +101,14 @@ def test_the_whole_delivery_the_courier_is_paid_hours_and_trade_rises(world):
     po = order.lines.get().production_order
     market.start_production(po, world.baker)
     market.complete_production(po, world.baker, 2)
-    with pytest.raises(services.LogisticsError, match="not paid the courier"):
+    with pytest.raises(services.LogisticsError, match="not paid for bringing it"):
         services.mark_sent(shipment, world.baker)
     outside.confirm_customer_payment(leg.order, courier, leg.price_eur)
     services.mark_sent(shipment, world.baker)
     services.courier_delivered(shipment, courier)
     shipment.refresh_from_db()
     assert shipment.status == "delivered"
-    with pytest.raises(outside.OutsideError, match="not on its way|no parcel"):
+    with pytest.raises(outside.OutsideError, match="Nothing is on its way"):
         outside.customer_received(leg.order)  # only the product order has the shipment
     outside.customer_received(order)
     leg.refresh_from_db()
@@ -147,9 +147,9 @@ def test_only_the_council_sets_courier_rates_and_the_seller_must_be_a_worker(wor
     fund.become_holder(courier, "EUR", IBAN)
     outside.activate_seller(courier, "Fast Couriers", "Bike Lane 2")
     stranger = make_member("s@x.org", "S")
-    with pytest.raises(outside.OutsideError, match="council"):
+    with pytest.raises(outside.OutsideError, match="who decide"):
         outside.set_courier_rates(stranger, co, "4", "1", courier)
-    with pytest.raises(outside.OutsideError, match="worker"):
+    with pytest.raises(outside.OutsideError, match="has to work there"):
         outside.set_courier_rates(courier, co, "4", "1", stranger)
-    with pytest.raises(outside.OutsideError, match="above zero"):
+    with pytest.raises(outside.OutsideError, match="write a price"):
         outside.set_courier_rates(courier, co, "0", "0", courier)

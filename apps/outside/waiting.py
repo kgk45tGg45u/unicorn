@@ -20,7 +20,7 @@ def sales(member):
             text = _("Look in your bank account for %(ref)s.") % {"ref": services.reference_of(line.order)}
             word = _("Answer")
         elif line.status in ("ready", "from_stock"):
-            title = _("Hand over %(things)s to your outside customer") % {"things": things}
+            title = _("Give %(things)s to your customer") % {"things": things}
             text, word = _("Press the button when they have it."), _("Look at it")
         else:
             continue

@@ -1,28 +1,14 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n ui_tags %}
 {% block title %}{% translate "Messages" %} · Unicorn{% endblock %}
+{% block back %}{% if helping %}<a class="back-link" href="{% url 'tickets:mediation' helping.number %}">{% icon "back" %}{% translate "The disagreement" %}</a>{% else %}<a class="back-link" href="{% url 'market:my_messages' %}">{% icon "back" %}{% translate "My messages" %}</a>{% endif %}{% endblock %}
 {% block content %}
-<h1>{% blocktranslate with item=c.offer.item.name %}Messages about {{ item }}{% endblocktranslate %}</h1>
-{% if helping %}
-<p class="text-muted">{% blocktranslate with name=c.member.display_name unit=c.offer.unit.name %}Between {{ name }} and {{ unit }}{% endblocktranslate %} · <a href="{% url 'tickets:mediation' helping.number %}">{% translate "Back to the disagreement" %}</a></p>
-<div class="alert alert-info">{% translate "You can read these messages because you help both sides with their disagreement. You cannot write here, and you can read them only until it is settled." %}</div>
-{% else %}
-<p class="text-muted">{% if as_unit %}{% blocktranslate with name=c.member.display_name %}With {{ name }}{% endblocktranslate %}{% else %}{% blocktranslate with unit=c.offer.unit.name %}With {{ unit }}{% endblocktranslate %}{% endif %} · <a href="{% url 'catalogue:offer' c.offer.pk %}">{% translate "The offer" %}</a> · <a href="{% url 'market:my_messages' %}">{% translate "All my messages" %}</a></p>
-{% endif %}
-<div class="mb-3">
-{% for m in thread %}
-  <div class="card mb-2{% if m.author == request.member %} ms-md-5 border-primary{% else %} me-md-5{% endif %}"><div class="card-body py-2">
-    <div class="small text-muted">{{ m.author.display_name }} · {{ m.created_at|date:"D j M, H:i" }}</div>
-    <div>{{ m.text|linebreaksbr }}</div>
-  </div></div>
-{% empty %}<p class="text-muted">{% translate "No messages yet." %}</p>{% endfor %}
-</div>
-{% if not helping %}
-<form method="post">{% csrf_token %}
-  <label class="form-label" for="text">{% translate "Write an answer" %}</label>
-  <textarea class="form-control mb-2" id="text" name="text" rows="3" maxlength="2000" required></textarea>
-  <button class="btn btn-primary" type="submit">{% translate "Send" %}</button>
-</form>
-{% include "market/_who_reads.html" %}
-{% endif %}
+<h1>{% if helping %}{% blocktranslate with name=c.member.display_name unit=c.offer.unit.name %}{{ name }} and {{ unit }}{% endblocktranslate %}{% elif as_unit %}{{ c.member.display_name }}{% else %}{{ c.offer.unit.name }}{% endif %}</h1>
+<p class="text-muted">{% translate "About:" %} <a href="{% url 'catalogue:offer' c.offer.pk %}">{{ c.offer.item.name }}</a></p>
+{% if helping %}<div class="tip">{% icon "eye" %}<p>{% translate "You can read this because you help both sides with their disagreement. You cannot write here, and you can read it only until it is settled." %}</p></div>{% endif %}
+<ol class="talk">{% for m in thread %}<li{% if m.author == request.member %} class="mine"{% endif %}><p>{{ m.text|linebreaksbr }}</p><span class="line">{{ m.author.display_name }}, {{ m.created_at|daytime }}</span></li>{% empty %}<li class="text-muted">{% translate "No messages yet." %}</li>{% endfor %}</ol>
+{% if not helping %}<form method="post">{% csrf_token %}
+  <div class="ask"><label class="form-label" for="text">{% translate "Your answer" %}</label><textarea class="form-control" id="text" name="text" rows="3" maxlength="2000" required></textarea></div>
+  <button class="btn btn-primary" type="submit">{% translate "Send" %}</button></form>
+{% include "market/_who_reads.html" %}{% endif %}
 {% endblock %}

@@ -48,9 +48,9 @@ def test_publishing_an_offer_for_a_placeholder_activates_it_and_notifies_its_use
     mm, mill_offer = start_mill()
     row.item.refresh_from_db()
     assert row.item.status == "active"
-    told = [x for x in mail.outbox if "now makes" in x.subject]
+    told = [x for x in mail.outbox if "makes" in x.subject]
     assert len(told) == 1 and told[0].to == [m.user.email]
-    assert "Switch your input to Unicorn?" in told[0].body and "Mill" in told[0].body
+    assert "Do you want to get it from them?" in told[0].body and "Mill" in told[0].body
 
 
 def test_a_one_person_unit_switches_at_once():

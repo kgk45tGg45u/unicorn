@@ -11,7 +11,7 @@ class Order(models.Model):
         "members.Member", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )  # the helper, when this was done "on behalf of" the owner (P13.T10)
 
-    KINDS = [("member", _("member")), ("outside", _("outside customer"))]
+    KINDS = [("member", _("member")), ("outside", _("customer from outside"))]
     DELIVERY_MODES = [("pickup", _("pickup"))]  # P12 adds the courier and the carrier
 
     buyer = models.ForeignKey(
@@ -41,13 +41,13 @@ class OrderLine(models.Model):
     PLACED, FROM_STOCK, IN_PRODUCTION, READY = "placed", "from_stock", "in_production", "ready"
     HANDED_OVER, DELIVERED, REFUSED, CANCELLED = "handed_over", "delivered", "refused", "cancelled"
     STATUSES = [
-        (PLACED, _("placed")),
-        (FROM_STOCK, _("taken from the shelf")),
+        (PLACED, _("ordered")),
+        (FROM_STOCK, _("there already")),
         (IN_PRODUCTION, _("being made")),
         (READY, _("ready")),
         (HANDED_OVER, _("handed over")),
         (DELIVERED, _("delivered")),
-        (REFUSED, _("refused")),
+        (REFUSED, _("not wanted any more")),
         (CANCELLED, _("cancelled")),
     ]
 
@@ -91,8 +91,8 @@ class ProductionOrder(models.Model):
     ORIGINS = [
         ("orders", _("orders")),
         ("advance", _("made ahead")),
-        ("own_initiative", _("own initiative")),
-        ("input_request", _("input for another unit")),
+        ("own_initiative", _("made without an order")),
+        ("input_request", _("for another workplace")),
     ]
     STATUSES = [
         ("open", _("not started")),
@@ -108,8 +108,8 @@ class ProductionOrder(models.Model):
     status = models.CharField(max_length=10, choices=STATUSES, default="open")
     PURPOSES = [
         ("members", _("for members")),
-        ("outside", _("for outside customers")),
-        ("accumulation", _("tools and workplaces for Unicorn itself")),
+        ("outside", _("for customers from outside")),
+        ("accumulation", _("for all of us")),
     ]
     purpose = models.CharField(max_length=12, choices=PURPOSES, default="members")
     due_date = models.DateField()
@@ -147,7 +147,7 @@ class WeeklyPlan(models.Model):
 class PurchaseNeed(models.Model):
     """What a unit must buy from outside in a month for its recipes. Phase 08 turns these into purchase requests."""
 
-    STATUSES = [("open", _("open")), ("requested", _("requested")), ("covered", _("covered"))]
+    STATUSES = [("open", _("open")), ("requested", _("asked for")), ("covered", _("bought"))]
 
     unit = models.ForeignKey("units.Unit", on_delete=models.PROTECT, related_name="purchase_needs")
     item = models.ForeignKey("catalogue.Item", on_delete=models.PROTECT, related_name="purchase_needs")
@@ -171,8 +171,8 @@ class InputRequest(models.Model):
 
     SOURCES = [
         ("unicorn", _("made in Unicorn")),
-        ("own_free", _("provided free by a member")),
-        ("buy_outside", _("bought from outside")),
+        ("own_free", _("somebody has it")),
+        ("buy_outside", _("bought in a shop")),
     ]
     STATUSES = [
         ("open", _("open")),
@@ -297,10 +297,10 @@ class StockLot(models.Model):
 
     ORIGINS = [
         ("advance", _("made ahead")),
-        ("own_initiative", _("own initiative")),
-        ("refused", _("refused by a buyer")),
+        ("own_initiative", _("made without an order")),
+        ("refused", _("somebody did not want it any more")),
     ]
-    STATUSES = [("available", _("available")), ("sold_out", _("sold out")), ("written_off", _("written off"))]
+    STATUSES = [("available", _("available")), ("sold_out", _("sold out")), ("written_off", _("nobody bought it"))]
 
     offer = models.ForeignKey("catalogue.Offer", on_delete=models.PROTECT, related_name="stock_lots")
     quantity = models.DecimalField(max_digits=14, decimal_places=4)
@@ -373,9 +373,9 @@ class Booking(models.Model):
 
     STATUSES = [
         ("booked", _("booked")),
-        ("performed", _("performed")),
+        ("performed", _("waits for a yes")),
         ("confirmed", _("confirmed")),
-        ("disputed", _("disputed")),
+        ("disputed", _("a problem was reported")),
         ("no_show", _("did not come")),
         ("cancelled", _("cancelled")),
     ]
@@ -402,7 +402,7 @@ class StandingOrder(models.Model):
     """A repeating order for a product, for example a vegetable box every week. Each delivery is a new order line."""
 
     EVERY = [("week", _("every week")), ("month", _("every month"))]
-    STATUSES = [("active", _("active")), ("paused", _("paused")), ("ended", _("ended"))]
+    STATUSES = [("active", _("running")), ("paused", _("stopped for now")), ("ended", _("ended"))]
 
     member = models.ForeignKey("members.Member", on_delete=models.PROTECT, related_name="standing_orders")
     offer = models.ForeignKey("catalogue.Offer", on_delete=models.PROTECT, related_name="standing_orders")
@@ -425,7 +425,7 @@ class StandingOrder(models.Model):
 class Sale(models.Model):
     """Paying in person: the seller makes a sale in the app, the buyer scans its QR code and confirms."""
 
-    STATUSES = [("open", _("open")), ("paid", _("paid")), ("expired", _("expired"))]
+    STATUSES = [("open", _("open")), ("paid", _("paid")), ("expired", _("too late"))]
 
     offer = models.ForeignKey("catalogue.Offer", on_delete=models.PROTECT, related_name="sales")
     quantity = models.DecimalField(max_digits=14, decimal_places=4)
@@ -451,7 +451,7 @@ class Sale(models.Model):
 class PlausibilityRecord(models.Model):
     """One monthly check of an offer: do the hours paid and the inputs ordered fit the output delivered?"""
 
-    KINDS = [("hours", _("hours against output")), ("inputs", _("inputs against output"))]
+    KINDS = [("hours", _("hours and what was made")), ("inputs", _("what was needed and what was made"))]
 
     offer = models.ForeignKey("catalogue.Offer", on_delete=models.CASCADE, related_name="plausibility")
     month = models.DateField()  # the first of the month
@@ -495,15 +495,15 @@ class Job(models.Model):
     )  # the helper, when this was done "on behalf of" the customer (P13.T10)
 
     STATUSES = [
-        ("asked", _("waiting for the provider")),
-        ("proposed", _("the provider proposes a change")),
+        ("asked", _("waiting for an answer")),
+        ("proposed", _("another time was proposed")),
         ("booked", _("agreed")),
-        ("done", _("done: waiting for the customer")),
+        ("done", _("done, waiting for a yes")),
         ("confirmed", _("confirmed")),
         ("disputed", _("a problem was reported")),
-        ("declined", _("declined by the provider")),
+        ("declined", _("they could not do it")),
         ("cancelled", _("cancelled")),
-        ("no_show", _("the customer was not there")),
+        ("no_show", _("nobody was there")),
     ]
     PARTS_OF_DAY = [
         ("", _("any time")),
@@ -656,7 +656,7 @@ class SearchMiss(models.Model):
 class DemandSignal(models.Model):
     """Members' demand against supply for one offer in one month (docs/03 section 9). Only a suggestion (HF-15)."""
 
-    FLAGS = [("", ""), ("wanted", _("wanted")), ("less", _("consider making less ahead"))]
+    FLAGS = [("", ""), ("wanted", _("wanted")), ("less", _("less is wanted"))]
 
     offer = models.ForeignKey("catalogue.Offer", on_delete=models.CASCADE, related_name="demand_signals")
     month = models.DateField()  # the first of the month

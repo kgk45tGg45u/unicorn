@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.catalogue import services as cat
-from apps.core.templatetags.ui_tags import hm
+from apps.core.words import hm
 from apps.market import hourly
 from apps.market import services as market
 from apps.market.models import InputRequest, PurchaseNeed

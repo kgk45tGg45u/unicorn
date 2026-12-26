@@ -55,7 +55,7 @@ def test_a_waiting_list_shows_under_wanted_now(client):
     needs.join_waiting_list(a, item, 2)
     needs.join_waiting_list(b, item, 3)
     text = board(client)
-    assert "Wanted now" in text and "Honey" in text and "2 people want 5 together" in text
+    assert "Wanted now" in text and "Honey" in text and "2 people want 5 " in text
 
 
 def test_joining_twice_changes_the_quantity_and_leaving_removes_it():
@@ -88,10 +88,10 @@ def test_the_item_page_offers_the_waiting_list_only_when_needed(world, client):
     )
     item = honey()
     text = client.get(reverse("catalogue:item", args=[item.pk])).content.decode()
-    assert "Tell me when it is available" in text
+    assert "Tell me when I can get it" in text
     client.post(reverse("market:wait", args=[item.pk]), {"quantity": "2"})
     assert WaitingListEntry.objects.get().quantity == 2
-    assert "You are on the waiting list for 2" in client.get(reverse("catalogue:item", args=[item.pk])).content.decode()
+    assert "You wait for 2" in client.get(reverse("catalogue:item", args=[item.pk])).content.decode()
 
 
 # --- bought from outside ---
@@ -106,9 +106,9 @@ def test_a_purchase_need_shows_under_bought_from_outside_with_its_euros(world, c
         euro_estimate=D(60),
     )
     text = board(client)
-    assert "Bought from outside" in text and "Salt" in text
-    assert "€20.00 a month" in text and "in 1 unit." in text  # 60 euros over 3 months
-    assert "not made in Unicorn" in text  # salt is a placeholder: nobody makes it yet
+    assert "what we still buy in shops" in text and "Salt" in text
+    assert "We spend about 20 euros a month on it" in text  # 60 euros over 3 months
+    assert "Nobody in Unicorn makes it yet." in text  # salt is a placeholder: nobody makes it yet
 
 
 def test_old_purchase_needs_drop_off_the_board(world, client):
@@ -119,7 +119,7 @@ def test_old_purchase_needs_drop_off_the_board(world, client):
         quantity=D(1),
         euro_estimate=D(1),
     )
-    assert "Unicorn buys nothing from outside" in board(client)
+    assert "We buy nothing in shops at the moment." in board(client)
 
 
 # --- searches that found nothing ---
@@ -182,12 +182,12 @@ def test_demand_above_supply_for_two_months_tells_the_council_and_marks_the_item
         needs.run_demand_signals(date(2026, 4, 1))  # safe to run twice
     signal = DemandSignal.objects.get(month=date(2026, 4, 1))
     assert signal.ratio == D("2.0000") and signal.flag == "wanted"
-    assert [m.subject for m in mail.outbox if "want more" in m.subject] == ["Members want more Bread"]
-    assert "larger batch or weekly plan" in mail.outbox[-1].body
+    assert [m.subject for m in mail.outbox if "want more" in m.subject] == ["People want more Bread"]
+    assert "make more in one go, or more often" in mail.outbox[-1].body
     assert AuditEvent.objects.filter(verb="demand.wanted").count() == 1
     with freeze_time("2026-05-02 12:00:00"):
         text = board(client)
-    assert "Wanted now" in text and "Bread" in text and "wanted</span>" in text
+    assert "Wanted now" in text and "Bread" in text and "People want more than there is." in text
 
 
 def test_demand_below_supply_for_two_months_suggests_making_less(world):
@@ -199,7 +199,7 @@ def test_demand_below_supply_for_two_months_suggests_making_less(world):
         needs.run_demand_signals(date(2026, 3, 1))
         needs.run_demand_signals(date(2026, 4, 1))
     assert DemandSignal.objects.get(month=date(2026, 4, 1)).flag == "less"
-    assert any("less" in m.subject for m in mail.outbox)
+    assert any("too much" in m.subject for m in mail.outbox)
 
 
 def test_demand_in_balance_makes_no_noise(world):
@@ -224,17 +224,17 @@ def test_needs_that_match_my_skills_and_i_can_make_this(world, client):
     Skill.objects.create(member=me, trade_name="Beekeeping", trade_code="CPA_A01")
     client.force_login(me.user)
     text = board(client)
-    assert "Needs that match your skills" in text
+    assert "This fits what you can do" in text
     link = f"{reverse('catalogue:offer_work')}?item={item.pk}"
     assert link in text and "I can make this" in text  # the path asks where (P15.T33)
     client.force_login(world.baker.user)
     text = board(client)
     assert link in text
-    assert "Needs that match your skills" not in text  # the baker has no such skill
+    assert "This fits what you can do" not in text  # the baker has no such skill
 
 
 def test_the_plan_focus_section_is_empty_until_a_plan_has_a_focus(client):
-    assert "The yearly plan has no focus yet." in board(client)
+    assert "what is important this year" not in board(client)
 
 
 def test_the_plan_focus_section_lists_the_running_plans_focus(client):
@@ -264,7 +264,7 @@ def test_publishing_an_offer_for_a_wanted_item_thanks_the_maker_and_tells_the_wa
         hooks.RECOGNITION_HANDLERS.remove(handler)
     assert [s for s in seen if s[1] == "filled_need"] == [(maker, "filled_need", item)]
     assert WaitingListEntry.objects.get().fulfilled_at is not None
-    assert any("is available now" in m.subject for m in mail.outbox)
+    assert any("now you can get it" in m.subject for m in mail.outbox)
 
 
 def test_a_placeholder_made_for_the_first_time_counts_as_a_filled_need(world):

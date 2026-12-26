@@ -204,14 +204,19 @@ def close_check(unit) -> list:
     reasons = []
     open_orders = ProductionOrder.objects.filter(offer__unit=unit, status__in=["open", "started"]).count()
     if open_orders:
-        reasons.append(_("%(n)s production orders are still open. Finish or cancel them first.") % {"n": open_orders})
+        reasons.append(
+            _("%(n)s things that people ordered are not finished yet. Please finish or cancel them first.")
+            % {"n": open_orders}
+        )
     booked = (
         ServiceSlot.objects.filter(offer__unit=unit, starts_at__gt=timezone.now(), bookings__status="booked")
         .distinct()
         .count()
     )
     if booked:
-        reasons.append(_("%(n)s coming sessions still have bookings. Cancel them first.") % {"n": booked})
+        reasons.append(
+            _("People have booked %(n)s dates that are still to come. Please cancel them first.") % {"n": booked}
+        )
     return reasons
 
 

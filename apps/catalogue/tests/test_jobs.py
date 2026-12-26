@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from apps.catalogue import services
 from apps.catalogue.models import Item, Offer
+from apps.core.words import hm
 from apps.market import services as market
 from apps.units import services as units
 from apps.units.tests.conftest import make_member
@@ -120,5 +121,6 @@ def test_a_job_with_free_times_from_the_path(client):
     page = client.get(reverse("catalogue:offer_done", args=[offer.pk])).content.decode()
     assert "Write down when you are free" in page
     services.recompute_values()
+    client.logout()  # as others see it
     page = client.get(reverse("catalogue:offer", args=[offer.pk])).content.decode()
-    assert "UNIQ an hour" in page and "A job takes 1 to 3.5 hours" in page
+    assert "for an hour" in page and f"It takes between {hm(60)} and {hm(210)}" in page

@@ -4,8 +4,8 @@ from django.urls import reverse
 from django.utils.translation import gettext as _
 
 from apps.core import waiting
-from apps.core.templatetags.ui_tags import day
 from apps.core.waiting import DECIDE, Waiting, start_of
+from apps.core.words import day
 
 from .models import GroupSeat
 

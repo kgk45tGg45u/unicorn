@@ -5,8 +5,8 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from apps.core import waiting
-from apps.core.templatetags.ui_tags import day
 from apps.core.waiting import DECIDE, Waiting
+from apps.core.words import day
 
 from .models import Referendum
 

@@ -42,10 +42,10 @@ def test_the_carrier_flow_needs_tracking_and_the_buyers_confirmation(world):
     buyer = member_at("far@x.org", "20095")
     line = ready_line(world, buyer, 1, delivery=FAR)
     shipment = Shipment.objects.get(line=line)
-    with pytest.raises(services.LogisticsError, match="confirm how"):
+    with pytest.raises(services.LogisticsError, match="say first how it is sent"):
         services.mark_sent(shipment, world.baker, "JJD123")
     services.confirm_mode(shipment, world.baker)
-    with pytest.raises(services.LogisticsError, match="tracking"):
+    with pytest.raises(services.LogisticsError, match="parcel number"):
         services.mark_sent(shipment, world.baker, " ")
     services.mark_sent(shipment, world.baker, "JJD123")
     services.carrier_delivered(shipment, buyer)
@@ -56,7 +56,7 @@ def test_the_carrier_flow_needs_tracking_and_the_buyers_confirmation(world):
 
 def test_no_courier_and_no_carrier_means_pickup_only(world):
     buyer = member_at("far@x.org", "20095")
-    with pytest.raises(market.MarketError, match="pick it up"):
+    with pytest.raises(market.MarketError, match="collect it instead"):
         market.place_order(buyer, world.bread, D(1), delivery=FAR)
 
 

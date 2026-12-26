@@ -15,6 +15,7 @@ from django.utils.translation import gettext as _
 
 from apps.core import audit
 from apps.core.money import cur
+from apps.core.words import on_day, plain
 from apps.members import crypto
 from apps.members import services as member_services
 from apps.members.models import ContractTemplate
@@ -39,14 +40,19 @@ def activate_seller(member, trader_name, address, small_business=True, vat_id=""
     from apps.tradefund import services as fund
 
     if not member_services.is_verified(member):  # HF-13
-        raise OutsideError(_("Only verified members can sell to outsiders."))
+        raise OutsideError(_("Only members can sell to people outside Unicorn. You can do it as soon as you are one."))
     if not fund.is_holder(member):
-        raise OutsideError(_("To sell outside you must also be a holder, so that the set-aside has a place."))
+        raise OutsideError(
+            _(
+                "For this you have to be a euro keeper too: a part of what you get belongs to everyone, and you keep "
+                "it until it is needed."
+            )
+        )
     if not (trader_name or "").strip() or not (address or "").strip():
-        raise OutsideError(_("Please give the name and the address that go on your invoices."))
+        raise OutsideError(_("Please write the name and the address for your invoices."))
     template = ContractTemplate.objects.filter(kind="outside_seller", is_current=True).first()
     if template is None:
-        raise OutsideError(_("The outside seller terms are not available yet."))
+        raise OutsideError(_("This is not ready yet. Please try again another day."))
     share = (
         Decimal(str(share)) if share is not None else Decimal(str(get_param("economy.tax_on_outside_sales_estimate")))
     )
@@ -72,15 +78,15 @@ def change_tax_reserve(member, share, reason):
     """The seller may change their tax reserve share, with a reason that is kept in the record."""
     profile = active_seller(member)
     if profile is None:
-        raise OutsideError(_("You are not an outside seller."))
+        raise OutsideError(_("You do not sell to people outside Unicorn."))
     if len((reason or "").strip()) < 5:
-        raise OutsideError(_("Please give a reason for the change."))
+        raise OutsideError(_("Please write why you change it."))
     try:
         share = Decimal(str(share))
     except InvalidOperation:
-        raise OutsideError(_("Please enter the share as a number between 0 and 1.")) from None
+        raise OutsideError(_("Please write a number between 0 and 60.")) from None
     if not Decimal(0) <= share <= Decimal("0.6"):
-        raise OutsideError(_("The share must be between 0 and 0.6."))
+        raise OutsideError(_("Please write a number between 0 and 60."))
     old = profile.tax_reserve_share
     profile.tax_reserve_share = share
     profile.save(update_fields=["tax_reserve_share"])
@@ -94,12 +100,14 @@ def apply_outside_offer(offer, price, currency, seller):
     """Set what is sold outside and by whom. UNIQ prices are untouched (HF-3)."""
     profile = active_seller(seller)
     if profile is None or not unit_services.is_worker(seller, offer.unit):
-        raise OutsideError(_("The seller of record must be a worker of the unit with outside sales switched on."))
+        raise OutsideError(
+            _("The person who sells it has to work there, and has to have begun to sell to people outside Unicorn.")
+        )
     if offer.is_service:
-        raise OutsideError(_("For now, only products are sold in the outside shop."))  # OWNER-CHECK in docs/12
+        raise OutsideError(_("Only things can be sold here for now, no help."))  # OWNER-CHECK in docs/12
     price = cur(Decimal(str(price)))
     if price <= 0:
-        raise OutsideError(_("Please give a price above zero."))
+        raise OutsideError(_("Please write a price."))
     offer.sold_outside, offer.outside_price, offer.outside_currency = True, price, (currency or "EUR").upper()[:3]
     offer.outside_seller = seller
     offer.save(update_fields=["sold_outside", "outside_price", "outside_currency", "outside_seller"])
@@ -116,13 +124,13 @@ def stop_outside_offer(offer):
 def propose_outside_offer(member, offer, price, currency, seller):
     """A council decision of kind `outside_prices`; a one-person unit decides directly."""
     if not unit_services.can_edit_unit(member, offer.unit):
-        raise OutsideError(_("Only the unit's council can decide what is sold outside."))
+        raise OutsideError(_("Only the people who decide for this workplace can say what is sold outside."))
     if not unit_services.has_council(offer.unit):
         return apply_outside_offer(offer, price, currency, seller)
     return unit_services.open_decision(
         member,
         offer.unit,
-        _("Sell %(item)s to outside customers for %(price)s %(cur)s")
+        _("Sell %(item)s to people outside Unicorn for %(price)s %(cur)s?")
         % {"item": offer.item.name, "price": price, "cur": currency},
         kind="outside_prices",
         payload={"offer": offer.pk, "price": str(price), "currency": currency, "seller": seller.number},
@@ -160,24 +168,24 @@ def place_outside_order(offer, quantity, name, email, address, country, read_inf
     from . import cap
 
     if not read_info:
-        raise OutsideError(_("Please tick that you have read the consumer information."))
+        raise OutsideError(_("Please read what you should know before you buy, and tick the box."))
     if not consent:
-        raise OutsideError(_("Please agree to the privacy notice."))
+        raise OutsideError(_("Please tick that we may keep your name and address."))
     if not (name or "").strip() or "@" not in (email or "") or not (address or "").strip():
-        raise OutsideError(_("Please give your name, email address and delivery address."))
+        raise OutsideError(_("Please write your name, your email address and your address."))
     try:
         quantity = Decimal(str(quantity))
     except InvalidOperation:
-        raise OutsideError(_("Please enter how many you want.")) from None
+        raise OutsideError(_("Please say how many you want.")) from None
     if quantity <= 0 or quantity != quantity.quantize(Decimal("0.0001")):
-        raise OutsideError(_("Please enter how many you want.")) from None
+        raise OutsideError(_("Please say how many you want.")) from None
     with transaction.atomic():
         offer = type(offer).objects.select_related("item", "unit", "outside_seller").get(pk=offer.pk)
         profile = active_seller(offer.outside_seller)
         if not offer.sold_outside or offer.status != "active" or profile is None or offer.outside_price is None:
-            raise OutsideError(_("This offer is not for sale outside Unicorn."))
+            raise OutsideError(_("This is not for sale here at the moment."))
         if offer.is_service:
-            raise OutsideError(_("For now, only products are sold in the outside shop."))
+            raise OutsideError(_("Only things can be sold here for now, no help."))
         now = timezone.now()
         due = cap.earliest_date(offer, quantity)
         customer = OutsideCustomer.objects.create(
@@ -229,7 +237,10 @@ def total_of(line) -> Decimal:
 def _confirmation_mail(order, line, profile, email):
     iban = seller_iban(profile)
     pay = (
-        _("Please pay %(total)s %(cur)s to %(name)s, account number %(iban)s, with the reference %(ref)s.")
+        _(
+            "Please send %(total)s %(cur)s to %(name)s. The account number is %(iban)s. Write %(ref)s with it, "
+            "so that the seller knows it is yours."
+        )
         % {
             "total": total_of(line),
             "cur": line.currency,
@@ -238,16 +249,16 @@ def _confirmation_mail(order, line, profile, email):
             "ref": reference_of(order),
         }
         if iban
-        else _("Please pay %(total)s %(cur)s to %(name)s in person. Reference: %(ref)s.")
+        else _("Please pay %(total)s %(cur)s to %(name)s in person. The number of your order is %(ref)s.")
         % {"total": total_of(line), "cur": line.currency, "name": profile.trader_name, "ref": reference_of(order)}
     )
     body = "\n\n".join(
         [
-            _("Thank you for your order: %(qty)s x %(item)s.")
-            % {"qty": line.quantity.normalize(), "item": line.offer.item.name},
+            _("Thank you for your order: %(qty)s × %(item)s.")
+            % {"qty": plain(line.quantity), "item": line.offer.item.name},
             pay,
-            _("Delivery: from %(date)s.") % {"date": line.due_date},
-            _("You can withdraw within 14 days. Your order page: %(url)s")
+            _("It is ready about %(date)s.") % {"date": on_day(line.due_date)},
+            _("You can withdraw from your order within 14 days. The page of your order: %(url)s")
             % {"url": f"{_site()}/shop/order/{order.public_token}/"},
         ]
     )
@@ -274,22 +285,22 @@ def confirm_customer_payment(order, seller, amount):
     try:
         amount = cur(Decimal(str(amount).replace(",", ".")))
     except InvalidOperation:
-        raise OutsideError(_("Please enter the amount as a number.")) from None
+        raise OutsideError(_("Please write the amount as a number, for example 12.50.")) from None
     if amount <= 0:
-        raise OutsideError(_("The amount must be more than zero."))
+        raise OutsideError(_("Please write how much you got."))
     with transaction.atomic():
         order = type(order).objects.select_for_update().get(pk=order.pk)
         line = order.lines.select_related("offer__unit", "offer__item").get()
         if order.kind != "outside" or line.seller_id != getattr(seller, "pk", None):
-            raise OutsideError(_("Only the seller of this order can confirm the payment."))
+            raise OutsideError(_("Only the person who sells this can say that the money is there."))
         if order.paid_at is not None:
-            raise OutsideError(_("This payment was already confirmed."))
+            raise OutsideError(_("You have said already that the money is there."))
         if line.status == "cancelled":
             raise OutsideError(_("This order was cancelled."))
         profile = active_seller(seller)
         holder = Holder.objects.filter(member=seller, status=Holder.ACTIVE).first()
         if profile is None or holder is None:
-            raise OutsideError(_("The seller must be an active holder."))
+            raise OutsideError(_("The person who sells has to be a euro keeper."))
         tax_reserve = cur(amount * profile.tax_reserve_share)
         setaside = cur((amount - tax_reserve) * Decimal(str(get_param("tradefund.setaside_share_of_net"))))
         order.paid_at = timezone.now()
@@ -301,7 +312,7 @@ def confirm_customer_payment(order, seller, amount):
                     holder,
                     setaside,
                     line.currency,
-                    _("Set-aside of outside sale %(no)s") % {"no": invoice.number},
+                    _("The part for everyone from invoice %(no)s") % {"no": invoice.number},
                     ref=("invoice", invoice.pk),
                 )
         except FundError as e:
@@ -331,7 +342,10 @@ def cancel_unpaid(now=None) -> int:
         _mail_customer(
             order,
             _("Your order %(ref)s was cancelled") % {"ref": reference_of(order)},
-            _("We did not receive the payment within 14 days, so the order was cancelled."),
+            _(
+                "The money did not arrive within 14 days, so your order is cancelled. You can order again if you "
+                "still want it."
+            ),
         )
         audit.record("system", "outside.order_cancelled", order)
         done += 1
@@ -352,15 +366,15 @@ def refund_order(order, seller, reason):
     from apps.tradefund.services import FundError, reverse_setaside
 
     if len((reason or "").strip()) < 3:
-        raise OutsideError(_("Please say why the order is refunded."))
+        raise OutsideError(_("Please write why the customer gets the money back."))
     with transaction.atomic():
         order = type(order).objects.select_for_update().get(pk=order.pk)
         invoice = getattr(order, "invoice", None)
         line = order.lines.get()
         if line.seller_id != seller.pk or invoice is None:
-            raise OutsideError(_("Only the seller of a paid order can refund it."))
+            raise OutsideError(_("Only the person who sells this can give the money back, and only when it was paid."))
         if invoice.refunded_at is not None:
-            raise OutsideError(_("This order was already refunded."))
+            raise OutsideError(_("The customer has the money back already."))
         holder = Holder.objects.get(member=seller)
         try:
             if invoice.setaside > 0:
@@ -368,7 +382,7 @@ def refund_order(order, seller, reason):
                     holder,
                     invoice.setaside,
                     invoice.currency,
-                    _("Refund of outside sale %(no)s: %(why)s") % {"no": invoice.number, "why": reason.strip()},
+                    _("Money given back for invoice %(no)s: %(why)s") % {"no": invoice.number, "why": reason.strip()},
                     ref=("invoice", invoice.pk),
                 )
         except FundError as e:
@@ -395,13 +409,13 @@ def deliver(line, seller):
     with transaction.atomic():
         line = market._lock_line(line)
         if line.order.kind != "outside" or line.seller_id != seller.pk:
-            raise OutsideError(_("Only the seller of this order can hand it over."))
+            raise OutsideError(_("Only the person who sells this can hand it over."))
         if line.order.paid_at is None:
-            raise OutsideError(_("The payment is not confirmed yet."))
+            raise OutsideError(_("Please say first that the money is there."))
         if line.status == OrderLine.DELIVERED:
             return line
         if line.status not in (OrderLine.READY, OrderLine.FROM_STOCK):
-            raise OutsideError(_("This order is not ready to be handed over."))
+            raise OutsideError(_("This is not ready yet."))
         if line.stock_lot_id:
             market.draw_stock(line.stock_lot, line.quantity)
         line.status, line.delivered_at = OrderLine.DELIVERED, timezone.now()
@@ -423,7 +437,7 @@ def place_courier_leg(product_order, proposal):
     seller = co.outside_seller
     profile = active_seller(seller)
     if profile is None:
-        raise OutsideError(_("The courier cannot sell outside yet."))
+        raise OutsideError(_("The member who brings it cannot take euros for that yet."))
     with transaction.atomic():
         order = Order.objects.create(
             kind="outside",
@@ -451,8 +465,9 @@ def place_courier_leg(product_order, proposal):
 def ask_customer_to_confirm(shipment):
     _mail_customer(
         shipment.order,
-        _("Your order %(ref)s was delivered") % {"ref": reference_of(shipment.order)},
-        _("Please confirm that it arrived: %(url)s") % {"url": f"{_site()}/shop/order/{shipment.order.public_token}/"},
+        _("Your order %(ref)s: did it arrive?") % {"ref": reference_of(shipment.order)},
+        _("The seller says that it is there. Please say on this page whether that is right: %(url)s")
+        % {"url": f"{_site()}/shop/order/{shipment.order.public_token}/"},
     )
 
 
@@ -468,9 +483,9 @@ def customer_received(order):
 
     shipment = Shipment.objects.filter(order=order).first()
     if shipment is None or shipment.status not in ("sent", "delivered"):
-        raise OutsideError(_("There is no parcel on its way for this order."))
+        raise OutsideError(_("Nothing is on its way for this order."))
     if shipment.status == "sent" and shipment.mode == "unicorn_courier":
-        raise OutsideError(_("The courier has not marked it as delivered yet."))
+        raise OutsideError(_("The member who brings it has not said yet that it is there."))
     line = order.lines.get()
     _hand_over_leg(line)
     if shipment.courier_line_id:
@@ -500,15 +515,17 @@ def set_courier_rates(member, courier_offer, base_eur, per_km_eur, seller):
     """The courier unit's council sets what outside customers pay for a delivery, and who sells it (HF-4)."""
     unit = courier_offer.offer.unit
     if not unit_services.can_edit_unit(member, unit):
-        raise OutsideError(_("Only the courier unit's council can set its prices for outside customers."))
+        raise OutsideError(_("Only the people who decide for this workplace can set its prices in euros."))
     if active_seller(seller) is None or not unit_services.is_worker(seller, unit):
-        raise OutsideError(_("The seller must be a worker of the courier unit with outside sales switched on."))
+        raise OutsideError(
+            _("The person who sells it has to work there, and has to have begun to sell to people outside Unicorn.")
+        )
     try:
         base, per_km = cur(Decimal(str(base_eur))), cur(Decimal(str(per_km_eur or 0)))
     except InvalidOperation:
-        raise OutsideError(_("Please enter the prices as numbers.")) from None
+        raise OutsideError(_("Please write the prices as numbers, for example 4.50.")) from None
     if base < 0 or per_km < 0 or (base == 0 and per_km == 0):
-        raise OutsideError(_("Please give a price above zero."))
+        raise OutsideError(_("Please write a price."))
     courier_offer.outside_base_eur, courier_offer.outside_per_km_eur, courier_offer.outside_seller = (
         base,
         per_km,
@@ -598,15 +615,16 @@ def request_withdrawal(order, now=None):
     from apps.core.notify import notify
 
     if order.withdrawn_at is not None:
-        raise OutsideError(_("You already withdrew from this order."))
+        raise OutsideError(_("You have withdrawn from this order already."))
     if not withdrawal_open(order, now):
-        raise OutsideError(_("The 14 days to withdraw have ended."))
+        raise OutsideError(_("The 14 days are over, so you cannot withdraw any more."))
     line = order.lines.get()
     order.withdrawn_at = now or timezone.now()
     order.save(update_fields=["withdrawn_at"])
     notify(
         line.seller,
-        _("A customer withdrew from order %(ref)s. Please refund them.") % {"ref": reference_of(order)},
+        _("The customer of order %(ref)s changed their mind. Please give the money back when you have the thing again.")
+        % {"ref": reference_of(order)},
         f"/shop/seller/{order.pk}/",
         email=True,
     )

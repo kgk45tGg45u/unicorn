@@ -20,6 +20,12 @@ def amount(value, uom):
 
 
 @register.filter
+def measure(uom):
+    """The word after a field for a number: "pieces"."""
+    return words.measure(uom)
+
+
+@register.filter
 def needed(row):
     """How much of a needed thing, and when: "2 for each job"."""
     return words.needed(row)

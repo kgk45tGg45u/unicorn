@@ -14,7 +14,7 @@ def test_a_withdrawal_within_fourteen_days_tells_the_seller(shop):
     services.request_withdrawal(order)
     order.refresh_from_db()
     assert order.withdrawn_at is not None
-    assert Notification.objects.filter(member=shop.baker, text__icontains="withdrew").exists()
+    assert Notification.objects.filter(member=shop.baker, text__icontains="changed their mind").exists()
     with pytest.raises(services.OutsideError, match="already"):
         services.request_withdrawal(order)
 

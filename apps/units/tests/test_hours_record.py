@@ -4,7 +4,7 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.core.templatetags.ui_tags import hm
+from apps.core.words import hm
 from apps.ledger.models import Period
 from apps.units import services
 from apps.units.models import HoursEntry, TimerSession

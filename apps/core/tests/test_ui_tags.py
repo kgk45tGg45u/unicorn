@@ -1,45 +1,7 @@
-"""One way to draw a question, and hours and days in plain words (P15.T31)."""
+"""One way to draw a question (P15.T31)."""
 
-from datetime import timedelta
-from decimal import Decimal
-
-import pytest
 from django import forms
 from django.template import Context, Template
-from django.utils import timezone
-
-from apps.core.templatetags import ui_tags as ui
-
-
-@pytest.mark.parametrize(
-    "minutes, short, long",
-    [
-        (150, "2 h 30 min", "2 hours 30 minutes"),
-        (60, "1 h", "1 hour"),
-        (45, "45 min", "45 minutes"),
-        (0, "0 min", "0 hours"),
-    ],
-)
-def test_hours_in_plain_words(minutes, short, long):
-    assert ui.hm(minutes) == short.replace(" ", "\u00a0")  # never broken over two lines
-    assert ui.long_hm(minutes) == long
-
-
-@pytest.mark.parametrize(
-    "amount, text", [("3.2500", "3.25"), ("2.0000", "2"), ("0.1425", "0.14"), ("0.0021", "0.0021"), ("0", "0")]
-)
-def test_amounts_without_needless_zeros(amount, text):
-    assert ui.uniq(Decimal(amount)) == text
-
-
-def test_days_as_people_say_them():
-    today = timezone.localdate()
-    assert (ui.day(today), ui.day(today + timedelta(days=1)), ui.day(today - timedelta(days=1))) == (
-        "today", "tomorrow", "yesterday",
-    )  # fmt: skip
-    far = today.replace(year=today.year + 2, month=3, day=5)
-    assert ui.day(far) == far.strftime("%a ") + "5 Mar " + str(far.year)
-    assert ui.day(None) == ""
 
 
 class Form(forms.Form):

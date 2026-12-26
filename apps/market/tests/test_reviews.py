@@ -37,19 +37,19 @@ def test_only_the_buyer_can_review_and_once(world):
         services.write_review(other, order_line=line, stars=5)
     review = services.write_review(buyer, order_line=line, stars=4, text="Good bread")
     assert review.offer == world.bread and review.stars == 4
-    with pytest.raises(services.MarketError, match="already reviewed"):
+    with pytest.raises(services.MarketError, match="said already how it was"):
         services.write_review(buyer, order_line=line, stars=5)
 
 
 def test_a_review_needs_a_delivered_line_and_1_to_5_stars(world):
     buyer, line = delivered_line(world, world.buyer("b@x.org"))
     waiting = services.place_order(buyer, world.bread, D(2))
-    with pytest.raises(services.MarketError, match="once you have received"):
+    with pytest.raises(services.MarketError, match="as soon as you have it"):
         services.write_review(buyer, order_line=waiting, stars=5)
     for bad in (0, 6, "x", None):
         with pytest.raises(services.MarketError, match="1 and 5 stars"):
             services.write_review(buyer, order_line=line, stars=bad)
-    with pytest.raises(services.MarketError, match="one order or one booking"):
+    with pytest.raises(services.MarketError, match="choose one thing"):
         services.write_review(buyer, stars=5)
 
 
@@ -65,7 +65,7 @@ def test_a_booking_can_be_reviewed_once_confirmed(salon):
     customer = salon.customer()
     slot = salon.slot()
     booking = services.book(customer, slot)
-    with pytest.raises(services.MarketError, match="once you have received"):
+    with pytest.raises(services.MarketError, match="as soon as you have it"):
         services.write_review(customer, booking=booking, stars=5)
     with freeze_time(timezone.now() + timedelta(days=1, hours=3)):
         services.mark_performed(slot, salon.provider)
@@ -127,7 +127,7 @@ def test_the_offer_page_shows_the_average_and_the_latest_ten(world, client):
         buyer, line = delivered_line(world, world.buyer(f"b{n}@x.org"))
         services.write_review(buyer, order_line=line, stars=4 if n % 2 else 5, text=f"Review number {n}")
     page = client.get(reverse("catalogue:offer", args=[world.bread.pk])).content.decode()
-    assert "4.5 out of 5 stars from 12 reviews" in page
+    assert "4.5 of 5 stars, from 12 people" in page
     assert "Review number 11" in page and "Review number 2" in page and "Review number 1<" not in page
     assert page.count("Review number") == 10
 
@@ -142,7 +142,8 @@ def test_only_the_council_reads_all_reviews(world, client):
     assert client.get(reverse("market:unit_reviews", args=[world.bakery_unit.slug])).status_code == 403
     client.force_login(world.baker.user)
     assert "Fine" in client.get(reverse("market:unit_reviews", args=[world.bakery_unit.slug])).content.decode()
-    assert "Read all reviews" in client.get(reverse("catalogue:offer", args=[world.bread.pk])).content.decode()
+    page = client.get(reverse("catalogue:offer", args=[world.bread.pk])).content.decode()
+    assert "Read everything people said about your work" in page
 
 
 def test_the_review_form_works_and_belongs_to_the_buyer(world, client):
@@ -150,10 +151,7 @@ def test_the_review_form_works_and_belongs_to_the_buyer(world, client):
     client.force_login(world.baker.user)
     assert client.get(reverse("market:review_line", args=[line.pk])).status_code == 404
     client.force_login(buyer.user)
-    assert (
-        "Also show my words as a thank-you"
-        in client.get(reverse("market:review_line", args=[line.pk])).content.decode()
-    )
+    assert "Show my words as a thank-you" in client.get(reverse("market:review_line", args=[line.pk])).content.decode()
     response = client.post(reverse("market:review_line", args=[line.pk]), {"stars": "5", "text": "Great"})
     assert response.status_code == 302
     assert Review.objects.get().text == "Great"

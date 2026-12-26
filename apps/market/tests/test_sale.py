@@ -36,9 +36,9 @@ def test_a_sale_is_paid_once_and_draws_the_shelf(shop):
     assert ledger.balance(ledger.fund1()) - fund1 == D("0.4275")
     assert StockLot.objects.get().quantity_left == 35
     assert ledger.Transaction.objects.filter(kind="purchase").latest("seq").reason == (
-        "Bought 3 Bread from Bakery in person"
+        "3 × Bread from Bakery, paid on the spot"
     )
-    with pytest.raises(services.MarketError, match="already been paid"):
+    with pytest.raises(services.MarketError, match="paid already"):
         services.pay_sale(sale.code, shop.buyer("second@x.org"))
     assert StockLot.objects.get().quantity_left == 35
 
@@ -48,7 +48,7 @@ def test_an_expired_code_cannot_be_paid(shop):
     buyer = shop.buyer("walker@x.org")
     with freeze_time(timezone.now() + timedelta(minutes=11)):
         assert services.get_sale(sale.code).status == "expired"
-        with pytest.raises(services.MarketError, match="expired"):
+        with pytest.raises(services.MarketError, match="does not work any more"):
             services.pay_sale(sale.code, buyer)
     sale.refresh_from_db()
     assert sale.status == "expired" and not ledger.Transaction.objects.filter(kind="purchase").exists()
@@ -62,7 +62,7 @@ def test_a_seller_cannot_pay_their_own_sale(shop):
 
 def test_only_a_worker_sells_and_only_what_is_on_the_shelf(shop):
     stranger = shop.buyer("s@x.org")
-    with pytest.raises(services.MarketError, match="work in this unit"):
+    with pytest.raises(services.MarketError, match="who work there"):
         services.create_sale(stranger, shop.bread, 1)
     with pytest.raises(services.MarketError, match="not enough"):
         services.create_sale(shop.baker, shop.bread, 100)
@@ -77,7 +77,7 @@ def test_the_buyer_needs_enough_uniq_and_to_be_a_member(shop):
 
     poor = make_member("poor@x.org", "Poor")
     fund(poor, D("0.01"))
-    with pytest.raises(services.MarketError, match="Not enough UNIQ"):
+    with pytest.raises(services.MarketError, match="not have enough UNIQ"):
         services.pay_sale(sale.code, poor)
     applicant = make_member("app@x.org", "App", verified=False)
     with pytest.raises(services.MarketError, match="Only members"):
@@ -121,7 +121,7 @@ def test_the_seller_sees_a_qr_code_and_the_buyer_can_pay(shop, client):
     client.post(reverse("market:pay", args=[sale.code]))
     sale.refresh_from_db()
     assert sale.status == "paid"
-    assert "has been paid" in client.get(reverse("market:pay", args=[sale.code])).content.decode()
+    assert "It is paid" in client.get(reverse("market:pay", args=[sale.code])).content.decode()
 
 
 def test_a_big_payment_asks_for_a_recent_sign_in(shop, client):
@@ -157,7 +157,7 @@ def test_an_expired_code_shows_a_friendly_message(shop, client):
     client.force_login(shop.buyer("walker@x.org").user)
     with freeze_time(timezone.now() + timedelta(minutes=11)):
         page = client.get(reverse("market:pay", args=[sale.code])).content.decode()
-    assert "has expired" in page and "Traceback" not in page
+    assert "This does not work any more" in page and "Traceback" not in page
 
 
 def test_only_the_seller_sees_the_code_page(shop, client):

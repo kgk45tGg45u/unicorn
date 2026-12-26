@@ -103,7 +103,7 @@ def test_phase_13_acceptance(client):
     assert client.post(f"/offers/{world.bread.pk}/order/", {"quantity": "1"}).status_code == 302
     order = Order.objects.get()
     assert order.buyer == helped and order.acted_by == helper
-    assert "on your behalf" in _orders_page(client, helper, helped, consent)
+    assert "did this for you" in _orders_page(client, helper, helped, consent)
     voters = pool(8, prefix="v")
     vote_ticket = ticket_with_brief(voters[0])
     seat = Seat.objects.filter(confirmation__ticket=vote_ticket).first()

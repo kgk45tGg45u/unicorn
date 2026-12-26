@@ -1,37 +1,50 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Selling outside" %} · Unicorn{% endblock %}
+{% load i18n ui_tags market_tags %}
+{% block title %}{% translate "Sell to people outside Unicorn" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "Selling to outside customers" %}</h1>
+<h1>{% translate "Sell to people outside Unicorn" %}</h1>
 {% if not profile %}
-<p>{% translate "You sell in your own name. Your name and address appear on invoices, you pay your own taxes from the tax reserve, and the set-aside belongs to the group. You must also be a holder." %}</p>
-<form class="mw-34" method="post">{% csrf_token %}<input type="hidden" name="do" value="activate">
-  <div class="mb-2"><label class="form-label" for="t">{% translate "Name on invoices" %}</label><input class="form-control" id="t" name="trader_name"></div>
-  <div class="mb-2"><label class="form-label" for="a">{% translate "Address on invoices" %}</label><textarea class="form-control" id="a" name="address" rows="2"></textarea></div>
-  <div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="sb" name="small_business" checked><label class="form-check-label" for="sb">{% translate "Small business (§ 19 UStG): no VAT is charged" %}</label></div>
-  <div class="mb-2"><label class="form-label" for="v">{% translate "VAT ID, if you have one" %}</label><input class="form-control" id="v" name="vat_id"></div>
-  <div class="form-check mb-3"><input class="form-check-input" type="checkbox" id="si" name="show_iban" checked><label class="form-check-label" for="si">{% translate "Show my account number to customers" %}</label></div>
-  <button class="btn btn-primary" type="submit">{% translate "Switch on outside sales" %}</button></form>
+<p class="lead reading">{% translate "You sell for euros, in your own name. A part is for your taxes, and the rest belongs to everyone in Unicorn." %}</p>
+{% if not is_holder %}<div class="tip">{% icon "bulb" %}<p>{% translate "For this you have to be a euro keeper first: you keep the part for everyone in your bank account until it is needed." %} <a href="{% url 'tradefund:become_holder' %}">{% translate "Become a euro keeper" %}</a></p></div>
 {% else %}
-<p>{{ profile.trader_name }} · {% translate "tax reserve" %}: {{ profile.tax_reserve_share }}</p>
-<h2 class="h5">{% translate "Orders" %}</h2>
-<ul class="list-group mb-4">{% for line, total, ref in lines %}<li class="list-group-item">
-  <strong>{{ ref }}</strong> · {{ line.quantity|floatformat:"-2" }} × {{ line.offer.item.name }} · {{ total }} {{ line.currency }} · {% if line.order.withdrawn_at %}{% translate "withdrawn" %}{% elif line.status == "cancelled" %}{% translate "cancelled" %}{% elif not line.order.paid_at %}{% translate "waiting for payment" %}{% else %}{{ line.get_status_display }}{% endif %}
-  <div class="d-flex gap-2 mt-1">
-  {% if not line.order.paid_at and line.status != "cancelled" %}<form method="post" class="d-flex gap-1">{% csrf_token %}<input type="hidden" name="do" value="paid"><input type="hidden" name="order" value="{{ line.order.pk }}"><input class="form-control form-control-sm w-7" name="amount" value="{{ total }}" aria-label="{% translate 'Amount received' %}"><button class="btn btn-sm btn-primary">{% translate "Payment received" %}</button></form>{% endif %}
-  {% if line.status == "ready" or line.status == "from_stock" %}<form method="post">{% csrf_token %}<input type="hidden" name="do" value="deliver"><input type="hidden" name="line" value="{{ line.pk }}"><button class="btn btn-sm btn-success">{% translate "Handed over" %}</button></form>{% endif %}
-  {% if line.order.paid_at and not line.order.invoice.refunded_at %}<a class="btn btn-sm btn-outline-secondary" href="{% url 'outside:seller_invoice' line.order.invoice.pk %}">{% translate "Invoice" %}</a>
-  <form method="post" class="d-flex gap-1">{% csrf_token %}<input type="hidden" name="do" value="refund"><input type="hidden" name="order" value="{{ line.order.pk }}"><input class="form-control form-control-sm w-9" name="reason" placeholder="{% translate 'Reason' %}"><button class="btn btn-sm btn-outline-danger">{% translate "Refund" %}</button></form>{% endif %}
-  </div></li>{% empty %}<li class="list-group-item text-muted">{% translate "No orders yet." %}</li>{% endfor %}</ul>
-<h2 class="h5">{% translate "Sell one of my unit's offers outside" %}</h2>
-<form method="post" class="d-flex gap-2 flex-wrap mb-4">{% csrf_token %}<input type="hidden" name="do" value="offer">
-  <select class="mw-16 form-select" name="offer">{% for o in offers %}<option value="{{ o.pk }}">{{ o.item.name }}</option>{% endfor %}</select>
-  <input class="mw-10 form-control" name="price" placeholder="{% translate 'Price in euros' %}"><input type="hidden" name="currency" value="EUR">
-  <button class="btn btn-outline-primary">{% translate "Propose" %}</button></form>
-{% if courier_offers %}<h2 class="h5">{% translate "Deliveries paid in euros" %}</h2>
-<p class="small text-muted">{% translate "Outside customers can pay your courier unit in euros. You sell in your own name; the set-aside goes to the fund. UNIQ and euros are never exchanged." %}</p>
-{% for co in courier_offers %}<form method="post" class="d-flex gap-2 flex-wrap mb-2">{% csrf_token %}<input type="hidden" name="do" value="courier_rates"><input type="hidden" name="courier_offer" value="{{ co.pk }}"><span class="align-self-center">{{ co.offer.unit.name }}</span><input class="mw-12 form-control" name="base" placeholder="{% translate 'Base price in euros' %}" value="{{ co.outside_base_eur|default:'' }}"><input class="mw-12 form-control" name="per_km" placeholder="{% translate 'Euros per kilometre' %}" value="{{ co.outside_per_km_eur|default:'' }}"><button class="btn btn-outline-primary">{% translate "Save" %}</button></form>{% endfor %}{% endif %}
-<h2 class="h5">{% translate "My tax reserve" %}</h2>
-<form method="post" class="d-flex gap-2 flex-wrap">{% csrf_token %}<input type="hidden" name="do" value="tax"><input class="mw-8 form-control" name="share" value="{{ profile.tax_reserve_share }}"><input class="mw-20 form-control" name="reason" placeholder="{% translate 'Why do you change it?' %}"><button class="btn btn-outline-secondary">{% translate "Change" %}</button></form>
+{% for e in begin.non_field_errors %}<div class="alert alert-danger" role="alert">{{ e }}</div>{% endfor %}
+<form method="post" novalidate>{% csrf_token %}<input type="hidden" name="do" value="activate">
+  {% ask begin.trader_name css="middle" %}
+  {% translate "Garden Street 5, 04109 Leipzig" as address_example %}{% ask begin.address css="middle" example=address_example %}
+  {% ask begin.small_business %}
+  {% ask begin.vat_id css="middle" example="DE123456789" %}
+  {% ask begin.show_iban %}
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Begin to sell" %}</button></p></form>{% endif %}
+{% else %}
+<h2>{% translate "Orders" %}</h2>
+{% for r in lines %}<article class="card hours-card{% if r.unpaid or r.ready %} is-running{% endif %}"><div class="card-body">
+  <h3 class="h5 mb-1">{{ r.line.quantity|qty }} × {{ r.line.offer.item.name }}</h3>
+  <p class="text-muted mb-2">{{ r.total }} {{ r.line.currency }} · {{ r.ref }}</p>
+  <p class="mb-0">{% if r.line.order.withdrawn_at %}{% translate "The customer changed their mind." %}{% elif r.line.status == "cancelled" %}{% translate "Cancelled." %}{% elif r.unpaid %}{% blocktranslate with ref=r.ref %}Is the money there? Look in your bank account for {{ ref }}.{% endblocktranslate %}{% elif r.line.status == "delivered" %}{% translate "The customer has it." %}{% elif r.ready %}{% translate "It is ready for the customer." %}{% else %}{% translate "It is paid, and it is being made." %}{% endif %}</p>
+  {% if r.unpaid %}<form method="post">{% csrf_token %}<input type="hidden" name="do" value="paid"><input type="hidden" name="order" value="{{ r.line.order.pk }}">
+    <div class="ask mt-3"><label class="form-label" for="got-{{ r.line.pk }}">{% translate "How much did you get?" %}</label><div class="with-unit"><input class="form-control short" id="got-{{ r.line.pk }}" name="amount" value="{{ r.total }}" inputmode="decimal"><span>{{ r.line.currency }}</span></div></div>
+    <button class="btn btn-primary" type="submit">{% translate "The money is there" %}</button></form>{% endif %}
+  <div class="other-answers">{% if r.ready %}<form method="post">{% csrf_token %}<input type="hidden" name="do" value="deliver"><input type="hidden" name="line" value="{{ r.line.pk }}"><button class="btn btn-primary" type="submit">{% translate "They have it" %}</button></form>{% endif %}
+  {% if r.invoice %}<a class="btn btn-outline-secondary" href="{% url 'outside:seller_invoice' r.invoice.pk %}">{% translate "Invoice" %}</a>{% endif %}</div>
+  {% if r.line.order.paid_at and r.invoice and not r.invoice.refunded_at %}<details class="more mb-0"><summary>{% translate "Give the money back" %}</summary><form method="post">{% csrf_token %}<input type="hidden" name="do" value="refund"><input type="hidden" name="order" value="{{ r.line.order.pk }}">
+    <div class="ask"><label class="form-label" for="why-{{ r.line.pk }}">{% translate "Why?" %}</label><div class="form-text">{% translate "For example: it arrived broken." %}</div><input class="form-control" id="why-{{ r.line.pk }}" name="reason"></div><button class="btn btn-outline-danger" type="submit">{% translate "Give the money back" %}</button></form></details>{% endif %}
+</div></article>{% empty %}<p>{% translate "Nobody has ordered anything yet." %}</p>{% endfor %}
+<h2>{% translate "Sell something" %}</h2>
+{% if offers %}<form method="post">{% csrf_token %}<input type="hidden" name="do" value="offer"><input type="hidden" name="currency" value="EUR">
+  <div class="ask"><label class="form-label" for="what">{% translate "What do you want to sell?" %}</label><div class="form-text">{% translate "Everything that your workplace makes and that is in the market." %}</div><select class="form-select middle" id="what" name="offer">{% for o in offers %}<option value="{{ o.pk }}">{{ o.item.name }}</option>{% endfor %}</select></div>
+  <div class="ask"><label class="form-label" for="price">{% translate "What does one cost?" %}</label><div class="with-unit"><input class="form-control short" id="price" name="price" inputmode="decimal"><span>{% translate "euros" %}</span></div></div>
+  <button class="btn btn-primary" type="submit">{% translate "Put it in the shop" %}</button></form>
+{% else %}<p>{% translate "Your workplace has nothing in the market that can be sold here. Only things can be sold here for now, no help." %}</p>{% endif %}
+{% if courier_offers %}<details class="more"><summary>{% translate "Show more: bring things for euros" %}</summary><p class="reading">{% translate "People outside Unicorn can pay you in euros for bringing things. You sell this in your own name, and the part for everyone is taken from it as usual. UNIQ and euros are never exchanged." %}</p>
+{% for co in courier_offers %}<form method="post">{% csrf_token %}<input type="hidden" name="do" value="courier_rates"><input type="hidden" name="courier_offer" value="{{ co.pk }}"><h3 class="h5">{{ co.offer.unit.name }}</h3>
+  <div class="ask"><label class="form-label" for="base-{{ co.pk }}">{% translate "For each time" %}</label><div class="with-unit"><input class="form-control short" id="base-{{ co.pk }}" name="base" value="{{ co.outside_base_eur|default:'' }}" inputmode="decimal"><span>{% translate "euros" %}</span></div></div>
+  <div class="ask"><label class="form-label" for="km-{{ co.pk }}">{% translate "And for each kilometre" %}</label><div class="with-unit"><input class="form-control short" id="km-{{ co.pk }}" name="per_km" value="{{ co.outside_per_km_eur|default:'' }}" inputmode="decimal"><span>{% translate "euros" %}</span></div></div>
+  <button class="btn btn-outline-primary" type="submit">{% translate "Keep it" %}</button></form>{% endfor %}</details>{% endif %}
+<details class="more"><summary>{% translate "Show more: the part for my taxes" %}</summary><p class="reading">{% blocktranslate %}You keep {{ percent }}% of what you get, so that you can pay your own taxes from it. The rest belongs to everyone.{% endblocktranslate %}</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="do" value="tax">
+  <div class="ask"><label class="form-label" for="percent">{% translate "How much do you want to keep for your taxes?" %}</label><div class="form-text">{% translate "Ask your tax adviser if you are not sure. 60% is the most." %}</div><div class="with-unit"><input class="form-control short" id="percent" name="percent" value="{{ percent }}" inputmode="decimal"><span>%</span></div></div>
+  <div class="ask"><label class="form-label" for="tax-why">{% translate "Why do you change it?" %}</label><input class="form-control middle" id="tax-why" name="reason"></div>
+  <button class="btn btn-outline-primary" type="submit">{% translate "Change it" %}</button></form></details>
+<p class="text-muted">{% blocktranslate with name=profile.trader_name %}On your invoices stands: {{ name }}{% endblocktranslate %}</p>
 {% endif %}
 {% endblock %}

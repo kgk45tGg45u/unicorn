@@ -1,28 +1,5 @@
-{% load i18n testworld_tags %}
-<div class="col">
-  <div class="card h-100">
-    <div class="card-body">
-      <h2 class="h5 card-title"><a href="{% url 'catalogue:offer' c.offer.pk %}">{{ c.offer.item.name }}</a></h2>
-      <p class="card-subtitle text-muted mb-2">{{ c.offer.unit.name }}{% test_mark c.offer.unit.created_by_id %}{% if c.offer.unit.town %} · {{ c.offer.unit.town }}{% endif %}</p>
-      {% if c.offer.is_job %}
-      <p class="mb-1"><strong>{{ c.offer.value_total|floatformat:2 }} UNIQ</strong> <span class="text-muted small">{% translate "an hour" %}</span></p>
-      <p class="small mb-1">{% include "catalogue/_job_hours.html" with offer=c.offer %}</p>
-      {% else %}
-      <p class="mb-1"><strong>{{ c.offer.value_total|floatformat:2 }} UNIQ</strong> <span class="text-muted small">{% blocktranslate with u=c.offer.item.uom.name %}per {{ u }}{% endblocktranslate %}</span></p>
-      {% endif %}
-      <p class="small mb-1">{% blocktranslate with d=c.offer.value_direct|floatformat:2 i=c.offer.value_indirect|floatformat:2 %}Direct {{ d }} h + indirect {{ i }} h{% endblocktranslate %}</p>
-      <p class="small mb-1">{% blocktranslate with e=c.offer.euro_content|floatformat:2 %}€{{ e }} bought from outside{% endblocktranslate %}</p>
-      <p class="small mb-1">{% include "catalogue/_insured.html" with unit=c.offer.unit short=True %}</p>
-      <p class="small mb-1">
-        {% if c.offer.is_service %}
-          {% if c.expected %}{% blocktranslate with d=c.expected|date:"D j M, H:i" %}Next free session: {{ d }}{% endblocktranslate %}{% else %}{% translate "No open session yet" %}{% endif %}
-        {% else %}
-          {% blocktranslate with d=c.expected|date:"j M Y" %}Ready around {{ d }}{% endblocktranslate %}
-        {% endif %}
-      </p>
-      {% if c.product_like or c.deliverable is not None %}<p class="small mb-1"><span class="badge {% if c.deliverable %}text-bg-success{% else %}text-bg-secondary{% endif %}">{% if c.deliverable %}{% translate "Deliverable to you" %}{% else %}{% translate "Pickup only" %}{% endif %}</span></p>{% endif %}
-      <p class="small text-muted mb-0">{% if c.count %}{% blocktranslate with a=c.average|floatformat:1 n=c.count %}{{ a }} ★ from {{ n }} reviews{% endblocktranslate %}{% else %}{% translate "No reviews yet" %}{% endif %}</p>
-      {% include "partials/flag_button.html" with target_type="offer" target_id=c.offer.pk %}
-    </div>
-  </div>
-</div>
+{% load i18n testworld_tags %}<li><a class="tile offer-tile" href="{% url 'catalogue:offer' c.offer.pk %}"><b>{{ c.offer.item.name }}</b>
+  <span>{{ c.offer.unit.name }}{% test_mark c.offer.unit.created_by_id %}{% if c.offer.unit.town %} · {{ c.offer.unit.town }}{% endif %}</span>
+  <span class="cost">{% include "catalogue/_price_line.html" with offer=c.offer %}</span>
+  <span>{{ c.when|capfirst }}{% if c.deliverable is not None %} · {% if c.deliverable %}{% translate "can be brought to you" %}{% else %}{% translate "you collect it" %}{% endif %}{% endif %}</span>
+  {% if c.count %}<span>{% blocktranslate count n=c.count with a=c.average|floatformat:1 %}{{ a }} of 5 stars, from {{ n }} person{% plural %}{{ a }} of 5 stars, from {{ n }} people{% endblocktranslate %}</span>{% endif %}</a></li>

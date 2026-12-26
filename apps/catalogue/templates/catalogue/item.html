@@ -1,15 +1,13 @@
 {% extends "base.html" %}
-{% load i18n market_tags %}
+{% load i18n market_tags ui_tags %}
 {% block title %}{{ item.name }} · Unicorn{% endblock %}
 {% block content %}
 <h1>{{ item.name }}</h1>
-<p class="text-muted">{{ item.get_kind_display }} · {% blocktranslate with u=item.uom.name %}counted per {{ u }}{% endblocktranslate %}{% if item.status == "placeholder" %} · {% translate "Not made in Unicorn yet" %}{% endif %}</p>
-{% if item.description %}<p>{{ item.description }}</p>{% endif %}
-{% if item.shelf_life_days %}<p>{% blocktranslate with d=item.shelf_life_days %}Keeps for {{ d }} days.{% endblocktranslate %}</p>{% endif %}
-<h2 class="h5">{% translate "Who makes it" %}</h2>
-<ul class="list-group">
-{% for o in offers %}<li class="list-group-item"><a href="{% url 'catalogue:offer' o.pk %}">{{ o.unit.name }}</a>{% if o.unit.town %} · {{ o.unit.town }}{% endif %} · {{ o.value_total|floatformat:2 }} UNIQ</li>
-{% empty %}<li class="list-group-item text-muted">{% translate "Nobody makes this in Unicorn yet." %}</li>{% endfor %}
-</ul>
+{% if item.description %}<p class="reading ws-pre-line">{{ item.description }}</p>{% endif %}
+{% if item.shelf_life_days %}<p>{% blocktranslate count d=item.shelf_life_days %}It keeps for {{ d }} day.{% plural %}It keeps for {{ d }} days.{% endblocktranslate %}</p>{% endif %}
+<h2>{% if item.kind == "service" %}{% translate "Who does it" %}{% else %}{% translate "Who makes it" %}{% endif %}</h2>
+{% if offers %}<ul class="rows mb-4">{% for o in offers %}<li><a class="row-link" href="{% url 'catalogue:offer' o.pk %}">{% icon "people" %}<span><b>{{ o.unit.name }}</b><span class="line">{% include "catalogue/_price_line.html" with offer=o %}{% if o.unit.town %} · {{ o.unit.town }}{% endif %}</span></span>{% icon "next" %}</a></li>{% endfor %}</ul>
+{% else %}<p>{% translate "Nobody in Unicorn does this yet." %}{% if item.status == "placeholder" %} {% translate "So it is bought in a shop when somebody needs it for their work." %}{% endif %}</p>{% endif %}
 {% waiting_list_box item %}
+{% if request.member %}<p><a class="btn btn-outline-primary" href="{% url 'catalogue:offer_work' %}?item={{ item.pk }}">{% if item.kind == "service" %}{% translate "I can do this too" %}{% else %}{% translate "I can make this too" %}{% endif %}</a></p>{% endif %}
 {% endblock %}

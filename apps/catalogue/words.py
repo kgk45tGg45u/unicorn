@@ -1,19 +1,16 @@
 """Small phrases about needed things, the same on every page (P15.T29)."""
 
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
-
-def plain(n) -> str:
-    """A number without trailing zeros: 20.00 becomes 20 and 2.50 becomes 2.5."""
-    return format(Decimal(str(n or 0)).normalize(), "f")
+from apps.core.words import plain
 
 
 def euros(n) -> str:
     """Money in words: "30 euros", "0.50 euros"."""
-    n = Decimal(str(n or 0)).quantize(Decimal("0.01"))
+    n = Decimal(str(n or 0)).quantize(Decimal("0.01"), ROUND_HALF_UP)
     return ngettext("%(n)s euro", "%(n)s euros", 1 if n == 1 else 2) % {"n": plain(n) if n == int(n) else n}
 
 
@@ -71,7 +68,7 @@ def work(n, counted_in) -> str:
     text = {
         "job": ngettext("%(n)s job", "%(n)s jobs", k),
         "hour": ngettext("%(n)s hour of work", "%(n)s hours of work", k),
-        "session": ngettext("%(n)s session", "%(n)s sessions", k),
+        "session": ngettext("%(n)s date", "%(n)s dates", k),
         "batch": ngettext("%(n)s time", "%(n)s times", k),
     }.get(counted_in, "%(n)s")
     return text % {"n": plain(n)}
@@ -88,6 +85,6 @@ def how_often(row) -> str:
     return {
         "job": _("once per job"),
         "hour": _("for each hour"),
-        "session": _("for each session"),
-        "batch": _("for each batch"),
+        "session": _("for each date"),
+        "batch": _("for each go"),
     }[row.counted_in]

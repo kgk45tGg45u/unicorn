@@ -13,6 +13,7 @@ from django.utils.translation import gettext as _
 from apps.catalogue import services as catalogue
 from apps.core import audit
 from apps.core.money import cur
+from apps.core.words import plain
 from apps.units import services as unit_services
 
 from .models import (
@@ -51,11 +52,11 @@ def join_waiting_list(member, item, quantity=1) -> WaitingListEntry:
     try:
         quantity = Decimal(str(quantity))
     except (InvalidOperation, ValueError, TypeError):
-        raise MarketError(_("Please enter how many you want.")) from None
+        raise MarketError(_("Please say how many you want.")) from None
     if quantity <= 0:
-        raise MarketError(_("Please enter how many you want."))
+        raise MarketError(_("Please say how many you want."))
     if not can_buy(member):
-        raise MarketError(_("Only members can join a waiting list. Please finish joining first."))
+        raise MarketError(_("Only members can wait for something here. You can do it as soon as you are one."))
     if item.status == "retired":
         raise MarketError(_("Nobody will make this any more."))
     if deliverable(item):
@@ -182,17 +183,20 @@ def run_demand_signals(month: date | None = None):
             if flag == "wanted":
                 _council_notify(
                     offer.unit,
-                    _("Members want more %(item)s") % {"item": offer.item.name},
-                    _("Members want more than you make: consider a larger batch or weekly plan.")
+                    _("People want more %(item)s") % {"item": offer.item.name},
+                    _("People want more than you make. Perhaps you can make more in one go, or more often.")
                     + " "
-                    + _("(%(item)s: %(demand)s wanted, %(supply)s made.)")
-                    % {"item": offer.item.name, "demand": demand.normalize(), "supply": supply.normalize()},
+                    + _("%(item)s: %(demand)s wanted, %(supply)s made.")
+                    % {"item": offer.item.name, "demand": plain(demand), "supply": plain(supply)},
                 )
             else:
                 _council_notify(
                     offer.unit,
-                    _("Consider making less %(item)s ahead") % {"item": offer.item.name},
-                    _("Consider making less ahead: members ordered less than you made two months in a row."),
+                    _("Perhaps you make too much %(item)s") % {"item": offer.item.name},
+                    _(
+                        "For two months people ordered less than you made. Perhaps you make fewer without an "
+                        "order. You decide."
+                    ),
                 )
     return count
 
@@ -328,8 +332,8 @@ def on_offer_published(offer, member):
             entry.save(update_fields=["fulfilled_at"])
             unit_services._notify(
                 entry.member,
-                _("%(item)s is available now") % {"item": item.name},
-                _("%(unit)s now makes %(item)s. You can order it in the market.")
+                _("%(item)s: now you can get it") % {"item": item.name},
+                _("%(unit)s makes %(item)s now. You can order it in the market.")
                 % {"unit": offer.unit.name, "item": item.name},
             )
     if was_wanted:

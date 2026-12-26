@@ -33,7 +33,9 @@ def test_above_the_cap_orders_move_to_next_month_and_the_unit_is_told(shop):
         _plan("0.1")  # the cap share of a tenth of an hour is less than one loaf
         line = shop.order(1).lines.get()
         assert line.due_date == date(2026, 7, 1)
-        assert Notification.objects.filter(member=shop.baker, text__icontains="cap on outside sales").exists()
+        assert Notification.objects.filter(
+            member=shop.baker, text__icontains="as the plan for the year allows"
+        ).exists()
 
 
 def test_no_plan_means_no_cap(shop):

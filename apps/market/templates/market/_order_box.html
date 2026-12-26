@@ -1,59 +1,28 @@
-{% load i18n %}
-<section aria-labelledby="order-title" class="my-4 p-3 border rounded">
-  {% if job %}
-    {% include "market/_job_box.html" %}
-  {% elif offer.is_service %}
-    <h2 class="h5" id="order-title">{% translate "Book a session" %}</h2>
-    {% if not orderable %}<p class="text-muted">{% translate "This offer is not available now." %}</p>
-    {% elif slots %}
-      <ul class="list-unstyled mb-0">
-        {% for slot in slots %}
-          <li class="d-flex flex-wrap gap-2 align-items-center mb-2">
-            <span>{{ slot.starts_at|date:"D j M, H:i" }} · {% blocktranslate count n=slot.capacity_left %}{{ n }} place left{% plural %}{{ n }} places left{% endblocktranslate %}</span>
-            {% if can_buy %}
-              <form method="post" action="{% url 'market:book' slot.pk %}">{% csrf_token %}<button class="btn btn-sm btn-primary" type="submit">{% translate "Book" %}</button></form>
-            {% endif %}
-          </li>
-        {% endfor %}
-      </ul>
-    {% else %}
-      <p class="text-muted mb-0">{% translate "There are no open sessions in the next 4 weeks." %}</p>
-    {% endif %}
-  {% else %}
-    <h2 class="h5" id="order-title">{% translate "Order" %}</h2>
-    {% if not orderable %}<p class="text-muted mb-0">{% translate "This offer is not available now." %}</p>
-    {% else %}
-      <p>{% blocktranslate with d=expected|date:"j M Y" %}It will be ready around {{ d }}. The unit makes it after you order, so you can cancel for free until it starts.{% endblocktranslate %}</p>
-      {% if can_buy %}
-        <form method="post" action="{% url 'market:order' offer.pk %}" class="row g-2 align-items-end">{% csrf_token %}
-          <div class="col-6 col-md-3">
-            <label class="form-label" for="quantity">{% translate "How many?" %}</label>
-            <input class="form-control" id="quantity" name="quantity" inputmode="decimal" value="1" required>
-          </div>
-          <div class="col-6 col-md-3">
-            <label class="form-label" for="repeat">{% translate "Repeat" %}</label>
-            <select class="form-select" id="repeat" name="repeat">
-              <option value="">{% translate "Just once" %}</option>
-              <option value="week">{% translate "Every week" %}</option>
-              <option value="month">{% translate "Every month" %}</option>
-            </select>
-          </div>
-          <div class="col-12 col-md-6">
-            <label class="form-label" for="delivery">{% translate "How do you get it?" %}</label>
-            <select class="form-select" id="delivery" name="delivery">
-              <option value="pickup">{% translate "Pick it up at the unit" %}</option>
-              {% for p in points %}<option value="point:{{ p.pk }}">{% blocktranslate with n=p.name %}Pick up at {{ n }}{% endblocktranslate %}</option>{% endfor %}
-              <option value="deliver">{% translate "Deliver to me" %}</option>
-            </select>
-          </div>
-          <div class="col-6 col-md-3"><label class="form-label" for="postcode">{% translate "Postcode for delivery" %}</label><input class="form-control" id="postcode" name="postcode" value="{{ member_postcode }}"></div>
-          <div class="col-6 col-md-2"><label class="form-label" for="country">{% translate "Country" %}</label><input class="form-control" id="country" name="country" maxlength="2" value="{{ member_country }}"></div>
-          <div class="col-12 small text-muted">{% translate "A courier costs UNIQ, as every service does. A parcel carrier costs you no UNIQ: the trade fund pays it. The unit confirms how it is sent." %}</div>
-          <div class="col-12"><button class="btn btn-primary" type="submit">{% translate "Order" %}</button></div>
-        </form>
-      {% endif %}
-    {% endif %}
-  {% endif %}
-  {% if not member %}<p class="small text-muted mb-0 mt-2"><a href="{% url 'account_login' %}">{% translate "Sign in" %}</a> {% translate "to order or book." %}</p>
-  {% elif not can_buy %}<p class="small text-muted mb-0 mt-2">{% translate "Only members can order or book. Please finish joining first." %}</p>{% endif %}
+{% load i18n ui_tags catalogue_tags %}<section class="order-box" aria-labelledby="order-title" id="order">
+<h2 id="order-title">{% if offer.is_job %}{% if offer.booking_mode == "free_time" %}{% translate "Choose a time" %}{% else %}{% translate "Ask for it" %}{% endif %}{% elif offer.is_service %}{% translate "Choose a date" %}{% else %}{% translate "Order it" %}{% endif %}</h2>
+{% if not orderable %}<p>{% translate "Nobody can order this at the moment." %}</p>
+{% elif works_here %}<p>{% translate "You work here yourself, so you cannot order this." %}</p>
+{% elif not priced %}<p>{% translate "The price is worked out in the next minutes. Then you can order it." %}</p>
+{% else %}
+{% if form %}{% for e in form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ e }}</div>{% endfor %}{% endif %}
+{% if offer.is_job %}{% include "market/_job_box.html" %}
+{% elif offer.is_service %}
+  {% if slots %}<ul class="rows mb-3">{% for slot in slots %}<li class="need"><span><b>{{ slot.starts_at|daytime|capfirst }}</b><span class="line">{% blocktranslate count n=slot.capacity_left %}{{ n }} place is free{% plural %}{{ n }} places are free{% endblocktranslate %}</span></span>
+    {% if can_buy %}<form method="post" action="{% url 'market:book' slot.pk %}">{% csrf_token %}<button class="btn btn-primary" type="submit">{% translate "Take a place" %}<span class="visually-hidden">: {{ slot.starts_at|daytime }}</span></button></form>{% endif %}</li>{% endfor %}</ul>
+  {% if can_buy and not free %}<p class="text-muted reading">{% translate "Your UNIQ are set aside now. They are used when the date is over, and you can cancel until it begins." %}</p>{% endif %}
+  {% else %}<p>{% translate "There is no free date in the next four weeks." %}</p>{% endif %}
+{% else %}
+  <p class="reading">{% blocktranslate with d=expected|day %}It is made for you when you order it, and is ready about {{ d }}. You can cancel until they begin.{% endblocktranslate %}</p>
+  {% if can_buy %}<form method="post" action="{% url 'market:order' offer.pk %}" novalidate>{% csrf_token %}
+    {% ask form.quantity css="short" mode="decimal" unit=offer.item.uom|measure %}
+    {% ask form.delivery needed=True %}
+    {% ask form.postcode css="short" show_if="delivery=deliver" needed=True %}
+    {% ask form.country css="middle" show_if="delivery=deliver" needed=True %}
+    <details class="more"{% if form.repeat.value %} open{% endif %}><summary>{% translate "I want it again and again" %}</summary>{% ask form.repeat quiet=True needed=True %}</details>
+    <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Order it" %}</button></p></form>
+  {% if not free %}<p class="text-muted reading">{% translate "Your UNIQ are set aside now, and used when you have it." %}</p>{% endif %}{% endif %}
+{% endif %}
+{% if not member %}<p><a class="btn btn-primary" href="{% url 'account_login' %}?next={{ request.path|urlencode }}">{% translate "Log in to order" %}</a> <a class="btn btn-link" href="{% url 'account_signup' %}">{% translate "I am new here" %}</a></p>
+{% elif not can_buy %}<p class="reading">{% translate "You can order this as soon as you are a member." %} <a href="{% url 'members:join_next' %}">{% translate "What is still missing?" %}</a></p>{% endif %}
+{% endif %}
 </section>

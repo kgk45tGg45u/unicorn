@@ -1,25 +1,16 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Write a review" %} · Unicorn{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Say how it was" %} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'market:my_orders' %}">{% icon "back" %}{% translate "What I ordered and booked" %}</a>{% endblock %}
 {% block content %}
-<h1>{% translate "Write a review" %}</h1>
-<p class="lead">{{ offer.item.name }} · {{ offer.unit.name }}</p>
-<form method="post" class="col-md-6">{% csrf_token %}
-  <div class="mb-3">
-    <label class="form-label" for="stars">{% translate "Stars" %}</label>
-    <select class="form-select" id="stars" name="stars" required>
-      {% for n in "54321" %}<option value="{{ n }}">{{ n }} ★</option>{% endfor %}
-    </select>
-  </div>
-  <div class="mb-3">
-    <label class="form-label" for="text">{% translate "Your words (optional)" %}</label>
-    <textarea class="form-control" id="text" name="text" rows="4" maxlength="2000"></textarea>
-  </div>
-  <div class="form-check mb-3">
-    <input class="form-check-input" type="checkbox" id="as_thanks" name="as_thanks">
-    <label class="form-check-label" for="as_thanks">{% translate "Also show my words as a thank-you on the unit page" %}</label>
-  </div>
-  <p class="small text-muted">{% translate "A review goes to the unit's council as feedback. It never changes the price, anyone's pay or the order of the list." %}</p>
-  <button class="btn btn-primary" type="submit">{% translate "Send the review" %}</button>
+<h1>{% blocktranslate with what=offer.item.name %}{{ what }}: how was it?{% endblocktranslate %}</h1>
+<p class="text-muted">{{ offer.unit.name }}</p>
+{% for e in form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ e }}</div>{% endfor %}
+<form method="post" novalidate>{% csrf_token %}
+  {% ask form.stars quiet=True %}
+  {% translate "friendly, and on time" as words_example %}{% ask form.text example=words_example %}
+  {% ask form.as_thanks %}
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Send it" %}</button></p>
 </form>
+<p class="text-muted reading">{% translate "This helps the people who work there. It never changes a price or anybody's UNIQ, and nobody gets to the top of the market with it." %}</p>
 {% endblock %}

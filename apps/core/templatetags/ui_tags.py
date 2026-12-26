@@ -1,18 +1,12 @@
 """Small helpers for the pages: pictures, one way to draw a question, times in plain words (P15.T31)."""
 
-from datetime import datetime, timedelta
-from decimal import Decimal, InvalidOperation
-
 from django import template
 from django.templatetags.static import static
 from django.urls import reverse
-from django.utils import timezone
-from django.utils.formats import date_format
 from django.utils.html import format_html
 from django.utils.translation import gettext as _
-from django.utils.translation import ngettext
 
-from apps.core import places
+from apps.core import places, words
 from apps.core.fields import HoursMinutes
 
 register = template.Library()
@@ -182,80 +176,7 @@ def steps(now, total):
     return {"now": now, "total": total, "all": [(i < now, i == now) for i in range(1, total + 1)]}
 
 
-# --- Hours and days in plain words ---
+# --- Hours, days and numbers in plain words (apps/core/words.py) ---
 
-
-NARROW = "\u00a0"  # a space that keeps a number and its word on one line
-
-
-def _parts(minutes):
-    minutes = int(minutes or 0)
-    return minutes // 60, minutes % 60
-
-
-@register.filter
-def hm(minutes):
-    """150 becomes "2 h 30 min", with spaces that never break a line."""
-    try:
-        h, m = _parts(minutes)
-    except (TypeError, ValueError):
-        return minutes
-    if h and m:
-        text = _("%(h)s h %(m)s min") % {"h": h, "m": m}
-    else:
-        text = _("%(h)s h") % {"h": h} if h else _("%(m)s min") % {"m": m}
-    return text.replace(" ", NARROW)
-
-
-@register.filter
-def long_hm(minutes):
-    """150 becomes "2 hours 30 minutes"."""
-    try:
-        h, m = _parts(minutes)
-    except (TypeError, ValueError):
-        return minutes
-    words = []
-    if h or not m:
-        words.append(ngettext("%(n)s hour", "%(n)s hours", h) % {"n": h})
-    if m:
-        words.append(ngettext("%(n)s minute", "%(n)s minutes", m) % {"n": m})
-    return " ".join(words)
-
-
-def _decimal(value):
-    try:
-        return Decimal(str(value))
-    except (InvalidOperation, TypeError, ValueError):
-        return Decimal(0)
-
-
-@register.filter
-def uniq(amount):
-    """An amount without needless zeros: 3.2500 becomes 3.25, 2.0000 becomes 2, 0.1425 becomes 0.14."""
-    value = _decimal(amount)
-    value = value.quantize(Decimal("0.01")) if abs(value) >= Decimal("0.01") or value == 0 else value
-    return format(value.normalize(), "f") if value else "0"
-
-
-@register.filter
-def day(value):
-    """A day as people say it: "today", "tomorrow", "Fri 25 Dec", and with the year when it is another one."""
-    if not value:
-        return ""
-    when = timezone.localtime(value).date() if isinstance(value, datetime) else value
-    today = timezone.localdate()
-    if when == today:
-        return _("today")
-    if when == today + timedelta(days=1):
-        return _("tomorrow")
-    if when == today - timedelta(days=1):
-        return _("yesterday")
-    return date_format(when, "D j M" if when.year == today.year else "D j M Y")
-
-
-@register.filter
-def daytime(value):
-    """ "tomorrow, 10:00"."""
-    if not value:
-        return ""
-    return f"{day(value)}, {timezone.localtime(value):%H:%M}"
+for function in (words.hm, words.long_hm, words.uniq, words.day, words.daytime, words.month):
+    register.filter(function.__name__, function)

@@ -21,7 +21,7 @@ def test_a_weekly_order_creates_a_line_every_week_at_that_days_price(world):
     so = services.create_standing_order(buyer, world.bread, 4, "week")
     assert services.run_standing_orders() == 1
     first = OrderLine.objects.get()
-    assert first.price_uniq == D("0.1425") and first.order.note == "Standing order"
+    assert first.price_uniq == D("0.1425") and first.order.note == "Comes again and again"
     so.refresh_from_db()
     assert so.next_date == date(2026, 6, 17)
     assert services.run_standing_orders() == 0  # safe to run twice
@@ -44,8 +44,8 @@ def test_not_enough_uniq_skips_and_notifies(world):
     assert services.run_standing_orders() == 0
     so.refresh_from_db()
     assert not OrderLine.objects.exists()
-    assert so.next_date == date(2026, 6, 17) and "Not enough UNIQ" in so.last_result and so.status == "active"
-    assert any("was skipped" in m.subject for m in mail.outbox)
+    assert so.next_date == date(2026, 6, 17) and "not have enough UNIQ" in so.last_result and so.status == "active"
+    assert any("This time there is no" in m.subject for m in mail.outbox)
     fund(poor, 10)
     with freeze_time("2026-06-17 08:00:00"):
         assert services.run_standing_orders() == 1

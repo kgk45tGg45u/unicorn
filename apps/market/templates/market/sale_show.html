@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% load i18n market_tags %}
-{% block title %}{% translate "Payment code" %} · Unicorn{% endblock %}
+{% load i18n ui_tags market_tags %}
+{% block title %}{% translate "Scan and pay" %} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'market:sell' %}">{% icon "back" %}{% translate "Sell something else" %}</a>{% endblock %}
 {% block content %}
-<h1>{% translate "Payment code" %}</h1>
-<p class="lead">{% blocktranslate with q=sale.quantity|qty item=sale.offer.item.name a=sale.amount_uniq|floatformat:2 %}{{ q }} × {{ item }}: {{ a }} UNIQ{% endblocktranslate %}</p>
+<h1>{{ sale.quantity|qty }} × {{ sale.offer.item.name }}</h1>
+<p class="price">{{ sale.amount_uniq|uniq }} UNIQ</p>
 {% include "market/_sale_status.html" %}
-<p class="small text-muted">{% translate "The buyer can also open this address:" %} <span class="user-select-all">{{ pay_url }}</span></p>
-<p><a href="{% url 'market:sell' %}">{% translate "Make another sale" %}</a></p>
+<details class="more"><summary>{% translate "They cannot scan it" %}</summary><p class="reading">{% translate "Then they open this address on their phone:" %} <span class="user-select-all">{{ pay_url }}</span></p></details>
 {% endblock %}

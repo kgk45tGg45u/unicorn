@@ -11,7 +11,7 @@ from django.utils.translation import gettext as _
 
 from apps.catalogue import words as amounts
 from apps.core import waiting
-from apps.core.templatetags.ui_tags import day, daytime, hm
+from apps.core.words import day, daytime, hm
 from apps.units import to_enter
 from apps.units.models import HoursEntry
 from apps.units.to_enter import ToEnter

@@ -66,8 +66,8 @@ def test_only_a_courier_worker_marks_it_delivered(world):
     line = ready_line(world, buyer, 1, delivery=DELIVER)
     shipment = Shipment.objects.get(line=line)
     services.confirm_mode(shipment, world.baker)
-    with pytest.raises(services.LogisticsError, match="selling unit"):
+    with pytest.raises(services.LogisticsError, match="who work there"):
         services.mark_sent(shipment, world.miller)
     services.mark_sent(shipment, world.baker)
-    with pytest.raises(services.LogisticsError, match="courier unit"):
+    with pytest.raises(services.LogisticsError, match="who bring it"):
         services.courier_delivered(shipment, world.miller)

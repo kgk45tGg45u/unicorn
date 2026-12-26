@@ -1,14 +1,14 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Withdraw" %} · Unicorn{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Withdraw from your order" %} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'outside:order' order.public_token %}">{% icon "back" %}{% translate "Your order" %}</a>{% endblock %}
 {% block content %}
 <h1>{% translate "Withdraw from your order" %}</h1>
 <div class="alert alert-warning"><strong>{% translate "DRAFT — to be checked by lawyers" %}</strong></div>
 {% if open %}
-<p>{% translate "You may withdraw within 14 days. The seller is told and refunds you." %}</p>
-<form method="post">{% csrf_token %}<button class="btn btn-danger" type="submit">{% translate "I withdraw from this order" %}</button></form>
+<p class="lead reading">{% translate "You can do this within 14 days, and you do not have to say why. The seller gets a message and gives you your money back." %}</p>
+<form method="post">{% csrf_token %}<p class="step-buttons"><button class="btn btn-danger" type="submit">{% translate "I withdraw from this order" %}</button><a href="{% url 'outside:order' order.public_token %}">{% translate "No, I keep it" %}</a></p></form>
 {% else %}
-<p>{% translate "The 14 days to withdraw have ended, or you already withdrew." %}</p>
+<p class="lead reading">{% translate "This is not possible any more: the 14 days are over, or you have withdrawn already." %}</p>
 {% endif %}
-<p><a href="{% url 'outside:order' order.public_token %}">{% translate "Back to my order" %}</a></p>
 {% endblock %}

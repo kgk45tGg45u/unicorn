@@ -80,7 +80,7 @@ def test_hf15_a_red_plan_check_keeps_the_offer_a_draft(monkeypatch):
     red = plan_check.CheckResult([plan_check.CheckPoint("red", "too much")])
     monkeypatch.setattr(plan_check, "check", lambda request: red)
     offer = services.publish_offer(offer, m)
-    assert offer.status == "draft" and "random confirmers" in offer.status_note
+    assert offer.status == "draft" and "Members chosen at random" in offer.status_note
 
 
 def test_hf17_insurance_is_optional_and_shown(client):

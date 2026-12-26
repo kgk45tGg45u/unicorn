@@ -12,6 +12,7 @@ from apps.catalogue import services as catalogue
 from apps.core import audit
 from apps.core.jobs import enqueue
 from apps.core.money import uniq
+from apps.core.words import hm, on_day, plain
 from apps.ledger import services as ledger
 from apps.rules.services import get_param
 from apps.units import services as unit_services
@@ -83,33 +84,33 @@ def place_order(member, offer, quantity, note="", delivery=None) -> OrderLine:
     try:
         quantity = Decimal(str(quantity))
     except (InvalidOperation, ValueError, TypeError):
-        raise MarketError(_("Please enter how many you want.")) from None
+        raise MarketError(_("Please say how many you want.")) from None
     if quantity <= 0 or quantity != quantity.quantize(Decimal("0.0001")):
-        raise MarketError(_("Please enter how many you want."))
+        raise MarketError(_("Please say how many you want."))
     if not can_buy(member):
-        raise MarketError(_("Only members can order. Please finish joining first."))
+        raise MarketError(_("Only members can order. You can do it as soon as you are one."))
     with transaction.atomic():
         offer = type(offer).objects.select_related("item", "unit").get(pk=offer.pk)
         if offer.status != "active" or offer.unit.status not in ("trial", "open"):
-            raise MarketError(_("This offer is not available now."))
+            raise MarketError(_("This is not available at the moment."))
         if offer.is_service:
-            raise MarketError(_("A service is booked, not ordered."))
+            raise MarketError(_("This is help, not a thing. Please ask for it, or choose a date."))
         if offer.values_computed_at is None or offer.value_total <= 0:
-            raise MarketError(_("This offer has no price yet."))
+            raise MarketError(_("The price is worked out in the next minutes. Please try again then."))
         if lights.item_red(offer.item):
             cap = get_param("market.shortage_cap_per_member")
             if _ordered_this_month(member, offer.item) + quantity > cap:
                 raise MarketError(
                     _(
-                        "This item is short at the moment, so each member can order at most %(cap)s a month "
-                        "to share it fairly."
+                        "There is not enough of this at the moment. We are short of it, so each member can "
+                        "order %(cap)s a month at most. Then it is enough for more people."
                     )
                     % {"cap": cap}
                 )
         price = offer.value_total  # HF-3: the engine's value, never set by hand
         total = uniq(price * quantity)
         if total <= 0:
-            raise MarketError(_("This order is too small to price."))
+            raise MarketError(_("This is too little to have a price. Please order a little more."))
         order = Order.objects.create(buyer=member, note=note[:300])
         line = OrderLine.objects.create(
             order=order,
@@ -123,12 +124,12 @@ def place_order(member, offer, quantity, note="", delivery=None) -> OrderLine:
             line.hold = ledger.place_hold(
                 member,
                 total,
-                _("Order of %(qty)s %(item)s from %(unit)s")
-                % {"qty": quantity.normalize(), "item": offer.item.name, "unit": offer.unit.name},
+                _("Ordered: %(qty)s × %(item)s from %(unit)s")
+                % {"qty": plain(quantity), "item": offer.item.name, "unit": offer.unit.name},
                 ref=line,
             )
         except ledger.LedgerError:
-            raise MarketError(_("Not enough UNIQ available")) from None
+            raise MarketError(_("You do not have enough UNIQ for this.")) from None
         line.save(update_fields=["hold"])
         audit.record(member.number, "order.placed", line, offer=offer.pk, total=str(total))
         unit_services.touch(offer.unit)
@@ -181,12 +182,12 @@ def cancel_line(line, member):
         if line.status == OrderLine.CANCELLED:
             return line
         if not _free_cancel_allowed(line):
-            raise MarketError(_("This order is already being made"))
+            raise MarketError(_("This is already being made, so you cannot cancel it any more."))
         _unassign(line)
         line.status = OrderLine.CANCELLED
         line.save(update_fields=["status"])
         if line.hold_id:
-            ledger.release_hold(line.hold, _("Order cancelled by the buyer"))
+            ledger.release_hold(line.hold, _("Cancelled by the person who ordered it"))
         audit.record(member.number, "order.cancelled", line)
         return line
 
@@ -470,12 +471,12 @@ def deliver_service_input(request, member, minutes):
     with transaction.atomic():
         request = _lock_request(request)
         if not request.for_a_service:
-            raise MarketError(_("This input is not work of a service unit."))
+            raise MarketError(_("This is a thing, not work. Press the button when they have it."))
         _need_worker(member, request.supplier_offer.unit)
         if request.status not in ("open", "confirmed"):
-            raise MarketError(_("This input was already handed over or cancelled."))
+            raise MarketError(_("This was handed over already, or nobody needs it any more."))
         if not isinstance(minutes, int) or not 1 <= minutes <= 24 * 60:
-            raise MarketError(_("Please enter the minutes worked."))
+            raise MarketError(_("Please say how long it took."))
         request.status, request.delivered_at = "delivered", timezone.now()
         request.save(update_fields=["status", "delivered_at"])
         try:
@@ -543,9 +544,9 @@ def confirm_input(request, member):
     with transaction.atomic():
         request = _lock_request(request)
         if request.source != "own_free" or request.provided_by_id != member.pk:
-            raise MarketError(_("Only the member who provides this input can confirm it."))
+            raise MarketError(_("Only the person who has this can say that they bring it."))
         if request.status != "open":
-            raise MarketError(_("This input was already answered."))
+            raise MarketError(_("This was answered already."))
         request.status = "confirmed"
         request.save(update_fields=["status"])
         audit.record(member.number, "input.confirmed", request)
@@ -557,10 +558,10 @@ def mark_delivered(request, member):
     with transaction.atomic():
         request = _lock_request(request)
         if request.source != "unicorn" or request.child_production_order_id is None:
-            raise MarketError(_("This input is not made by another unit."))
+            raise MarketError(_("Nobody else makes this for you, so there is nothing to hand over."))
         _need_worker(member, request.supplier_offer.unit)
         if request.status not in ("open", "confirmed"):
-            raise MarketError(_("This input was already handed over or cancelled."))
+            raise MarketError(_("This was handed over already, or nobody needs it any more."))
         request.status = "delivered"
         request.delivered_at = timezone.now()
         request.save(update_fields=["status", "delivered_at"])
@@ -576,7 +577,7 @@ def mark_received(request, member):
         _need_worker(member, request.consumer_unit)
         ready = request.status == "delivered" or (request.source == "own_free" and request.status == "confirmed")
         if not ready:
-            raise MarketError(_("This input has not been handed over yet."))
+            raise MarketError(_("They have not brought it yet."))
         request.status = "received"
         request.received_at = timezone.now()
         request.save(update_fields=["status", "received_at"])
@@ -586,7 +587,7 @@ def mark_received(request, member):
 
 def _need_worker(member, unit):
     if not unit_services.is_worker(member, unit):
-        raise MarketError(_("Only people who work in this unit can do this."))
+        raise MarketError(_("Only people who work there can do this."))
 
 
 def start_production(po, member):
@@ -594,7 +595,7 @@ def start_production(po, member):
         po = ProductionOrder.objects.select_for_update().select_related("offer__unit").get(pk=po.pk)
         _need_worker(member, po.offer.unit)
         if po.status != "open":
-            raise MarketError(_("This batch has already been started."))
+            raise MarketError(_("You have begun with this already."))
         po.status = "started"
         po.started_at = timezone.now()
         po.save(update_fields=["status", "started_at"])
@@ -607,8 +608,8 @@ def _notify_ready(line):
     unit_services._notify(
         line.order.buyer,
         _("Your %(item)s is ready") % {"item": line.offer.item.name},
-        _("%(qty)s %(item)s from %(unit)s is ready. You can collect it now.")
-        % {"qty": line.quantity.normalize(), "item": line.offer.item.name, "unit": line.offer.unit.name},
+        _("%(qty)s × %(item)s from %(unit)s: it is ready, and you can collect it.")
+        % {"qty": plain(line.quantity), "item": line.offer.item.name, "unit": line.offer.unit.name},
     )
 
 
@@ -631,14 +632,14 @@ def complete_production(po, member, quantity_done):
     try:
         quantity_done = Decimal(str(quantity_done))
     except (InvalidOperation, ValueError, TypeError):
-        raise MarketError(_("Please enter how many were made.")) from None
+        raise MarketError(_("Please say how many you made.")) from None
     if quantity_done < 0:
-        raise MarketError(_("Please enter how many were made."))
+        raise MarketError(_("Please say how many you made."))
     with transaction.atomic():
         po = ProductionOrder.objects.select_for_update().select_related("offer__unit").get(pk=po.pk)
         _need_worker(member, po.offer.unit)
         if po.status != "started":
-            raise MarketError(_("Start the batch first."))
+            raise MarketError(_("Please press Start first."))
         left = quantity_done - _input_quantity(po)
         short = []
         for line in po.lines.select_for_update().filter(status=OrderLine.IN_PRODUCTION).order_by("created_at", "id"):
@@ -709,18 +710,23 @@ def set_weekly_plan(member, offer, quantity_per_week, reason):
     try:
         quantity = Decimal(str(quantity_per_week))
     except (InvalidOperation, ValueError, TypeError):
-        raise MarketError(_("Please enter a quantity per week.")) from None
+        raise MarketError(_("Please say how many you make in a week.")) from None
     if quantity <= 0:
-        raise MarketError(_("Please enter a quantity per week."))
+        raise MarketError(_("Please say how many you make in a week."))
     if not (reason or "").strip():
         raise MarketError(_("Please write why."))
     if offer.unit.mode != "continuous":
-        raise MarketError(_("Only a continuous unit has a weekly plan."))
+        raise MarketError(
+            _(
+                "A plan for every week is only for workplaces that make things all the time. You can choose that on "
+                "the page of your workplace."
+            )
+        )
     try:
         return unit_services.open_decision(
             member,
             offer.unit,
-            _("Weekly plan: %(qty)s %(item)s") % {"qty": quantity.normalize(), "item": offer.item.name},
+            _("Every week: %(qty)s × %(item)s") % {"qty": plain(quantity), "item": offer.item.name},
             text=reason.strip(),
             kind="production",
             payload={"weekly_plan": {"offer": offer.pk, "quantity": str(quantity)}},
@@ -755,7 +761,7 @@ STOCK_RESERVING = ("from_stock", "handed_over")  # lines that have claimed a lot
 
 def make_lot(offer, quantity, origin, po=None) -> StockLot:
     if offer.is_service:  # HF-9: a service is gone when its time has passed
-        raise MarketError(_("A service cannot be stored."))
+        raise MarketError(_("Help cannot be kept for later."))
     now = timezone.now()
     days = offer.item.shelf_life_days
     lot = StockLot.objects.create(
@@ -795,7 +801,7 @@ def draw_stock(lot, quantity):
     """A sale takes `quantity` off the shelf. Own-initiative lots then pay out their pending hours."""
     lot = StockLot.objects.select_for_update().get(pk=lot.pk)
     if quantity > lot.quantity_left:
-        raise MarketError(_("There is not enough on the shelf."))
+        raise MarketError(_("There is not enough of it left."))
     lot.quantity_left -= quantity
     if lot.quantity_left <= 0:
         lot.status = "sold_out"
@@ -839,8 +845,8 @@ def pay_pending_sale(lot, units_sold):
             continue
         tx = ledger.post(
             "hours_pay",
-            _("Paid for %(time)s at %(unit)s as the products sold")
-            % {"time": f"{entry.minutes // 60}:{entry.minutes % 60:02d}", "unit": entry.unit.name},
+            _("Your work at %(unit)s: %(time)s, paid when the things were sold")
+            % {"time": hm(entry.minutes), "unit": entry.unit.name},
             [ledger.Leg(ledger.fund2(), -gross), ledger.Leg(account, gross)],
             ref=entry,
             period=period,
@@ -849,7 +855,7 @@ def pay_pending_sale(lot, units_sold):
         if tax:
             ledger.post(
                 "tax",
-                _("Flat tax %(rate)s%%") % {"rate": (period.tax_rate * 100).normalize()},
+                _("Tax, %(rate)s%%") % {"rate": plain(period.tax_rate * 100)},
                 [ledger.Leg(account, -tax), ledger.Leg(ledger.fund2(), tax)],
                 ref=entry,
                 period=period,
@@ -905,12 +911,12 @@ def _new_batch(offer, quantity, member, origin):
     try:
         quantity = Decimal(str(quantity))
     except (InvalidOperation, ValueError, TypeError):
-        raise MarketError(_("Please enter how many you want to make.")) from None
+        raise MarketError(_("Please say how many you want to make.")) from None
     if quantity <= 0:
-        raise MarketError(_("Please enter how many you want to make."))
+        raise MarketError(_("Please say how many you want to make."))
     _need_worker(member, offer.unit)
     if offer.status != "active" or offer.is_service:
-        raise MarketError(_("Only an active product can be made for the shelf."))
+        raise MarketError(_("You can only make things ahead that are in the market already."))
     po = ProductionOrder.objects.create(
         offer=offer,
         quantity=quantity,
@@ -932,10 +938,11 @@ def start_advance(offer, quantity, member, estimate=None) -> ProductionOrder:
         if Decimal(str(quantity)) > left:
             raise MarketError(
                 _(
-                    "That is more than the %(share)s of expected orders a unit may make ahead. "
-                    "You can still make up to %(left)s ahead this month, or make more on your own initiative."
+                    "That is more than you can make ahead this month: %(left)s at most, which is %(share)s "
+                    "of what people usually order. You can still make more, but then your hours are only "
+                    "paid when the things are sold."
                 )
-                % {"share": f"{offer.advance_share:.0%}", "left": left.normalize()}
+                % {"share": f"{offer.advance_share:.0%}", "left": plain(left)}
             )
         return _new_batch(offer, quantity, member, "advance")
 
@@ -975,22 +982,28 @@ def write_off_lots(now=None):
 def _notify_written_off(lot, left):
     if lot.origin == "own_initiative":
         body = _(
-            "%(qty)s %(item)s from your own initiative were not sold and are written off. "
-            "The hours still waiting for these sales stay unpaid."
+            "Nobody bought %(qty)s × %(item)s that you made without an order. They do not count any more, "
+            "and the hours for them are not paid."
         )
     else:
-        body = _("%(qty)s %(item)s were not sold and are written off. Their hours are taken back through the flat tax.")
+        body = _(
+            "Nobody bought %(qty)s × %(item)s that were made ahead. They do not count any more. All of us pay "
+            "the hours for them together, through the tax."
+        )
     for w in unit_services.workers(lot.offer.unit):
         unit_services._notify(
             w.member,
-            _("Unsold %(item)s written off") % {"item": lot.offer.item.name},
-            body % {"qty": left.normalize(), "item": lot.offer.item.name},
+            _("%(item)s that nobody bought") % {"item": lot.offer.item.name},
+            body % {"qty": plain(left), "item": lot.offer.item.name},
         )
 
 
 # --- Handing over and paying (docs/06 section 5, items 4 and 5) ---
 
-DISPUTE_REASONS = {"not_received": _("Not received"), "damaged": _("Damaged")}  # a booking: "Not performed"
+DISPUTE_REASONS = {
+    "not_received": _("I did not get it"),
+    "damaged": _("It is broken or spoiled"),
+}  # a booking: "Not performed"
 
 
 def hand_over(line, worker):
@@ -999,10 +1012,10 @@ def hand_over(line, worker):
         line = _lock_line(line)
         _need_worker(worker, line.offer.unit)
         if line.status not in (OrderLine.READY, OrderLine.FROM_STOCK):
-            raise MarketError(_("This order is not ready to be handed over."))
+            raise MarketError(_("This is not ready yet."))
         shipment = getattr(line, "shipment", None)
         if shipment is not None and shipment.mode != "pickup":
-            raise MarketError(_("This order is sent or goes to a pickup point. Please use its shipping steps."))
+            raise MarketError(_("This one is sent, or goes to a pickup point. Please use the buttons next to it."))
         return mark_arrived(line, worker.number)
 
 
@@ -1024,14 +1037,15 @@ def mark_arrived(line, actor_ref, auto_confirm=True):
         )
         unit_services._notify(
             line.order.buyer,
-            _("Please confirm you received your %(item)s") % {"item": line.offer.item.name},
+            _("Do you have your %(item)s?") % {"item": line.offer.item.name},
             _(
-                "%(unit)s says it handed over %(qty)s %(item)s to you. Please confirm that you got it. "
-                "If you do not answer within %(hours)s hours, it counts as received."
+                "%(unit)s says that you have your %(qty)s × %(item)s now. Is that right? Please say yes or "
+                "no under “What I ordered and booked”. If you do not answer within %(hours)s hours, it "
+                "counts as yes."
             )
             % {
                 "unit": line.offer.unit.name,
-                "qty": line.quantity.normalize(),
+                "qty": plain(line.quantity),
                 "item": line.offer.item.name,
                 "hours": hours,
             },
@@ -1043,8 +1057,8 @@ def _deliver(line, actor_ref):
     """The held UNIQ go to Fund 1, and a line served from the shelf draws its stock. Caller holds the lock."""
     ledger.capture_hold(
         line.hold,
-        _("Bought %(qty)s %(item)s from %(unit)s")
-        % {"qty": line.quantity.normalize(), "item": line.offer.item.name, "unit": line.offer.unit.name},
+        _("%(qty)s × %(item)s from %(unit)s")
+        % {"qty": plain(line.quantity), "item": line.offer.item.name, "unit": line.offer.unit.name},
     )
     if line.stock_lot_id:
         draw_stock(line.stock_lot, line.quantity)
@@ -1066,7 +1080,7 @@ def confirm_received(line, buyer):
         if line.status == OrderLine.DELIVERED:
             return line
         if line.status not in (OrderLine.READY, OrderLine.FROM_STOCK, OrderLine.HANDED_OVER):
-            raise MarketError(_("This order is not ready yet."))
+            raise MarketError(_("This is not ready yet."))
         return _deliver(line, buyer.number)
 
 
@@ -1101,8 +1115,8 @@ def refuse(line, buyer):
             return cancel_line(line, buyer)  # nothing was made for this order alone: it can simply be cancelled
         ledger.capture_hold(
             line.hold,
-            _("Refused after production started: %(qty)s %(item)s from %(unit)s")
-            % {"qty": line.quantity.normalize(), "item": line.offer.item.name, "unit": line.offer.unit.name},
+            _("Not wanted any more, but made already: %(qty)s × %(item)s from %(unit)s")
+            % {"qty": plain(line.quantity), "item": line.offer.item.name, "unit": line.offer.unit.name},
         )
         line.status = OrderLine.REFUSED
         line.save(update_fields=["status"])
@@ -1110,12 +1124,12 @@ def refuse(line, buyer):
         audit.record(buyer.number, "order.refused", line, total=str(line.total_uniq))
         unit_services._notify(
             buyer,
-            _("You refused your %(item)s") % {"item": line.offer.item.name},
+            _("You do not want your %(item)s any more") % {"item": line.offer.item.name},
             _(
-                "The batch had already been started when you refused, so the order was binding and the %(total)s UNIQ "
-                "were charged. The %(item)s goes on the unit's shelf for other members to buy."
+                "It was being made for you already, so the %(total)s UNIQ are used. The %(item)s stays "
+                "there, and other members can buy it."
             )
-            % {"total": line.total_uniq.normalize(), "item": line.offer.item.name},
+            % {"total": plain(line.total_uniq), "item": line.offer.item.name},
         )
         return line
 
@@ -1129,7 +1143,7 @@ def dispute(line, buyer, reason, text=""):
         if line.order.buyer_id != buyer.pk:
             raise MarketError(_("This is not your order."))
         if line.status not in (OrderLine.READY, OrderLine.FROM_STOCK, OrderLine.HANDED_OVER):
-            raise MarketError(_("There is nothing to report about this order now."))
+            raise MarketError(_("There is nothing to report about this now."))
         line.disputed_at = timezone.now()
         line.dispute_text = f"{reason}: {text}".strip()[:300]
         line.save(update_fields=["disputed_at", "dispute_text"])
@@ -1154,10 +1168,6 @@ def _local(moment):
     return moment.astimezone(BERLIN)
 
 
-def _day(moment) -> str:
-    return f"{_local(moment):%Y-%m-%d}"
-
-
 def _week_start(moment):
     local = _local(moment)
     return (local - timedelta(days=local.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
@@ -1169,17 +1179,22 @@ def create_slot(provider, offer, starts_at) -> ServiceSlot:
         offer = type(offer).objects.select_related("item", "unit").get(pk=offer.pk)
         _need_worker(provider, offer.unit)
         if not offer.is_service or offer.status != "active":
-            raise MarketError(_("Sessions can only be offered for an active service."))
+            raise MarketError(_("You can only enter dates for something that is in the market."))
         if offer.is_job:
-            raise MarketError(_("This service is booked as jobs by the hour, not as sessions."))
+            raise MarketError(
+                _(
+                    "People ask you for this by the hour, so it has no dates. You can change that where you change "
+                    "your offer."
+                )
+            )
         if starts_at <= timezone.now():
-            raise MarketError(_("A session must be in the future."))
+            raise MarketError(_("Please choose a time that is still to come."))
         ends_at = starts_at + timedelta(minutes=offer.duration_minutes)
         busy = ServiceSlot.objects.filter(
             provider=provider, status__in=["open", "full"], starts_at__lt=ends_at, ends_at__gt=starts_at
         )
         if busy.exists():
-            raise MarketError(_("You already offer another session at this time."))
+            raise MarketError(_("You have entered another date at this time already."))
         if offer.max_per_week:
             monday = _week_start(starts_at)
             this_week = ServiceSlot.objects.filter(
@@ -1187,7 +1202,13 @@ def create_slot(provider, offer, starts_at) -> ServiceSlot:
             ).filter(starts_at__lt=monday + timedelta(days=7))
             count = this_week.count()
             if count >= offer.max_per_week:
-                raise MarketError(_("This service is offered at most %(n)s times a week.") % {"n": offer.max_per_week})
+                raise MarketError(
+                    _(
+                        "You said that you do this at most %(n)s times a week. You can change that where you change "
+                        "your offer."
+                    )
+                    % {"n": offer.max_per_week}
+                )
         slot = ServiceSlot.objects.create(
             offer=offer, provider=provider, starts_at=starts_at, ends_at=ends_at, capacity_left=offer.capacity
         )
@@ -1209,32 +1230,32 @@ def book(customer, slot) -> Booking:
     """Book a seat. The price is held, unless the unit is a social one, whose services are free."""
     _need_pay_rule()
     if not can_buy(customer):
-        raise MarketError(_("Only members can book. Please finish joining first."))
+        raise MarketError(_("Only members can book. You can do it as soon as you are one."))
     with transaction.atomic():
         slot = ServiceSlot.objects.select_for_update().select_related("offer__item", "offer__unit").get(pk=slot.pk)
         offer = slot.offer
         if slot.status != "open" or slot.starts_at <= timezone.now() or offer.status != "active":
-            raise MarketError(_("This session cannot be booked any more."))
+            raise MarketError(_("This date cannot be booked any more."))
         if offer.unit.status not in ("trial", "open"):
-            raise MarketError(_("This offer is not available now."))
+            raise MarketError(_("This is not available at the moment."))
         if slot.provider_id == customer.pk:
-            raise MarketError(_("You cannot book your own session."))
+            raise MarketError(_("This is your own date, so you cannot book it."))
         if slot.bookings.filter(customer=customer).exclude(status="cancelled").exists():
-            raise MarketError(_("You have already booked this session."))
+            raise MarketError(_("You have booked this date already."))
         if offer.values_computed_at is None:
-            raise MarketError(_("This offer has no price yet."))
+            raise MarketError(_("The price is worked out in the next minutes. Please try again then."))
         booking = Booking.objects.create(slot=slot, customer=customer, price_uniq=offer.value_total)
         if offer.unit.kind != "social" and offer.value_total > 0:
             try:
                 booking.hold = ledger.place_hold(
                     customer,
                     offer.value_total,
-                    _("Booking of %(item)s with %(unit)s on %(date)s")
-                    % {"item": offer.item.name, "unit": offer.unit.name, "date": _day(slot.starts_at)},
+                    _("Booked: %(item)s with %(unit)s, %(date)s")
+                    % {"item": offer.item.name, "unit": offer.unit.name, "date": on_day(slot.starts_at)},
                     ref=booking,
                 )
             except ledger.LedgerError:
-                raise MarketError(_("Not enough UNIQ available")) from None
+                raise MarketError(_("You do not have enough UNIQ for this.")) from None
             booking.save(update_fields=["hold"])
         slot.capacity_left -= 1
         if slot.capacity_left == 0:
@@ -1269,12 +1290,12 @@ def cancel_booking(booking, customer):
         if booking.customer_id != customer.pk:
             raise MarketError(_("This is not your booking."))
         if booking.status != "booked" or booking.slot.starts_at <= timezone.now():
-            raise MarketError(_("This booking can no longer be cancelled."))
+            raise MarketError(_("You cannot cancel this any more."))
         booking.status = "cancelled"
         booking.save(update_fields=["status"])
         _give_seat_back(booking)
         if booking.hold_id:
-            ledger.release_hold(booking.hold, _("Booking cancelled by the customer"))
+            ledger.release_hold(booking.hold, _("Cancelled by the person who booked it"))
         if not booking.slot.bookings.filter(status="booked").exists():
             give_back_service_inputs(slot=booking.slot)
         audit.record(customer.number, "booking.cancelled", booking)
@@ -1287,7 +1308,7 @@ def cancel_slot(slot, provider):
         slot = ServiceSlot.objects.select_for_update().select_related("offer__unit").get(pk=slot.pk)
         _need_worker(provider, slot.offer.unit)
         if slot.status not in ("open", "full") or slot.starts_at <= timezone.now():
-            raise MarketError(_("This session can no longer be cancelled."))
+            raise MarketError(_("This date cannot be cancelled any more."))
         slot.status = "cancelled"
         slot.save(update_fields=["status"])
         give_back_service_inputs(slot=slot)
@@ -1295,12 +1316,12 @@ def cancel_slot(slot, provider):
             booking.status = "cancelled"
             booking.save(update_fields=["status"])
             if booking.hold_id:
-                ledger.release_hold(booking.hold, _("The provider cancelled the session"))
+                ledger.release_hold(booking.hold, _("The date was cancelled"))
             unit_services._notify(
                 booking.customer,
-                _("Your session was cancelled"),
-                _("%(unit)s cancelled the %(item)s on %(date)s. Your UNIQ are free again.")
-                % {"unit": slot.offer.unit.name, "item": slot.offer.item.name, "date": _day(slot.starts_at)},
+                _("Your date was cancelled"),
+                _("%(item)s on %(date)s does not take place: %(unit)s had to cancel it. You have your UNIQ back.")
+                % {"unit": slot.offer.unit.name, "item": slot.offer.item.name, "date": on_day(slot.starts_at)},
             )
         audit.record(provider.number, "slot.cancelled", slot)
         return slot
@@ -1313,9 +1334,9 @@ def mark_performed(slot, provider):
         slot = ServiceSlot.objects.select_for_update().select_related("offer__unit", "offer__item").get(pk=slot.pk)
         _need_worker(provider, slot.offer.unit)
         if slot.status not in ("open", "full"):
-            raise MarketError(_("This session is already closed."))
+            raise MarketError(_("This was answered already."))
         if slot.starts_at > timezone.now():
-            raise MarketError(_("This session has not happened yet."))
+            raise MarketError(_("This is still to come."))
         now = timezone.now()
         hours = get_param("economy.services.customer_confirm_hours")
         for booking in slot.bookings.select_for_update().select_related("customer").filter(status="booked"):
@@ -1330,15 +1351,16 @@ def mark_performed(slot, provider):
             )
             unit_services._notify(
                 booking.customer,
-                _("Please confirm your %(item)s") % {"item": slot.offer.item.name},
+                _("%(item)s: did it take place?") % {"item": slot.offer.item.name},
                 _(
-                    "%(unit)s says it performed the %(item)s on %(date)s. Please confirm that it took place. "
-                    "If you do not answer within %(hours)s hours, it counts as confirmed."
+                    "%(unit)s says that %(item)s took place on %(date)s. Is that right? Please say yes or no "
+                    "under “What I ordered and booked”. If you do not answer within %(hours)s hours, it "
+                    "counts as yes."
                 )
                 % {
                     "unit": slot.offer.unit.name,
                     "item": slot.offer.item.name,
-                    "date": _day(slot.starts_at),
+                    "date": on_day(slot.starts_at),
                     "hours": hours,
                 },
             )
@@ -1359,11 +1381,11 @@ def mark_no_show(booking, provider):
         slot = booking.slot
         _need_worker(provider, slot.offer.unit)
         if booking.status not in ("booked", "performed") or slot.starts_at > timezone.now():
-            raise MarketError(_("This booking cannot be marked as a no-show."))
+            raise MarketError(_("This cannot be said about this date now."))
         booking.status = "no_show"
         booking.save(update_fields=["status"])
         if booking.hold_id:
-            ledger.release_hold(booking.hold, _("The customer did not come"))
+            ledger.release_hold(booking.hold, _("Not used: the person did not come"))
         audit.record(provider.number, "booking.no_show", booking)
         if get_param("economy.services.no_show_paid"):
             _ensure_slot_hours(slot)
@@ -1411,8 +1433,7 @@ def _finish_confirmation(booking, actor_ref):
     if booking.hold_id:
         ledger.capture_hold(
             booking.hold,
-            _("Booked %(item)s with %(unit)s")
-            % {"item": booking.slot.offer.item.name, "unit": booking.slot.offer.unit.name},
+            _("%(item)s with %(unit)s") % {"item": booking.slot.offer.item.name, "unit": booking.slot.offer.unit.name},
         )
     booking.status = "confirmed"
     booking.confirmed_at = timezone.now()
@@ -1432,7 +1453,7 @@ def confirm_performed(booking, customer):
         if booking.status == "confirmed":
             return booking
         if booking.status not in ("performed", "disputed"):
-            raise MarketError(_("This session has not been marked as performed yet."))
+            raise MarketError(_("Nobody has said yet that it took place."))
         return _finish_confirmation(booking, customer.number)
 
 
@@ -1456,7 +1477,7 @@ def dispute_booking(booking, customer, text=""):
         if booking.customer_id != customer.pk:
             raise MarketError(_("This is not your booking."))
         if booking.status != "performed":
-            raise MarketError(_("There is nothing to report about this booking now."))
+            raise MarketError(_("There is nothing to report about this now."))
         booking.status = "disputed"
         booking.dispute_text = text.strip()[:300]
         booking.save(update_fields=["status", "dispute_text"])
@@ -1464,7 +1485,13 @@ def dispute_booking(booking, customer, text=""):
         from apps.tickets import briefs
 
         offer = booking.slot.offer
-        briefs.dispute(customer, _("Not performed"), offer.item.name, offer.unit, {"booking": booking.pk, "text": text})
+        briefs.dispute(
+            customer,
+            _("It did not take place as it should"),
+            offer.item.name,
+            offer.unit,
+            {"booking": booking.pk, "text": text},
+        )
         return booking
 
 
@@ -1486,16 +1513,16 @@ def create_standing_order(member, offer, quantity, every, first_date=None) -> St
     try:
         quantity = Decimal(str(quantity))
     except (InvalidOperation, ValueError, TypeError):
-        raise MarketError(_("Please enter how many you want.")) from None
+        raise MarketError(_("Please say how many you want.")) from None
     if quantity <= 0 or every not in dict(StandingOrder.EVERY):
-        raise MarketError(_("Please enter how many you want, and how often."))
+        raise MarketError(_("Please say how many you want, and how often."))
     if not can_buy(member):
-        raise MarketError(_("Only members can order. Please finish joining first."))
+        raise MarketError(_("Only members can order. You can do it as soon as you are one."))
     if offer.status != "active" or offer.is_service:
-        raise MarketError(_("This offer is not available now."))
+        raise MarketError(_("This is not available at the moment."))
     first_date = first_date or today()
     if first_date < today():
-        raise MarketError(_("The first delivery cannot be in the past."))
+        raise MarketError(_("Please choose a first day that is still to come."))
     with transaction.atomic():
         so = StandingOrder.objects.create(
             member=member, offer=offer, quantity=quantity, every=every, next_date=first_date
@@ -1507,7 +1534,7 @@ def create_standing_order(member, offer, quantity, every, first_date=None) -> St
 def _own_standing_order(so, member):
     so = StandingOrder.objects.select_for_update().get(pk=so.pk)
     if so.member_id != member.pk:
-        raise MarketError(_("This is not your standing order."))
+        raise MarketError(_("This is not your order."))
     return so
 
 
@@ -1515,7 +1542,7 @@ def pause_standing_order(so, member):
     with transaction.atomic():
         so = _own_standing_order(so, member)
         if so.status != "active":
-            raise MarketError(_("This standing order is not running."))
+            raise MarketError(_("This is stopped already."))
         so.status = "paused"
         so.save(update_fields=["status"])
         audit.record(member.number, "standing_order.paused", so)
@@ -1526,7 +1553,7 @@ def resume_standing_order(so, member):
     with transaction.atomic():
         so = _own_standing_order(so, member)
         if so.status != "paused":
-            raise MarketError(_("This standing order is not paused."))
+            raise MarketError(_("This is running already."))
         so.status = "active"
         while so.next_date < today():
             so.next_date = _next_standing_date(so.next_date, so.every)
@@ -1563,17 +1590,17 @@ def run_standing_orders(day=None):
                 continue
             try:
                 with transaction.atomic():
-                    place_order(so.member, so.offer, so.quantity, note=_("Standing order"))
-                so.last_result = _("Ordered on %(date)s") % {"date": day.isoformat()}
+                    place_order(so.member, so.offer, so.quantity, note=_("Comes again and again"))
+                so.last_result = _("Ordered on %(date)s") % {"date": on_day(day)}
                 count += 1
             except MarketError as e:
-                so.last_result = _("Skipped on %(date)s: %(why)s") % {"date": day.isoformat(), "why": e}
+                so.last_result = _("Left out on %(date)s: %(why)s") % {"date": on_day(day), "why": e}
                 audit.record(so.member.number, "standing_order.skipped", so, why=str(e))
                 unit_services._notify(
                     so.member,
-                    _("Your standing order for %(item)s was skipped") % {"item": so.offer.item.name},
-                    _("This time your standing order could not be placed: %(why)s. The next one is on %(date)s.")
-                    % {"why": e, "date": _next_standing_date(so.next_date, so.every).isoformat()},
+                    _("This time there is no %(item)s for you") % {"item": so.offer.item.name},
+                    _("We could not order it for you this time. %(why)s The next time is on %(date)s.")
+                    % {"why": e, "date": on_day(_next_standing_date(so.next_date, so.every))},
                 )
             while so.next_date <= day:
                 so.next_date = _next_standing_date(so.next_date, so.every)
@@ -1602,21 +1629,21 @@ def create_sale(seller, offer, quantity) -> Sale:
     try:
         quantity = Decimal(str(quantity))
     except (InvalidOperation, ValueError, TypeError):
-        raise MarketError(_("Please enter how many.")) from None
+        raise MarketError(_("Please say how many.")) from None
     if quantity <= 0:
-        raise MarketError(_("Please enter how many."))
+        raise MarketError(_("Please say how many."))
     with transaction.atomic():
         offer = type(offer).objects.select_related("item", "unit").get(pk=offer.pk)
         _need_worker(seller, offer.unit)
         if offer.status != "active":
-            raise MarketError(_("This offer is not available now."))
+            raise MarketError(_("This is not available at the moment."))
         # OWNER-CHECK: selling a service in person (how are the provider's hours recorded?) is not built; products only.
         if offer.is_service:
-            raise MarketError(_("Services are booked in the market. In-person payment is for products on the shelf."))
+            raise MarketError(_("This is only for things that are there already. Help is ordered in the market."))
         if offer.values_computed_at is None or offer.value_total <= 0:
-            raise MarketError(_("This offer has no price yet."))
+            raise MarketError(_("The price is worked out in the next minutes. Please try again then."))
         if _lot_for(offer, quantity) is None:
-            raise MarketError(_("There is not enough of this on the shelf."))
+            raise MarketError(_("There are not enough of these left."))
         sale = Sale.objects.create(
             offer=offer,
             quantity=quantity,
@@ -1645,7 +1672,7 @@ def needs_recent_sign_in(sale) -> bool:
 def pay_sale(code, buyer) -> Sale:
     """The buyer confirms: the UNIQ go straight to Fund 1 and the shelf is drawn. Works once per code."""
     if not can_buy(buyer):
-        raise MarketError(_("Only members can pay. Please finish joining first."))
+        raise MarketError(_("Only members can pay with UNIQ. You can do it as soon as you are one."))
     with transaction.atomic():
         sale = (
             Sale.objects.select_for_update()
@@ -1654,24 +1681,24 @@ def pay_sale(code, buyer) -> Sale:
             .first()
         )
         if sale is None:
-            raise MarketError(_("This payment code does not exist."))
+            raise MarketError(_("This picture does not exist. Please scan it again."))
         if sale.status == "paid":
-            raise MarketError(_("This sale has already been paid."))
+            raise MarketError(_("This is paid already."))
         if sale.status == "expired" or sale.expires_at <= timezone.now():
             if sale.status == "open":
                 sale.status = "expired"
                 sale.save(update_fields=["status"])
-            raise MarketError(_("This payment code has expired. Please ask the seller for a new one."))
+            raise MarketError(_("This picture does not work any more. Please ask the seller for a new one."))
         if sale.seller_id == buyer.pk:
-            raise MarketError(_("You cannot pay your own sale."))
+            raise MarketError(_("This is your own sale. The buyer has to pay it."))
         lot = _lot_for(sale.offer, sale.quantity)
         if lot is None:
-            raise MarketError(_("There is not enough of this on the shelf any more."))
+            raise MarketError(_("There are not enough of these any more."))
         try:
             ledger.post(
                 "purchase",
-                _("Bought %(qty)s %(item)s from %(unit)s in person")
-                % {"qty": sale.quantity.normalize(), "item": sale.offer.item.name, "unit": sale.offer.unit.name},
+                _("%(qty)s × %(item)s from %(unit)s, paid on the spot")
+                % {"qty": plain(sale.quantity), "item": sale.offer.item.name, "unit": sale.offer.unit.name},
                 [
                     ledger.Leg(ledger.member_account(buyer), -sale.amount_uniq),
                     ledger.Leg(ledger.fund1(), sale.amount_uniq),
@@ -1680,7 +1707,7 @@ def pay_sale(code, buyer) -> Sale:
                 actor_ref=buyer.number,
             )
         except ledger.LedgerError:
-            raise MarketError(_("Not enough UNIQ available")) from None
+            raise MarketError(_("You do not have enough UNIQ for this.")) from None
         draw_stock(lot, sale.quantity)
         sale.status = "paid"
         sale.buyer = buyer
@@ -1704,13 +1731,13 @@ def write_review(member, *, order_line=None, booking=None, job=None, stars, text
     from apps.core.hooks import RECOGNITION_HOOK
 
     if sum(x is not None for x in (order_line, booking, job)) != 1:
-        raise MarketError(_("Please choose one order or one booking to review."))
+        raise MarketError(_("Please choose one thing that you want to say something about."))
     try:
         stars = int(stars)
     except (TypeError, ValueError):
         stars = 0
     if not 1 <= stars <= 5:
-        raise MarketError(_("Please give between 1 and 5 stars."))
+        raise MarketError(_("Please choose between 1 and 5 stars."))
     with transaction.atomic():
         if order_line is not None:
             thing = OrderLine.objects.select_related("order", "offer").get(pk=order_line.pk)
@@ -1725,11 +1752,11 @@ def write_review(member, *, order_line=None, booking=None, job=None, stars, text
             thing = Booking.objects.select_related("slot__offer").get(pk=booking.pk)
             owner_id, done, offer, key = thing.customer_id, thing.status == "confirmed", thing.slot.offer, "booking"
         if owner_id != member.pk:
-            raise MarketError(_("You can only review what you bought yourself."))
+            raise MarketError(_("You can only say something about what you ordered yourself."))
         if not done:
-            raise MarketError(_("You can review it once you have received it."))
+            raise MarketError(_("You can say how it was as soon as you have it."))
         if Review.objects.filter(**{key: thing}).exists():
-            raise MarketError(_("You have already reviewed this."))
+            raise MarketError(_("You have said already how it was."))
         review = Review.objects.create(
             offer=offer,
             order_line=thing if key == "order_line" else None,
@@ -1761,7 +1788,7 @@ def latest_reviews(offer, limit=10):
 def reviews_for_council(member, unit):
     """Every review of a unit's offers, for its council. Others see the latest 10 on each offer page."""
     if not unit_services.is_council_member(member, unit):
-        raise MarketError(_("Only the unit's council can read all its reviews."))
+        raise MarketError(_("Only the people who work there can read all of it."))
     return Review.objects.filter(offer__unit=unit).select_related("author", "offer__item")
 
 
@@ -1882,12 +1909,15 @@ def release_unit_orders(unit):
             line.status = OrderLine.CANCELLED
             line.save(update_fields=["status"])
             if line.hold_id:
-                ledger.release_hold(line.hold, _("The unit was paused"))
+                ledger.release_hold(line.hold, _("The workplace is stopped for now"))
             audit.record("system", "order.released", line, unit=unit.pk)
             unit_services._notify(
                 line.order.buyer,
                 _("Your order from %(unit)s was cancelled") % {"unit": unit.name},
-                _("The unit was paused while members review it. Your UNIQ are free again."),
+                _(
+                    "Some members are looking at a report about this workplace, so it is stopped for now. You "
+                    "have your UNIQ back."
+                ),
             )
         for booking in Booking.objects.filter(
             slot__offer__unit=unit, status="booked", slot__starts_at__gt=timezone.now()
@@ -1899,14 +1929,17 @@ def release_unit_orders(unit):
             booking.save(update_fields=["status"])
             _give_seat_back(booking)
             if booking.hold_id:
-                ledger.release_hold(booking.hold, _("The unit was paused"))
+                ledger.release_hold(booking.hold, _("The workplace is stopped for now"))
             if not booking.slot.bookings.filter(status="booked").exists():
                 give_back_service_inputs(slot=booking.slot)
             audit.record("system", "booking.released", booking, unit=unit.pk)
             unit_services._notify(
                 booking.customer,
-                _("Your booking with %(unit)s was cancelled") % {"unit": unit.name},
-                _("The unit was paused while members review it. Your UNIQ are free again."),
+                _("Your date with %(unit)s was cancelled") % {"unit": unit.name},
+                _(
+                    "Some members are looking at a report about this workplace, so it is stopped for now. You "
+                    "have your UNIQ back."
+                ),
             )
 
 

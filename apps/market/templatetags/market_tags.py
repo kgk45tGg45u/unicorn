@@ -27,42 +27,40 @@ def offer_order_box(context, offer):
     """The order form of a product, or the booking calendar of a service."""
     request = context.get("request")
     member = getattr(request, "member", None)
+    from apps.market.forms import JobForm, OrderForm
+    from apps.units import services as unit_services
+
+    works_here = bool(member) and unit_services.is_worker(member, offer.unit)
+    form = getattr(request, "order_form", None)  # it came back with something to put right
     box = {
         "offer": offer,
         "member": member,
         "orderable": offer.status == "active" and offer.unit.status in ("trial", "open"),
-        "can_buy": bool(member) and services.can_buy(member),
+        "priced": offer.values_computed_at is not None,
+        "can_buy": bool(member) and services.can_buy(member) and not (offer.is_job and works_here),
+        "works_here": works_here and offer.is_job,
+        "free": offer.unit.kind == "social",
+        "form": form,
         "request": request,
     }
-    if offer.is_job:
-        from decimal import Decimal
+    if offer.is_job and offer.booking_mode == "free_time":
+        from apps.market import hourly
 
-        from apps.market.models import Job
-
-        low, high = offer.job_min_minutes or 60, offer.job_max_minutes or offer.job_min_minutes or 60
-        box["job"] = {
-            "min": Decimal(low) / 60,
-            "max": Decimal(high) / 60,
-            "free": offer.unit.kind == "social",
-            "parts": Job.PARTS_OF_DAY,
-            "today": services.today().isoformat(),
-        }
-        if offer.booking_mode == "free_time":
-            from apps.market import hourly
-
-            box["free_times"] = hourly.open_free_times(offer)
+        box["free_times"] = hourly.open_free_times(offer)
+        for free in box["free_times"]:
+            again = form is not None and getattr(form, "free_pk", None) == free.pk
+            free.form = form if again else JobForm(offer=offer, free=free, auto_id=f"id_{free.pk}_%s")
+            free.open = again or (form is None and free is box["free_times"][0])
+    elif offer.is_job:
+        box["form"] = form or JobForm(offer=offer)
+        box["today"] = services.today().isoformat()
     elif offer.is_service:
         box["slots"] = services.open_slots(offer)
     else:
-        box["expected"] = services.expected_date(offer)
-        from apps.logistics import geo
         from apps.logistics import services as logistics
 
-        box["points"] = logistics.points_for(offer.unit)
-        postcode = getattr(member, "postcode", "") if member else ""
-        box["member_postcode"] = postcode
-        box["member_country"] = (getattr(member, "country", "") or "DE") if member else "DE"
-        box["can_deliver"] = bool(postcode) and geo.covers(offer.unit, box["member_country"], postcode)
+        box["expected"] = services.expected_date(offer)
+        box["form"] = form or OrderForm(offer=offer, member=member, points=logistics.points_for(offer.unit))
     return box
 
 

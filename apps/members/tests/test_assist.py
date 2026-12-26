@@ -49,7 +49,7 @@ def test_an_order_placed_in_acting_for_mode_belongs_to_the_person_helped_and_sho
     assert response.status_code == 302, response.content.decode()[:500]
     order = Order.objects.get()
     assert order.buyer == helped and order.acted_by == helper
-    assert "on your behalf" in client.get("/me/orders/").content.decode()
+    assert "did this for you" in client.get("/me/orders/").content.decode()
     event = AuditEvent.objects.filter(verb="order.placed").order_by("-id").first()
     assert event is not None and event.actor_ref == helped.number and event.acted_by == helper.number
     # the person helped sees it under "Done for me"

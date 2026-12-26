@@ -4,39 +4,29 @@
 {% block content %}
 <h1>{% translate "Market" %}</h1>
 {% place_links "market" %}
-<details class="mb-3"><summary>{% translate "Warning lights" %}</summary>{% show_lights %}</details>
-<form method="get" class="row g-2 mb-4" role="search">
-  <div class="col-12 col-md-4"><label class="visually-hidden" for="q">{% translate "Search" %}</label><input class="form-control" id="q" name="q" value="{{ q }}" placeholder="{% translate 'What are you looking for?' %}"></div>
-  <div class="col-6 col-md-2"><label class="visually-hidden" for="kind">{% translate "Product or service" %}</label>
-    <select class="form-select" id="kind" name="kind">
-      <option value="">{% translate "Products and services" %}</option>
-      <option value="product"{% if kind == "product" %} selected{% endif %}>{% translate "Products" %}</option>
-      <option value="service"{% if kind == "service" %} selected{% endif %}>{% translate "Services" %}</option>
-    </select></div>
-  <div class="col-6 col-md-2"><label class="visually-hidden" for="trade">{% translate "Trade" %}</label>
-    <select class="form-select" id="trade" name="trade">
-      <option value="">{% translate "All trades" %}</option>
-      {% for t in trades %}<option value="{{ t }}"{% if trade == t %} selected{% endif %}>{{ t }}</option>{% endfor %}
-    </select></div>
-  <div class="col-6 col-md-2"><label class="visually-hidden" for="town">{% translate "Town" %}</label><input class="form-control" id="town" name="town" value="{{ town }}" placeholder="{% translate 'Town' %}"></div>
-  <div class="col-6 col-md-2 align-self-center"><div class="form-check"><input class="form-check-input" type="checkbox" id="dl" name="deliverable" value="1"{% if deliverable_only %} checked{% endif %}><label class="form-check-label" for="dl">{% translate "Deliverable to me" %}</label></div></div>
-  <div class="col-6 col-md-2"><button class="btn btn-primary w-100" type="submit">{% translate "Search" %}</button></div>
+<form method="get" role="search" class="mb-4">
+  <label class="form-label" for="q">{% translate "What are you looking for?" %}</label>
+  <div class="form-text" id="q-hint">{% translate "For example: bread, garden help or a lesson." %}</div>
+  <div class="search-row narrow"><input class="form-control" type="search" id="q" name="q" value="{{ q }}" aria-describedby="q-hint"><button class="btn btn-primary" type="submit">{% translate "Search" %}</button></div>
+  <fieldset class="chips mt-3"><legend class="visually-hidden">{% translate "Things or help?" %}</legend>{% for key, name in kinds %}<label><input type="radio" name="kind" value="{{ key }}"{% if kind == key %} checked{% endif %} data-send> {{ name }}</label>{% endfor %}</fieldset>
+  <details class="more mb-0"{% if town or trade or deliverable_only %} open{% endif %}><summary>{% translate "Search more exactly" %}</summary>
+    <div class="ask"><label class="form-label" for="town">{% translate "In which town?" %}</label><input class="form-control middle" id="town" name="town" value="{{ town }}"></div>
+    {% if trades %}<div class="ask"><label class="form-label" for="trade">{% translate "Which kind of work?" %}</label><select class="form-select middle" id="trade" name="trade"><option value="">{% translate "All" %}</option>{% for t in trades %}<option value="{{ t }}"{% if trade == t %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>{% endif %}
+    {% if request.member %}<div class="ask"><label class="choice" for="dl"><input class="form-check-input" type="checkbox" id="dl" name="deliverable" value="1"{% if deliverable_only %} checked{% endif %}><span><b>{% translate "Only things that can be brought to me" %}</b></span></label></div>{% endif %}
+    <button class="btn btn-outline-primary" type="submit">{% translate "Search" %}</button></details>
 </form>
-<p class="small text-muted">{% translate "Offers in your area come first, then the rest in alphabetical order. The list is never ordered by price or by stars." %}</p>
 {% if cards %}
-  <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
-    {% for c in cards %}{% include "market/_offer_card.html" %}{% endfor %}
-  </div>
-  {% if more %}<p class="text-muted mt-3">{% translate "There are more offers. Please narrow your search." %}</p>{% endif %}
-{% else %}
-  <p class="lead">{% translate "Nothing matches your search yet." %}</p>
-  {% block no_results %}{% endblock %}
-{% endif %}
-{% if paused_for_euros %}
-  <h2 class="h5 mt-4">{% translate "Paused" %}</h2>
-  <p class="small text-muted">{% translate "Paused: the trade fund is short of euros" %}. {% translate "These offers open again when the fund can buy their materials." %}</p>
-  <ul class="list-unstyled">{% for o in paused_for_euros %}<li>{{ o.item.name }} · {{ o.unit.name }}</li>{% endfor %}</ul>
-{% endif %}
-<h2 class="mt-5">{% translate "More in the market" %}</h2>
+<ul class="offers">{% for c in cards %}{% include "market/_offer_card.html" %}{% endfor %}</ul>
+{% if more %}<p>{% translate "There is more. Search for a word to find it." %}</p>{% endif %}
+<p class="text-muted reading">{% translate "What is near you comes first, then everything by the alphabet. Nobody can get to the top with money or stars." %}</p>
+{% elif searched %}
+<p class="lead">{% translate "Nobody offers this yet." %}</p>
+<p class="reading">{% if missed %}{% translate "We wrote down that somebody near you looks for it, without your name. So others see that it is missing." %}{% endif %} <a href="{% url 'market:index' %}">{% translate "Show me everything" %}</a> · <a href="{% url 'market:needs' %}">{% translate "What people are looking for" %}</a></p>
+{% else %}<p class="lead">{% translate "Nothing is in the market yet." %}</p>{% endif %}
+{% if paused_for_euros %}<details class="more"><summary>{% translate "These wait for euros" %}</summary>
+<p class="reading">{% translate "Their materials have to be bought in a shop, and there are not enough shared euros at the moment. They come back by themselves." %}</p>
+<ul>{% for o in paused_for_euros %}<li>{{ o.item.name }} · {{ o.unit.name }}</li>{% endfor %}</ul></details>{% endif %}
+<details class="more"><summary>{% translate "Are we on a good way?" %}</summary>{% show_lights %}</details>
+<h2>{% translate "More in the market" %}</h2>
 {% place_pages "market" False %}
 {% endblock %}

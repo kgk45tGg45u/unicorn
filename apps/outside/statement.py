@@ -22,7 +22,7 @@ def extension(member, year) -> dict:
             row["setaside"] += i.setaside
     return {
         "template": "outside/_statement.html",
-        "title": _("Outside sales"),
+        "title": _("What you sold to people outside Unicorn"),
         "invoices": invoices,
         "by_currency": by_currency,
         "total_eur": sum((i.total_eur for i in invoices if i.refunded_at is None), Decimal(0)),

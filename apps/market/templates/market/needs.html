@@ -1,40 +1,19 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Needs" %} · Unicorn{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "What people are looking for" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "Needs" %}</h1>
-<p class="lead">{% translate "What members want, and what Unicorn still buys from outside. Nobody is told to make anything: this is information, and you choose what you work on." %}</p>
-
-{% if matching %}
-<h2 class="h4 mt-4">{% translate "Needs that match your skills" %}</h2>
-<div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">{% for c in matching %}{% include "market/_need_card.html" %}{% endfor %}</div>
-{% endif %}
-
-{% if postings %}
-<h2 class="h4 mt-4">{% translate "Looking for people" %}</h2>
-<ul class="list-group">{% for p in postings %}<li class="list-group-item">{% include "units/_posting.html" with p=p with_unit=True %}</li>{% endfor %}</ul>
-{% endif %}
-
-<h2 class="h4 mt-4">{% translate "Wanted now" %}</h2>
-<div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
-  {% for c in wanted %}{% include "market/_need_card.html" %}
-  {% empty %}<div class="col"><p class="text-muted">{% translate "Nothing is wanted right now." %}</p></div>{% endfor %}
-</div>
-
-<h2 class="h4 mt-4">{% translate "Bought from outside" %}</h2>
-<div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
-  {% for c in outside %}{% include "market/_need_card.html" %}
-  {% empty %}<div class="col"><p class="text-muted">{% translate "Unicorn buys nothing from outside at the moment." %}</p></div>{% endfor %}
-</div>
-
-<h2 class="h4 mt-4">{% translate "Plan focus" %}</h2>
-{% if focus %}<ul>{% for f in focus %}<li>{{ f.text }}{% if f.item %} — {{ f.item.name }}{% endif %}</li>{% endfor %}</ul>
-{% else %}<p class="text-muted">{% translate "The yearly plan has no focus yet." %}</p>{% endif %}
-
-<h2 class="h4 mt-4">{% translate "Missing near you" %}</h2>
-{% if missing %}
-  <ul>{% for m in missing %}<li>{% blocktranslate count n=m.count with t=m.text %}“{{ t }}”: searched for {{ n }} time{% plural %}“{{ t }}”: searched for {{ n }} times{% endblocktranslate %}</li>{% endfor %}</ul>
-{% else %}
-  <p class="text-muted">{% if member %}{% translate "Nothing is missing in your area." %}{% else %}{% translate "Sign in to see what is missing near you." %}{% endif %}</p>
-{% endif %}
+<h1>{% translate "What people are looking for" %}</h1>
+<p class="lead reading">{% translate "Look what is missing. Nobody tells you what to do: you choose what you like to work on." %}</p>
+{% if matching %}<h2>{% translate "This fits what you can do" %}</h2><ul class="rows mb-4">{% for c in matching %}{% include "market/_need_card.html" %}{% endfor %}</ul>{% endif %}
+{% if postings %}<h2>{% translate "Places that look for people" %}</h2><ul class="rows mb-4">{% for p in postings %}<li class="need"><span>{% include "units/_posting.html" with p=p with_unit=True %}</span></li>{% endfor %}</ul>{% endif %}
+<h2>{% translate "Wanted now" %}</h2>
+{% if wanted %}<ul class="rows mb-4">{% for c in wanted %}{% include "market/_need_card.html" %}{% endfor %}</ul>{% else %}<p>{% translate "Nobody waits for anything at the moment." %}</p>{% endif %}
+{% if missing %}<h2>{% translate "Somebody near you searched for this" %}</h2>
+<ul class="rows mb-4">{% for m in missing %}<li class="need"><span><b>{{ m.text }}</b><span class="line">{% blocktranslate count n=m.count %}{{ n }} time this month, and found nothing{% plural %}{{ n }} times this month, and found nothing{% endblocktranslate %}</span></span></li>{% endfor %}</ul>
+{% elif not member %}<p class="text-muted">{% translate "Log in to see what is missing near you." %} <a href="{% url 'account_login' %}?next={{ request.path|urlencode }}">{% translate "Log in" %}</a></p>{% endif %}
+<details class="more"{% if outside and not wanted %} open{% endif %}><summary>{% translate "Show more: what we still buy in shops" %}</summary>
+<p class="reading">{% translate "Nobody in Unicorn makes these things yet, so we pay for them with the shared euros. Whoever makes one of them saves euros for all of us." %}</p>
+{% if outside %}<ul class="rows">{% for c in outside %}{% include "market/_need_card.html" %}{% endfor %}</ul>{% else %}<p>{% translate "We buy nothing in shops at the moment." %}</p>{% endif %}</details>
+{% if focus %}<details class="more"><summary>{% translate "Show more: what is important this year" %}</summary><p class="reading">{% translate "All members agreed on this in the plan for the year." %} <a href="{% url 'plan:home' %}">{% translate "See the plan" %}</a></p>
+<ul>{% for f in focus %}<li>{{ f.text }}{% if f.item %}: {{ f.item.name }}{% endif %}</li>{% endfor %}</ul></details>{% endif %}
 {% endblock %}

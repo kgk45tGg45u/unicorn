@@ -150,7 +150,7 @@ def finish(member, supply, broke=False) -> RunningSupply:
         supply = _lock(supply)
         services._need_worker(member, supply.unit)
         if supply.status != "in_use":
-            raise MarketError(_("This was already marked as finished."))
+            raise MarketError(_("Somebody has already marked this as finished."))
         requests = list(supply.requests.exclude(status="cancelled").select_related("purchase_need"))
         if requests and not any(r.on_its_way for r in requests):
             raise MarketError(_("It has not arrived yet, so it cannot be finished."))
@@ -231,13 +231,13 @@ def _tell(supply):
     words = {"item": supply.item.name, "unit": supply.unit.name}
     if supply.real_factor > 1:
         text = _(
-            "%(unit)s did much more work with %(item)s than expected, so its price holds too much of it. You can "
-            "take the real number with one press."
+            "%(item)s lasts much longer at %(unit)s than you thought, so your price has too much of it "
+            "inside. Press one button to put it right."
         )
     else:
         text = _(
-            "%(unit)s did much less work with %(item)s than expected, so its price holds too little of it. You can "
-            "take the real number with one press."
+            "%(item)s lasts much shorter at %(unit)s than you thought, so your price has too little of it "
+            "inside. Press one button to put it right."
         )
     notify(boss.member, text % words, reverse("market:work", args=[supply.unit.slug]) + "#things", email=True)
 
@@ -247,7 +247,7 @@ def answer_real(member, supply, take) -> RunningSupply:
     with transaction.atomic():
         supply = _lock(supply)
         if not unit_services.can_edit_unit(member, supply.unit):
-            raise MarketError(_("Only the unit's responsible or council can change its offers."))
+            raise MarketError(_("Only the people who work there can change this."))
         if supply.real_factor is None:
             raise MarketError(_("This was already answered."))
         factor, supply.real_factor = supply.real_factor, None

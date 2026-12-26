@@ -1,43 +1,20 @@
-{% load i18n market_tags %}
-<h2 class="h5" id="order-title">{% translate "Book this job" %}</h2>
-{% if not orderable %}<p class="text-muted mb-0">{% translate "This offer is not available now." %}</p>
-{% else %}
-  <p>{% if job.free %}{% translate "This is a social service: it is free for you." %}{% else %}{% blocktranslate with h=offer.value_total|floatformat:2 %}{{ h }} UNIQ an hour{% endblocktranslate %}{% if offer.value_per_job %} {% blocktranslate with j=offer.value_per_job|floatformat:2 %}+ {{ j }} UNIQ once per job{% endblocktranslate %}{% endif %}. {% translate "The UNIQ for the hours you choose are held until the job is done. You pay only the real hours; more than you chose only if you accept." %}{% endif %}</p>
-  {% if offer.booking_mode == "ask" and can_buy %}
-  <form method="post" action="{% url 'market:ask_job' offer.pk %}" class="row g-2 align-items-end">{% csrf_token %}
-    <div class="col-6 col-md-3">
-      <label class="form-label" for="job-hours">{% blocktranslate with a=offer.job_min_minutes|hours b=offer.job_max_minutes|hours %}How many hours? ({{ a }} to {{ b }}){% endblocktranslate %}</label>
-      <input class="form-control" id="job-hours" name="hours" type="number" step="0.25" min="{{ job.min }}" max="{{ job.max }}" value="{{ job.min|floatformat:'-2' }}" required>
-    </div>
-    <div class="col-6 col-md-3">
-      <label class="form-label" for="job-day">{% translate "Wished day" %}</label>
-      <input class="form-control" id="job-day" name="wished_date" type="date" min="{{ job.today }}">
-    </div>
-    <div class="col-12 col-md-3">
-      <label class="form-label" for="job-time">{% translate "Time of day" %}</label>
-      <select class="form-select" id="job-time" name="wished_time">{% for k, v in job.parts %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
-    </div>
-    <div class="col-12">
-      <label class="form-label" for="job-note">{% translate "A message to the provider (optional)" %}</label>
-      <textarea class="form-control" id="job-note" name="note" rows="2" maxlength="500" placeholder="{% translate 'For example: three rooms, no pets; or what is wrong with the computer' %}"></textarea>
-    </div>
-    <div class="col-12"><button class="btn btn-primary" type="submit">{% translate "Ask for this job" %}</button>
-      <span class="small text-muted ms-2">{% translate "The provider accepts, or proposes another day or other hours." %}</span></div>
-  </form>
-  {% endif %}
-  {% if offer.booking_mode == "free_time" %}
-    {% for ft in free_times %}
-    <div class="border-top pt-2 mb-2">
-      <div class="fw-bold small">{{ ft.starts_at|date:"D j M" }} {{ ft.starts_at|date:"H:i" }}–{{ ft.ends_at|date:"H:i" }} · {{ ft.provider.display_name }}{% for t in ft.taken %}<span class="text-muted fw-normal"> · {% blocktranslate with a=t.starts_at|date:"H:i" h=t.minutes|hours %}booked from {{ a }} for {{ h }} h{% endblocktranslate %}</span>{% endfor %}</div>
-      {% if can_buy %}
-      <form method="post" action="{% url 'market:pick_time' ft.pk %}" class="row g-2 align-items-end">{% csrf_token %}
-        <div class="col-4 col-md-2"><label class="form-label" for="st-{{ ft.pk }}">{% translate "Start" %}</label><input class="form-control" id="st-{{ ft.pk }}" name="start" value="{{ ft.starts_at|date:'H:i' }}" required></div>
-        <div class="col-4 col-md-2"><label class="form-label" for="hr-{{ ft.pk }}">{% translate "Hours" %}</label><input class="form-control" id="hr-{{ ft.pk }}" name="hours" type="number" step="0.25" min="{{ job.min }}" max="{{ job.max }}" value="{{ job.min|floatformat:'-2' }}" required></div>
-        <div class="col-12 col-md-5"><label class="form-label" for="nt-{{ ft.pk }}">{% translate "A message (optional)" %}</label><input class="form-control" id="nt-{{ ft.pk }}" name="note" maxlength="500"></div>
-        <div class="col-12 col-md-3"><button class="btn btn-primary w-100" type="submit">{% translate "Book" %}</button></div>
-      </form>
-      {% endif %}
-    </div>
-    {% empty %}<p class="text-muted mb-0">{% translate "The provider has not marked free times in the next 4 weeks." %}</p>{% endfor %}
-  {% endif %}
+{% load i18n ui_tags %}{% if offer.booking_mode == "free_time" %}
+<p>{% if offer.job_max_minutes and offer.job_max_minutes != offer.job_min_minutes %}{% blocktranslate with a=offer.job_min_minutes|hm b=offer.job_max_minutes|hm %}It takes between {{ a }} and {{ b }}, as you need it.{% endblocktranslate %}{% else %}{% blocktranslate with t=offer.job_min_minutes|hm %}It takes {{ t }}.{% endblocktranslate %}{% endif %}</p>
+{% for ft in free_times %}<details class="card free-time"{% if ft.open %} open{% endif %}><summary><b>{{ ft.starts_at|day|capfirst }}, {{ ft.starts_at|date:"H:i" }} – {{ ft.ends_at|date:"H:i" }}</b><span class="line">{{ ft.provider.display_name }}{% for t in ft.taken %} · {% blocktranslate with a=t.starts_at|date:"H:i" h=t.minutes|hm %}taken from {{ a }} for {{ h }}{% endblocktranslate %}{% endfor %}</span></summary>
+  {% if can_buy %}<div class="card-body"><form method="post" action="{% url 'market:pick_time' ft.pk %}" novalidate>{% csrf_token %}
+    {% ask ft.form.start css="short" %}
+    {% if ft.form.always_the_same %}<input type="hidden" name="time" value="{{ ft.form.low }}">
+    {% else %}{% blocktranslate asvar between with a=ft.form.low|hm b=ft.form.high|hm %}Between {{ a }} and {{ b }}.{% endblocktranslate %}{% ask ft.form.time hint=between %}{% endif %}
+    {% translate "three rooms, and we have a cat" as note_example %}{% ask ft.form.note example=note_example %}
+    <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Take this time" %}</button></p></form></div>{% endif %}</details>
+{% empty %}<p>{% translate "There is no free time in the next four weeks. You can ask for one in a message." %}</p>{% endfor %}
+{% elif can_buy %}<form method="post" action="{% url 'market:ask_job' offer.pk %}" novalidate>{% csrf_token %}
+  {% if form.always_the_same %}<input type="hidden" name="time" value="{{ form.low }}"><p>{% blocktranslate with t=form.low|hm %}It takes {{ t }}.{% endblocktranslate %}</p>
+  {% else %}{% blocktranslate asvar between with a=form.low|hm b=form.high|hm %}Between {{ a }} and {{ b }}. A guess is enough.{% endblocktranslate %}{% ask form.time hint=between %}{% endif %}
+  {% ask form.wished_date css="short-date" needed=True %}
+  {% ask form.wished_time css="choices-2" needed=True %}
+  {% translate "the hedge along the street, about 12 metres" as note_example %}{% ask form.note example=note_example %}
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Send my question" %}</button></p></form>
+  <p class="text-muted reading">{% translate "They say yes, or propose another time." %}</p>
 {% endif %}
+{% if can_buy and not free %}<p class="text-muted reading">{% translate "The UNIQ for this time are set aside now. You only pay for the time it really takes, and more than this only if you say yes to it." %}</p>{% endif %}

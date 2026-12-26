@@ -39,11 +39,11 @@ def test_the_turnover_warning_triggers_at_eighty_percent(shop):
     shop.bread.save()
     for _ in range(3):  # 3 x 20 x 1000 = 60,000 (below 80,000)
         shop.pay(shop.order(20))
-    assert not Notification.objects.filter(member=shop.baker, text__icontains="small-business").exists()
+    assert not Notification.objects.filter(member=shop.baker, text__icontains="small business").exists()
     shop.pay(shop.order(20))  # 80,000 reached
-    assert Notification.objects.filter(member=shop.baker, text__icontains="small-business").count() == 1
+    assert Notification.objects.filter(member=shop.baker, text__icontains="small business").count() == 1
     shop.pay(shop.order(1))  # told once a year
-    assert Notification.objects.filter(member=shop.baker, text__icontains="small-business").count() == 1
+    assert Notification.objects.filter(member=shop.baker, text__icontains="small business").count() == 1
 
 
 def test_invoice_pages_for_customer_and_seller(shop, client):

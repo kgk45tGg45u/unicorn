@@ -192,7 +192,7 @@ def test_mediators_read_the_messages_and_cannot_write(client):
     assert talk.messages.count() == 1
     client.force_login(cem.user)  # both sides are told
     assert "can read the messages" in client.get(reverse("tickets:mediation", args=[ticket.number])).content.decode()
-    assert "can read them too" in client.get(url).content.decode()
+    assert "can read it too" in client.get(url).content.decode()
 
 
 def test_nobody_else_reads_them_and_nobody_after_it_is_settled(client):

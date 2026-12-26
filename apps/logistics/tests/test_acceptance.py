@@ -24,7 +24,7 @@ def test_a_member_three_kilometres_from_the_bakery_sees_deliverable(world, clien
     member = member_at("near@x.org", "10405")
     assert 2 < geo.distance_km(world.bakery_unit, "DE", "10405") < 4
     client.force_login(member.user)
-    assert "Deliverable to you" in client.get("/market/?q=Bread").content.decode()
+    assert "can be brought to you" in client.get("/market/?q=Bread").content.decode()
 
 
 def test_a_courier_delivery_is_quoted_held_delivered_confirmed_and_paid(world):
@@ -69,7 +69,7 @@ def test_the_order_form_chooses_delivery(world, client):
     assert response.status_code == 302
     assert Shipment.objects.get().mode == "capitalist_carrier"
     page = client.get(f"/offers/{world.bread.pk}/").content.decode()
-    assert "Deliver to me" in page
+    assert "Somebody brings it to me" in page
 
 
 def test_an_outside_customer_gets_a_carrier_and_confirms_by_the_link(world, client):

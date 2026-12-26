@@ -14,7 +14,7 @@ from django.utils.translation import ngettext
 
 from apps.catalogue import services as catalogue
 from apps.core.notify import notify
-from apps.core.templatetags.ui_tags import day
+from apps.core.words import day
 
 from .models import Booking, InputRequest, Job, OrderLine, ServiceSlot, StandingOrder
 

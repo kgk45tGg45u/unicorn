@@ -52,7 +52,7 @@ def test_a_continuous_unit_fills_its_weekly_plan():
 
 
 def test_a_weekly_plan_needs_a_continuous_unit_and_a_reason(world):
-    with pytest.raises(services.MarketError, match="continuous"):
+    with pytest.raises(services.MarketError, match="make things all the time"):
         services.set_weekly_plan(world.baker, world.bread, 10, "why")
     world.bakery_unit.mode = "continuous"
     world.bakery_unit.save()
@@ -87,9 +87,9 @@ def test_cancelling_before_the_start_shrinks_or_cancels_the_batch(world):
 def test_only_a_worker_of_the_unit_starts_or_completes_a_batch(world):
     line = services.place_order(world.buyer(), world.bread, D(2))
     stranger = make_member("s@x.org", "Stranger")
-    with pytest.raises(services.MarketError, match="work in this unit"):
+    with pytest.raises(services.MarketError, match="who work there"):
         services.start_production(line.production_order, stranger)
-    with pytest.raises(services.MarketError, match="Start the batch first"):
+    with pytest.raises(services.MarketError, match="press Start first"):
         services.complete_production(line.production_order, world.baker, 2)
 
 

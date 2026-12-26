@@ -66,15 +66,15 @@ def send(member, offer=None, conversation=None, text="") -> Message:
     """Write a message. A member starts (or continues) a conversation about an offer; the unit's workers answer."""
     text = (text or "").strip()
     if not text:
-        raise MarketError(_("Please write a message."))
+        raise MarketError(_("Please write something first."))
     if len(text) > MAX_TEXT:
-        raise MarketError(_("Please keep a message under %(n)s characters.") % {"n": MAX_TEXT})
+        raise MarketError(_("This is too long. Please write less than %(n)s letters.") % {"n": MAX_TEXT})
     if member.deleted or member.status not in ("member", "former"):
-        raise MarketError(_("Only members can write messages. Please finish joining first."))
+        raise MarketError(_("Only members can write messages. You can do it as soon as you are one."))
     with transaction.atomic():
         if conversation is None:
             if unit_services.is_worker(member, offer.unit):
-                raise MarketError(_("This is your own unit's offer."))
+                raise MarketError(_("You work there yourself."))
             conversation, _created = Conversation.objects.get_or_create(offer=offer, member=member)
         conversation = (
             Conversation.objects.select_for_update()
@@ -82,7 +82,7 @@ def send(member, offer=None, conversation=None, text="") -> Message:
             .get(pk=conversation.pk)
         )
         if not can_read(member, conversation):
-            raise MarketError(_("This conversation is not yours."))
+            raise MarketError(_("This is not your conversation."))
         message = Message.objects.create(conversation=conversation, author=member, text=text)
         conversation.last_message_at = timezone.now()
         conversation.save(update_fields=["last_message_at"])
@@ -95,11 +95,11 @@ def _tell_the_other_side(author, conversation):
     url = reverse("market:conversation", args=[conversation.pk])
     item = conversation.offer.item.name
     if author.pk == conversation.member_id:
-        text = _("%(name)s sent a message about %(item)s.") % {"name": author.display_name, "item": item}
+        text = _("%(name)s wrote to you about %(item)s.") % {"name": author.display_name, "item": item}
         for w in unit_services.workers(conversation.offer.unit):
             notify(w.member, text, url)
     else:
-        text = _("%(unit)s answered about %(item)s.") % {"unit": conversation.offer.unit.name, "item": item}
+        text = _("%(unit)s answered you about %(item)s.") % {"unit": conversation.offer.unit.name, "item": item}
         notify(conversation.member, text, url)
 
 

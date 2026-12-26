@@ -9,8 +9,8 @@ from django.utils.text import capfirst
 from django.utils.translation import gettext as _
 
 from apps.core import waiting
-from apps.core.templatetags.ui_tags import day, daytime, hm
 from apps.core.waiting import BUY, WORK, Coming, Waiting
+from apps.core.words import day, daytime, hm
 from apps.units import services as unit_services
 
 from . import to_enter

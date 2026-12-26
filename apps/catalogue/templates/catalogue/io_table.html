@@ -1,20 +1,17 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "The input-output table" %} · Unicorn{% endblock %}
+{% load i18n ui_tags catalogue_tags %}
+{% block title %}{% translate "How everything is made" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "The input-output table" %}</h1>
-<p>{% translate "This is Unicorn's open book of production: what is made, how, and how many hours are in it. There is no personal data here." %}</p>
-<dl class="row">
-  <dt class="col-sm-4">{% translate "Items" %}</dt><dd class="col-sm-8">{{ items }}</dd>
-  <dt class="col-sm-4">{% translate "Items nobody makes in Unicorn yet" %}</dt><dd class="col-sm-8">{{ placeholders }}</dd>
-  <dt class="col-sm-4">{% translate "Active offers" %}</dt><dd class="col-sm-8">{{ offers }}</dd>
-  <dt class="col-sm-4">{% translate "Euros bought from outside, in all offers (per unit made)" %}</dt><dd class="col-sm-8">€{{ euro_total|floatformat:2 }}</dd>
-  <dt class="col-sm-4">{% translate "Last price calculation" %}</dt><dd class="col-sm-8">{% if last_run %}{{ last_run|date:"Y-m-d H:i" }}{% else %}{% translate "not yet" %}{% endif %}</dd>
-</dl>
-<h2 class="h5">{% translate "Download" %}</h2>
-<ul>
-  <li><a href="{% url 'catalogue:io_offers_csv' %}">{% translate "Offers and their values (CSV)" %}</a></li>
-  <li><a href="{% url 'catalogue:io_inputs_csv' %}">{% translate "Inputs of the recipes (CSV)" %}</a></li>
-  <li><a href="{% url 'catalogue:io_tools_csv' %}">{% translate "Tools of the recipes (CSV)" %}</a></li>
-</ul>
+<h1>{% translate "How everything is made" %}</h1>
+<p class="lead reading">{% translate "Everyone can look up what is made in Unicorn, how it is made, and how much work is inside. There is nothing about single people here." %}</p>
+<dl class="facts"><dt>{% translate "Kinds of things and help" %}</dt><dd>{{ items }}</dd>
+<dt>{% translate "Offers in the market" %}</dt><dd>{{ offers }}</dd>
+<dt>{% translate "What nobody makes yet" %}</dt><dd>{{ placeholders }}</dd>
+<dt>{% translate "Bought in shops" %}</dt><dd>{{ euro_total|euros }}<br><span class="text-muted">{% translate "if every offer was made once" %}</span></dd>
+<dt>{% translate "Prices worked out" %}</dt><dd>{% if last_run %}{{ last_run|daytime }}{% else %}{% translate "not yet" %}{% endif %}</dd></dl>
+<h2>{% translate "The whole list" %}</h2>
+<p class="reading">{% translate "Three files for a program such as LibreOffice or Excel:" %}</p>
+<ul class="rows narrow"><li><a class="row-link" href="{% url 'catalogue:io_offers_csv' %}"><span class="text"><b>{% translate "What is offered" %}</b><span class="line">{% translate "with the work and the euros inside" %}</span></span>{% icon "next" %}</a></li>
+<li><a class="row-link" href="{% url 'catalogue:io_inputs_csv' %}"><span class="text"><b>{% translate "What is needed for it" %}</b><span class="line">{% translate "how much, and where it comes from" %}</span></span>{% icon "next" %}</a></li>
+<li><a class="row-link" href="{% url 'catalogue:io_tools_csv' %}"><span class="text"><b>{% translate "The machines" %}</b><span class="line">{% translate "how often they are used, and how long they last" %}</span></span>{% icon "next" %}</a></li></ul>
 {% endblock %}

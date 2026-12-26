@@ -50,7 +50,7 @@ def test_only_the_seller_confirms_the_payment(shop):
 
     order = shop.order(1)
     other = make_member("o@x.org", "Other")
-    with pytest.raises(services.OutsideError, match="Only the seller"):
+    with pytest.raises(services.OutsideError, match="Only the person who sells"):
         services.confirm_customer_payment(order, other, "5.00")
 
 

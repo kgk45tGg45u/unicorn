@@ -36,9 +36,9 @@ class LogisticsError(ValueError):
 
 def create_point(member, name, address, postcode, country="DE", notes="", unit=None, manager=None) -> PickupPoint:
     if not member_services.is_verified(member):  # HF-13
-        raise LogisticsError(_("Only verified members can add a pickup point."))
+        raise LogisticsError(_("Only members can add a pickup point. You can do it as soon as you are one."))
     if not (name or "").strip() or not (address or "").strip() or not geo.clean(postcode):
-        raise LogisticsError(_("Please give the name, the public address and the postcode."))
+        raise LogisticsError(_("Please write a name, the address and the postcode."))
     return PickupPoint.objects.create(
         name=name.strip()[:120],
         address_public=address.strip()[:200],
@@ -57,9 +57,9 @@ def points_for(unit):
 
 def serve_point(unit, point, member):
     if not unit_services.is_worker(member, unit):
-        raise LogisticsError(_("Only a worker of the unit can choose which pickup points it serves."))
+        raise LogisticsError(_("Only the people who work there can choose the pickup points."))
     if not geo.covers(unit, point.country, point.postcode):
-        raise LogisticsError(_("This pickup point is outside the unit's cover area."))
+        raise LogisticsError(_("This pickup point is too far away for this workplace."))
     unit.pickup_points.add(point)
     return point
 
@@ -83,7 +83,10 @@ def abroad_notice(from_country, to_country) -> str:
     """Outside the EU the seller must know about customs (`# OWNER-CHECK`)."""
     if (to_country or "").upper() and to_country.upper() not in EU:
         return str(
-            _("Customs declaration needed; VAT and duties may apply in the destination country (ask a tax adviser).")
+            _(
+                "The parcel needs a customs paper, and there may be tax to pay in the other country. Please ask "
+                "a tax adviser."
+            )
         )
     return ""
 
@@ -152,7 +155,7 @@ def propose(unit, country, postcode, member_buyer=True) -> Proposal:
             return best_courier
     if carrier is not None:
         return Proposal("capitalist_carrier", D(0), carrier_eur, carrier=carrier, notice=notice)
-    raise LogisticsError(_("We cannot bring this to that address yet. You can pick it up instead."))
+    raise LogisticsError(_("Nobody can bring it to this address yet. You can collect it instead."))
 
 
 # --- Arranging a delivery for a new order line ---
@@ -177,7 +180,7 @@ def arrange(line, buyer, delivery) -> Shipment:
         point = delivery.get("point")
         if point is not None:
             if point not in points_for(unit):
-                raise LogisticsError(_("This pickup point is not served by the unit."))
+                raise LogisticsError(_("This workplace does not bring things to that pickup point."))
             return Shipment.objects.create(
                 **base,
                 mode="pickup_point",
@@ -187,9 +190,9 @@ def arrange(line, buyer, delivery) -> Shipment:
             )
         return Shipment.objects.create(**base, mode="pickup", proposed_mode="pickup", confirmed_by_responsible=True)
     if mode != "deliver":
-        raise LogisticsError(_("Please choose pickup or delivery."))
+        raise LogisticsError(_("Please choose: do you collect it, or does somebody bring it?"))
     if not base["to_postcode"]:
-        raise LogisticsError(_("Please give the postcode to deliver to."))
+        raise LogisticsError(_("Please write your postcode."))
     proposal = propose(unit, base["to_country"], base["to_postcode"], member_buyer=buyer is not None)
     shipment = Shipment.objects.create(**base, mode=proposal.mode, proposed_mode=proposal.mode)
     _setup(shipment, proposal, buyer)
@@ -222,24 +225,26 @@ def _setup(shipment, proposal, buyer):
             courier_line.hold = ledger.place_hold(
                 buyer,
                 proposal.uniq,
-                _("Delivery of %(item)s by %(unit)s") % {"item": line.offer.item.name, "unit": co.offer.unit.name},
+                _("%(unit)s brings %(item)s") % {"item": line.offer.item.name, "unit": co.offer.unit.name},
                 ref=courier_line,
             )
         except ledger.LedgerError:
-            raise LogisticsError(_("Not enough UNIQ available for the delivery")) from None
+            raise LogisticsError(
+                _("You do not have enough UNIQ for bringing it. You can collect it instead.")
+            ) from None
         courier_line.save(update_fields=["hold"])
         shipment.courier_line, shipment.uniq_cost, shipment.eur_cost = courier_line, proposal.uniq, proposal.eur
     elif proposal.mode == "capitalist_carrier":
         sender = _sender(unit)
         if sender is None:
-            raise LogisticsError(_("The unit has nobody who can send it."))
+            raise LogisticsError(_("Nobody at this workplace can send it at the moment."))
         shipment.carrier, shipment.eur_cost, shipment.uniq_cost = proposal.carrier, proposal.eur, D(0)
         shipment.purchase_request = purchases.create_purchase(
             sender,
-            _("Shipping of %(item)s by %(carrier)s") % {"item": line.offer.item.name, "carrier": proposal.carrier.name},
+            _("Sending %(item)s with %(carrier)s") % {"item": line.offer.item.name, "carrier": proposal.carrier.name},
             proposal.eur,
             unit=unit,
-            why=_("Carrier for order %(n)s") % {"n": shipment.order_id},
+            why=_("Parcel service for order %(n)s") % {"n": shipment.order_id},
             source="operations",
         )
     shipment.save()
@@ -255,7 +260,7 @@ def _teardown(shipment):
     if shipment.courier_line_id:
         cl = shipment.courier_line
         if cl.hold_id and cl.hold.status == "active":
-            ledger.release_hold(cl.hold, _("The way of delivery was changed"))
+            ledger.release_hold(cl.hold, _("It is brought in another way now"))
         cl.status = OrderLine.CANCELLED
         cl.save(update_fields=["status"])
         shipment.courier_line = None
@@ -275,15 +280,15 @@ def confirm_mode(shipment, worker, mode=None):
         shipment = Shipment.objects.select_for_update().get(pk=shipment.pk)
         unit = shipment.line.offer.unit
         if not unit_services.is_worker(worker, unit):
-            raise LogisticsError(_("Only a worker of the selling unit can confirm how it is sent."))
+            raise LogisticsError(_("Only the people who work there can say how it is sent."))
         if shipment.status != "planned":
-            raise LogisticsError(_("This shipment has already left."))
+            raise LogisticsError(_("This is on its way already."))
         if mode and mode != shipment.mode:
             if shipment.mode in ("pickup", "pickup_point") or mode in ("pickup", "pickup_point"):
-                raise LogisticsError(_("The buyer chooses between pickup and delivery."))
+                raise LogisticsError(_("The person who ordered it chooses whether they collect it."))
             proposals = {p.mode: p for p in _all_proposals(unit, shipment)}
             if mode not in proposals:
-                raise LogisticsError(_("That way of delivery is not possible for this address."))
+                raise LogisticsError(_("It cannot be brought to this address in that way."))
             _teardown(shipment)
             shipment.mode = mode
             _setup(shipment, proposals[mode], shipment.order.buyer)
@@ -313,7 +318,7 @@ def _need_ready(shipment):
     from apps.market.models import OrderLine
 
     if shipment.line.status not in (OrderLine.READY, OrderLine.FROM_STOCK):
-        raise LogisticsError(_("The order is not ready to be sent yet."))
+        raise LogisticsError(_("This is not ready yet."))
 
 
 def hand_to_point(shipment, worker):
@@ -321,9 +326,9 @@ def hand_to_point(shipment, worker):
     with transaction.atomic():
         shipment = Shipment.objects.select_for_update().get(pk=shipment.pk)
         if shipment.mode != "pickup_point":
-            raise LogisticsError(_("This order is not going to a pickup point."))
+            raise LogisticsError(_("This does not go to a pickup point."))
         if not unit_services.is_worker(worker, shipment.line.offer.unit):
-            raise LogisticsError(_("Only a worker of the selling unit can hand the order over."))
+            raise LogisticsError(_("Only the people who work there can hand it over."))
         _need_ready(shipment)
         shipment.status = "sent"
         shipment.save(update_fields=["status"])
@@ -339,9 +344,9 @@ def point_confirm(shipment, manager):
         shipment = Shipment.objects.select_for_update().get(pk=shipment.pk)
         point = shipment.pickup_point
         if point is None or point.manager_id != manager.pk:
-            raise LogisticsError(_("Only the manager of the pickup point can confirm this."))
+            raise LogisticsError(_("Only the person who runs the pickup point can say this."))
         if shipment.status != "sent":
-            raise LogisticsError(_("The unit has not brought the order yet."))
+            raise LogisticsError(_("It has not been brought to you yet."))
         shipment.status, shipment.delivered_at = "delivered", timezone.now()
         shipment.save(update_fields=["status", "delivered_at"])
         market.mark_arrived(market._lock_line(shipment.line), manager.number)
@@ -353,19 +358,19 @@ def mark_sent(shipment, worker, tracking=""):
     with transaction.atomic():
         shipment = Shipment.objects.select_for_update().get(pk=shipment.pk)
         if not unit_services.is_worker(worker, shipment.line.offer.unit):
-            raise LogisticsError(_("Only a worker of the selling unit can send the order."))
+            raise LogisticsError(_("Only the people who work there can send it."))
         if shipment.mode not in ("unicorn_courier", "capitalist_carrier"):
-            raise LogisticsError(_("This order is picked up, not sent."))
+            raise LogisticsError(_("This one is collected, not sent."))
         if not shipment.confirmed_by_responsible:
-            raise LogisticsError(_("Please confirm how the order is sent first."))
+            raise LogisticsError(_("Please say first how it is sent."))
         if shipment.status != "planned":
-            raise LogisticsError(_("This order has already left."))
+            raise LogisticsError(_("This is on its way already."))
         _need_ready(shipment)
         if shipment.mode == "unicorn_courier" and shipment.order.buyer_id is None:
             if shipment.courier_line.order.paid_at is None:
-                raise LogisticsError(_("The customer has not paid the courier yet."))
+                raise LogisticsError(_("The customer has not paid for bringing it yet."))
         if shipment.mode == "capitalist_carrier" and not (tracking or "").strip():
-            raise LogisticsError(_("Please enter the carrier's tracking number."))
+            raise LogisticsError(_("Please write the parcel number."))
         shipment.status, shipment.tracking = "sent", (tracking or "").strip()[:80]
         shipment.save(update_fields=["status", "tracking"])
         audit.record(worker.number, "shipment.sent", shipment, mode=shipment.mode)
@@ -379,11 +384,11 @@ def courier_delivered(shipment, courier):
     with transaction.atomic():
         shipment = Shipment.objects.select_for_update().get(pk=shipment.pk)
         if shipment.mode != "unicorn_courier" or shipment.courier_line_id is None:
-            raise LogisticsError(_("This order is not delivered by a courier."))
+            raise LogisticsError(_("Nobody from Unicorn brings this one."))
         if not unit_services.is_worker(courier, shipment.courier_line.offer.unit):
-            raise LogisticsError(_("Only a worker of the courier unit can mark this as delivered."))
+            raise LogisticsError(_("Only the people who bring it can say that it arrived."))
         if shipment.status != "sent":
-            raise LogisticsError(_("The order has not been sent yet."))
+            raise LogisticsError(_("This is not on its way yet."))
         co = shipment.courier_line.offer.courier_offer
         km = geo.distance_km(shipment.line.offer.unit, shipment.to_country, shipment.to_postcode) or 0
         shipment.status, shipment.delivered_at = "delivered", timezone.now()
@@ -408,9 +413,9 @@ def carrier_delivered(shipment, buyer):
     with transaction.atomic():
         shipment = Shipment.objects.select_for_update().get(pk=shipment.pk)
         if shipment.mode != "capitalist_carrier" or shipment.order.buyer_id != buyer.pk:
-            raise LogisticsError(_("This is not your parcel."))
+            raise LogisticsError(_("This is not yours."))
         if shipment.status != "sent":
-            raise LogisticsError(_("The parcel has not been sent yet."))
+            raise LogisticsError(_("This is not on its way yet."))
         shipment.confirmed_by = buyer
         shipment.save(update_fields=["confirmed_by"])
         market.confirm_received(shipment.line, buyer)  # settles the shipment through the delivered hook
@@ -446,7 +451,7 @@ def pay_courier_hours(shipment, courier_line):
         timezone.localdate(),
         shipment.courier_minutes,
         activity="other",
-        note=_("Delivery of order %(n)s") % {"n": shipment.order_id},
+        note=_("Bringing order %(n)s") % {"n": shipment.order_id},
         ref_type="orderline",
         ref_id=courier_line.pk,
     )
@@ -457,7 +462,7 @@ def report_problem(shipment, buyer, reason, text=""):
     from apps.market import services as market
 
     if reason not in ("damaged", "missing"):
-        raise LogisticsError(_("Please say whether it is damaged or missing."))
+        raise LogisticsError(_("Please say whether it is broken or did not arrive."))
     with transaction.atomic():
         shipment = Shipment.objects.select_for_update().get(pk=shipment.pk)
         if shipment.order.buyer_id != buyer.pk:
@@ -478,16 +483,16 @@ def resolve(shipment, worker, how, reason):
     from apps.market.models import OrderLine
 
     if how not in ("replace", "refund"):
-        raise LogisticsError(_("Please choose to replace the order or to refund it."))
+        raise LogisticsError(_("Please choose: do you make a new one, or do they get their UNIQ back?"))
     if len((reason or "").strip()) < 3:
-        raise LogisticsError(_("Please write a reason."))
+        raise LogisticsError(_("Please write why."))
     with transaction.atomic():
         shipment = Shipment.objects.select_for_update().get(pk=shipment.pk)
         line = market._lock_line(shipment.line)
         if not unit_services.is_worker(worker, line.offer.unit):
-            raise LogisticsError(_("Only a worker of the selling unit can decide this."))
+            raise LogisticsError(_("Only the people who work there can decide this."))
         if shipment.status != "failed" or line.status == OrderLine.CANCELLED:
-            raise LogisticsError(_("There is nothing to settle for this shipment."))
+            raise LogisticsError(_("Everything about this is settled."))
         if how == "replace":  # the hold stays; a damaged product is made again, a missing one is sent again
             if shipment.problem.startswith("damaged"):
                 line.status = OrderLine.PLACED
@@ -518,13 +523,13 @@ def _refund_line(line, reason):
     from apps.ledger.models import Transaction
 
     if line.hold_id and line.hold.status == "active":
-        ledger.release_hold(line.hold, _("Refunded: %(why)s") % {"why": reason.strip()})
+        ledger.release_hold(line.hold, _("You got it back: %(why)s") % {"why": reason.strip()})
     elif line.hold_id:
         tx = Transaction.objects.filter(kind="purchase", ref_type="orderline", ref_id=str(line.pk)).first()
         if tx is not None:
             ledger.post(
                 "correction",
-                _("Refunded: %(why)s") % {"why": reason.strip()},
+                _("You got it back: %(why)s") % {"why": reason.strip()},
                 [ledger.Leg(e.account, -e.amount) for e in tx.entries.all()],
                 ref=tx,
             )

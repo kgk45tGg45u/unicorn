@@ -5,10 +5,10 @@
 <body>
 <p class="noprint"><a href="#" data-print>{% translate "Print" %}</a></p>
 <h1>{% translate "Invoice" %} {{ invoice.number }}</h1>
-<p><strong>{{ seller.trader_name }}</strong><br>{{ address|linebreaksbr }}{% if seller.vat_id %}<br>{% translate "VAT ID" %}: {{ seller.vat_id }}{% endif %}</p>
+<p><strong>{{ seller.trader_name }}</strong><br>{{ address|linebreaksbr }}{% if seller.vat_id %}<br>{% translate "VAT number" %}: {{ seller.vat_id }}{% endif %}</p>
 <p>{% translate "To" %}:<br>{{ customer|linebreaksbr }}</p>
-<p>{% translate "Date" %}: {{ invoice.issued_on|date:"Y-m-d" }}</p>
-<table><thead><tr><th>{% translate "Item" %}</th><th class="r">{% translate "Quantity" %}</th><th class="r">{% translate "Unit price" %}</th><th class="r">{% translate "Total" %}</th></tr></thead>
+<p>{% translate "Date" %}: {{ invoice.issued_on|date:"j F Y" }}</p>
+<table><thead><tr><th>{% translate "What" %}</th><th class="r">{% translate "How many" %}</th><th class="r">{% translate "Price for one" %}</th><th class="r">{% translate "Total" %}</th></tr></thead>
 <tbody>{% for l in invoice.lines %}<tr><td>{{ l.item }}</td><td class="r">{{ l.quantity }}</td><td class="r">{{ l.unit_price }}</td><td class="r">{{ l.total }}</td></tr>{% endfor %}</tbody>
 <tfoot><tr><th colspan="3" class="r">{% translate "Total" %}</th><th class="r">{{ invoice.total }} {{ invoice.currency }}</th></tr></tfoot></table>
 <p>{{ invoice.vat_note }}</p>

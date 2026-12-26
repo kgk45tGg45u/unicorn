@@ -12,6 +12,7 @@ from django.utils.translation import gettext as _
 
 from apps.core import audit
 from apps.core.notify import notify
+from apps.core.words import plain
 from apps.tickets import briefs
 from apps.tickets import services as ticket_services
 
@@ -190,7 +191,7 @@ def template_needs(template, size) -> list[dict]:
                 "name": item.name,
                 "source": row.get("source", "unicorn"),
                 "uom": item.uom_id,
-                "quantity": f"{quantity.normalize():f}",
+                "quantity": plain(quantity),
                 "rhythm": "",
             }
         )
@@ -199,9 +200,7 @@ def template_needs(template, size) -> list[dict]:
         need = {"name": item.name, "source": "own_free", "uom": item.uom_id, "quantity": "1", "rhythm": ""}
         if row.get("source") == "to_buy":
             goes = max(Decimal(1), Decimal(str(row["lifetime_uses"])) / (Decimal(str(row["uses"])) * size))
-            need.update(
-                source="buy_outside", rhythm="lasting", lasts_for=f"{goes.quantize(Decimal('0.01')).normalize():f}"
-            )
+            need.update(source="buy_outside", rhythm="lasting", lasts_for=plain(goes.quantize(Decimal("0.01"))))
         rows.append(need)
     return rows
 
