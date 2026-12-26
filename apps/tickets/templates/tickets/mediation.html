@@ -49,6 +49,8 @@
   <div class="col-auto"><button class="btn btn-outline-secondary">{% translate "Record my time" %}</button></div>
 </form>
 {% endif %}
+{% if my_seat %}<form method="post" action="{% url 'tickets:seat_conflict' my_seat.pk %}" class="mt-4">{% csrf_token %}
+  <button class="btn btn-outline-secondary">{% translate "I cannot help here: please ask somebody else" %}</button></form>{% endif %}
 <form method="post" action="{% url 'tickets:mediation_action' ticket.number 'none' %}" class="mt-4">{% csrf_token %}
   <button class="btn btn-outline-danger">{% translate "No agreement: ask a panel of 12 to decide" %}</button>
 </form>

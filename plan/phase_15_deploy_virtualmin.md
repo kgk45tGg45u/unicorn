@@ -724,6 +724,22 @@ The owner asked for pages that people with little computer experience can use: t
 
 ---
 
+### - [x] P15.T38 — Who helps with a disagreement lands on the right page
+
+*Found while the pages under "Decide" were rewritten for P15.T35.*
+
+**Read:** P06.T09; P15.T28; docs/05 section 9.
+**Files:** `apps/tickets/` (mediation, confirm, draw, briefs, views, the page of a mediation), tests
+
+**Do:**
+1. A member who is drawn as a mediator got a message that led to the page with "Yes" and "No". One "no" there ended the mediation at once and passed it on to a panel. The message now leads to the page of the two sides, and nobody can say yes or no in a mediation.
+2. A mediator can say "I cannot help here" on that page. Somebody else is drawn for the time that is left, and can read and write like the others (before, the new member was not let in). When nobody helps any more, a panel decides.
+3. The check question about a problem with an order offers the words of the market as answers, so that only one of them is right.
+
+**Tests:** the message leads to the two sides and a vote changes nothing; the member drawn instead can open the page and write the agreement; after the last mediator stepped back the matter goes on; the question about a problem has three different answers.
+
+---
+
 ## Acceptance check for phase 15
 
 1. Staging and production run over HTTPS on the Virtualmin box, with static files, cron, email and backups.

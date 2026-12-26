@@ -231,6 +231,11 @@ def seat_page(request, pk):
 
     seat = _my_seat(request, pk)
     ticket = seat.confirmation.ticket
+    if seat.confirmation.root.round == "mediation":  # nobody votes there
+        if mediation.is_mediator_of(request.member, ticket):
+            return redirect("tickets:mediation", number=ticket.number)
+        messages.info(request, _("Somebody else helps with this now."))
+        return redirect("tickets:list")
     state = confirm.seat_state(seat)
     if state in ("check", "vote"):
         confirm.open_seat(seat)
@@ -412,6 +417,7 @@ def mediation_page(request, number):
             "thread": mediation.messages_for(ticket, member),
             "is_party": mediation.is_party(member, ticket),
             "is_mediator": mediation.is_mediator_of(member, ticket),
+            "my_seat": mediation.seats_that_help().filter(confirmation__ticket=ticket, member=member).first(),
             "agreement": p.get("agreement", ""),
             "confirmed": member.number in p.get("confirmed", []),
             "positions": p.get("positions", {}),

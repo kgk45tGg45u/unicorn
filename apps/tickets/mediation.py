@@ -3,6 +3,7 @@
 from datetime import timedelta
 
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
@@ -37,10 +38,14 @@ def is_party(member, ticket) -> bool:
     return any(unit_services.is_worker(member, u) for u in Unit.objects.filter(pk__in=p.get("units", [])))
 
 
+def seats_that_help():
+    """The seats of everybody who helps now: drawn at the start, or drawn for somebody who stepped back."""
+    drawn = Q(confirmation__round="mediation") | Q(confirmation__parent__round="mediation")
+    return Seat.objects.filter(drawn, replaced=False)
+
+
 def mediators(ticket):
-    return Member.objects.filter(
-        seats__confirmation__ticket=ticket, seats__confirmation__round="mediation", seats__replaced=False
-    ).distinct()
+    return Member.objects.filter(pk__in=seats_that_help().filter(confirmation__ticket=ticket).values("member_id"))
 
 
 def is_mediator_of(member, ticket) -> bool:
@@ -49,7 +54,7 @@ def is_mediator_of(member, ticket) -> bool:
 
 def running_for(member):
     """The mediations this member helps with that are still running."""
-    seats = Seat.objects.filter(member=member, replaced=False, confirmation__round="mediation")
+    seats = seats_that_help().filter(member=member)
     return Ticket.objects.filter(
         type="mediation", status="confirming", pk__in=seats.values("confirmation__ticket_id")
     ).order_by("pk")
@@ -106,25 +111,29 @@ def ask_for_help(author, happened, wish="", other_member=None, other_unit=None, 
 PREFERRED_POOLS: list = []
 
 
-def start(ticket):
-    """Draw the mediators from a preferred pool, else the volunteers, excluding the parties; else from everyone."""
-    k = get_param("governance.mediation.mediators")
+def _pool(ticket, eligible, k):
+    """Whom to draw `k` mediators from: a preferred pool, else the volunteers, else everyone (None). And its name."""
     volunteers = set(Member.objects.filter(is_mediator=True).values_list("pk", flat=True))
-    eligible = draw.eligible(ticket, "mediation")
-    if not eligible:
-        ticket_services.set_status(ticket, "open", _("Waiting until mediators can be drawn."))
-        return None
-    only, label = None, "everyone"
     for chooser in PREFERRED_POOLS:
         found = chooser(ticket)
         if found is None:
             continue
         name, pks = found
         if len([m for m in eligible if m.pk in pks and m.pk in volunteers]) >= k:
-            only, label = pks & volunteers, name
-            break
-    if only is None and len([m for m in eligible if m.pk in volunteers]) >= k:
-        only, label = volunteers, "volunteers"
+            return pks & volunteers, name
+    if len([m for m in eligible if m.pk in volunteers]) >= k:
+        return volunteers, "volunteers"
+    return None, "everyone"
+
+
+def start(ticket):
+    """Draw the mediators, never from the two sides."""
+    k = get_param("governance.mediation.mediators")
+    eligible = draw.eligible(ticket, "mediation")
+    if not eligible:
+        ticket_services.set_status(ticket, "open", _("Waiting until mediators can be drawn."))
+        return None
+    only, label = _pool(ticket, eligible, k)
     with transaction.atomic():
         ticket = Ticket.objects.select_for_update().get(pk=ticket.pk)
         ticket.action_payload = {**ticket.action_payload, "mediator_pool": label}
@@ -133,6 +142,30 @@ def start(ticket):
     confirmation = draw.draw(ticket, "mediation", k, only=only, deadline_hours=days * 24, needs_check=False)
     ticket_services.set_status(ticket, "confirming", _("With the mediators until %(date)s.") % {"date": _date(days)})
     return confirmation
+
+
+def replace(seat, why):
+    """A mediator steps back: somebody else is drawn for the time that is left. When nobody helps any more, a panel
+    decides (P15.T38)."""
+    ticket = seat.confirmation.ticket
+    only, _label = _pool(ticket, draw.eligible(ticket, "mediation"), 1)
+    hours_left = (seat.deadline - timezone.now()).total_seconds() / 3600
+    drawn = draw.draw(
+        ticket,
+        "replacement",
+        1,
+        parent=seat.confirmation.root,
+        only=only,
+        replaces=seat,
+        deadline_hours=hours_left,
+        needs_check=False,
+    )
+    seat.replaced = True
+    seat.save(update_fields=["replaced"])
+    audit.record("system", "seat.replaced", seat, why=str(why))
+    if not mediators(ticket).exists():
+        to_panel(ticket)
+    return drawn.seats.first()
 
 
 def _date(days):
@@ -260,7 +293,7 @@ def to_panel(ticket):
 def process_deadlines(now=None):
     """Mediations past their time without an agreement go to a panel. Safe to run twice."""
     now = now or timezone.now()
-    late = Seat.objects.filter(confirmation__round="mediation", replaced=False, deadline__lte=now)
+    late = seats_that_help().filter(deadline__lte=now)
     count = 0
     for ticket in Ticket.objects.filter(pk__in=late.values("confirmation__ticket_id")):
         if ticket.status == "confirming":

@@ -282,7 +282,8 @@ def audit_failure(run):
 
 
 def dispute(author, reason_label, what, unit, ref):
-    reasons = [_("Not received"), _("Damaged"), _("Not performed")]
+    # The words of the market, all three: another word for the same thing would be a wrong answer that is right.
+    reasons = [_("I did not get it"), _("It is broken or spoiled"), _("It did not take place as it should")]
     check = _check(
         _("What did the member report?"), str(reason_label), [str(r) for r in reasons], _("the first sentence")
     )

@@ -151,13 +151,13 @@ def draw(
         )
         seat.notified_at = timezone.now()
         seat.save(update_fields=["notified_at"])
-        notify(
-            m,
-            _("You were drawn to look at %(number)s: %(title)s. Please answer by %(when)s.")
-            % {"number": ticket.number, "title": ticket.title, "when": deadline.strftime("%Y-%m-%d %H:%M")},
-            f"/seat/{seat.pk}/",
-            email=True,
-        )
+        if "mediation" in (round, getattr(parent, "round", "")):  # nobody votes there: straight to the two sides
+            text, url = _("Can you help with a disagreement? %(title)s"), f"/tickets/{ticket.number}/mediation/"
+        else:
+            text = _("You were drawn to look at %(number)s: %(title)s. Please answer by %(when)s.")
+            url = f"/seat/{seat.pk}/"
+        words = {"number": ticket.number, "title": ticket.title, "when": deadline.strftime("%Y-%m-%d %H:%M")}
+        notify(m, text % words, url, email=True)
     audit.record(
         "system",
         "ticket.draw",

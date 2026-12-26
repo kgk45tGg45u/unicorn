@@ -4,7 +4,7 @@ import pytest
 from django.utils import timezone
 
 from apps.members.models import Member
-from apps.tickets import mediation
+from apps.tickets import confirm, mediation
 from apps.units.models import HoursEntry
 
 from .conftest import CHECK, make_member, open_seats, pool
@@ -266,3 +266,65 @@ def test_asking_for_help_needs_only_what_happened(client):
     assert Ticket.objects.filter(type="mediation").count() == 2
     client.post(reverse("tickets:mediation_new"), {"other": cem.number, "happened": "Me against me."})
     assert Ticket.objects.filter(type="mediation").count() == 2
+
+
+# --- The way of a member who helps (P15.T38) ---
+
+
+@pytest.fixture
+def just_logged_in(monkeypatch):
+    """The extra check with a code has its own test (apps/members/tests/test_sensitive.py)."""
+    monkeypatch.setattr("apps.core.decorators.checked_recently", lambda request: True)
+
+
+def test_who_helps_is_led_to_the_two_sides_and_never_asked_for_a_yes_or_a_no(client, just_logged_in):
+    _people, _a, _b, ticket = setup()
+    seat = open_seats(ticket, "mediation")[0]
+    page = f"/tickets/{ticket.number}/mediation/"
+    assert seat.member.notifications.get().url == page
+    client.force_login(seat.member.user)
+    response = client.get(f"/seat/{seat.pk}/")
+    assert response.status_code == 302 and response.url == page
+    assert client.get(page).status_code == 200
+    client.post(f"/seat/{seat.pk}/vote/", {"vote": "no", "reason": "I do not think that this should go ahead."})
+    ticket.refresh_from_db()
+    seat.refresh_from_db()
+    assert ticket.status == "confirming" and seat.vote is None  # one "no" would have ended the help at once
+    with pytest.raises(confirm.SeatError):
+        confirm.cast(seat, "yes")
+
+
+def test_who_cannot_help_is_replaced_by_somebody_who_can(client):
+    people, a, b, ticket = setup()
+    seat = open_seats(ticket, "mediation")[0]
+    client.force_login(seat.member.user)
+    assert f"/seat/{seat.pk}/conflict/" in client.get(f"/tickets/{ticket.number}/mediation/").content.decode()
+    client.post(f"/seat/{seat.pk}/conflict/")
+    helpers = mediator_members(ticket)
+    new = open_seats(ticket, "mediation")[-1]
+    assert len(helpers) == 3 and seat.member not in helpers and new.member in helpers and new.member.is_mediator
+    assert abs((new.deadline - seat.deadline).total_seconds()) < 60  # the time does not start again
+    assert mediation.running_for(new.member).get() == ticket and not mediation.running_for(seat.member).exists()
+    client.force_login(new.member.user)
+    assert client.get(new.member.notifications.get().url).status_code == 200
+    mediation.propose_agreement(ticket, new.member, "Ada pays Bo a coffee.")
+    client.force_login(seat.member.user)
+    assert client.get(f"/tickets/{ticket.number}/mediation/").status_code == 403
+    assert client.get(f"/seat/{seat.pk}/").status_code == 302
+
+    later = timezone.now() + timedelta(days=15)
+    confirm.process_deadlines(now=later)  # whoever helps is never counted as a "no"
+    ticket.refresh_from_db()
+    assert ticket.status == "panel" and mediation.process_deadlines(now=later) == 0
+
+
+def test_when_nobody_is_left_who_helps_others_decide():
+    _people, _a, _b, ticket = setup(mediators=3, others=0)
+    first, second, third = open_seats(ticket, "mediation")
+    confirm.declare_conflict(first)
+    confirm.declare_conflict(second)
+    ticket.refresh_from_db()
+    assert ticket.status == "confirming" and mediator_members(ticket) == [third.member]
+    confirm.declare_conflict(third)
+    ticket.refresh_from_db()
+    assert ticket.status != "confirming"

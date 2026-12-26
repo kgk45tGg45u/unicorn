@@ -97,7 +97,11 @@ def test_hf15_checks_route_to_people_a_possible_duplicate():
 def test_hf15_checks_route_to_people_a_dispute(monkeypatch):
     pool(8)
     ticket = briefs.dispute(
-        make_member("b@x.org", "Buyer"), "Damaged", "Bread", make_unit("bakery"), {"order_line": 1, "text": "torn"}
+        make_member("b@x.org", "Buyer"),
+        "It is broken or spoiled",
+        "Bread",
+        make_unit("bakery"),
+        {"order_line": 1, "text": "torn"},
     )
     assert ticket.type == "flag" and ticket.status == "confirming"
 
@@ -267,3 +271,14 @@ PENDING = {
     "flag_keep",
     "pause_unit",
 }
+
+
+def test_the_question_about_a_problem_with_an_order_has_one_right_answer():
+    """The reasons of the market are the answers: "Not received" next to "I did not get it" would be right as well."""
+    from apps.market.services import DISPUTE_REASONS
+
+    buyer, unit = make_member("b@x.org", "Buyer"), make_unit("bakery")
+    words = {str(v) for v in DISPUTE_REASONS.values()} | {"It did not take place as it should"}
+    for n, reason in enumerate(sorted(words)):
+        ticket = briefs.dispute(buyer, reason, "Bread", unit, {"order_line": n + 1})
+        assert set(ticket.check_choices) == words and ticket.check_choices[ticket.check_correct] == reason

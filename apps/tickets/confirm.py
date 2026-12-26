@@ -83,6 +83,12 @@ def seat_state(seat) -> str:
     return "vote" if seat.check_passed else "check"
 
 
+def _need_yes_no(seat):
+    """A mediator helps both sides to agree. A yes or a no is never asked of them, and would end the help at once."""
+    if seat.confirmation.root.round == "mediation":
+        raise SeatError(_("Nobody says yes or no here. Please help both sides to find an agreement."))
+
+
 def open_seat(seat):
     if seat.opened_at is None:
         seat.opened_at = timezone.now()
@@ -93,6 +99,7 @@ def answer_check(seat, choice) -> bool:
     """Answer the check question. After two wrong answers the seat is replaced. Returns True when right."""
     with transaction.atomic():
         seat = Seat.objects.select_for_update().get(pk=seat.pk)
+        _need_yes_no(seat)
         if seat_state(seat) != "check":
             raise SeatError(_("This seat is not waiting for an answer."))
         ticket = seat.confirmation.ticket
@@ -124,6 +131,7 @@ def cast(seat, vote, reason="", anonymous=False, ranking=None):
         raise SeatError(_("Please say why in at least %(n)s characters.") % {"n": MIN_REASON})
     with transaction.atomic():
         seat = Seat.objects.select_for_update().get(pk=seat.pk)
+        _need_yes_no(seat)
         if not member_services.is_verified(seat.member):  # HF-13
             raise SeatError(_("Only verified members can confirm."))
         state = seat_state(seat)
@@ -198,6 +206,10 @@ def replace_seat(seat, why):
     """Replace a seat with a newly drawn member. If nobody is left, the seat counts as a 'no'."""
     root = seat.confirmation.root
     ticket = seat.confirmation.ticket
+    if root.round == "mediation":
+        from . import mediation
+
+        return mediation.replace(seat, why)
     chain = 0
     s = seat
     while s.replaces_id:
@@ -330,8 +342,10 @@ def reasons(ticket):
 def process_deadlines(now=None):
     """Replace silent seats, count missing votes as 'no', and send reminders. Safe to run twice."""
     now = now or timezone.now()
+    from . import mediation
+
     open_seats = Seat.objects.filter(vote__isnull=True, replaced=False, confirmation__status="open").exclude(
-        confirmation__round="mediation"
+        pk__in=mediation.seats_that_help().values("pk")
     )
     late = 0
     for seat in open_seats.filter(deadline__lte=now).select_related("confirmation", "member"):
@@ -350,8 +364,6 @@ def process_deadlines(now=None):
         )
         seat.reminded_at = now
         seat.save(update_fields=["reminded_at"])
-    from . import mediation
-
     mediation.process_deadlines(now)
     # Tickets that found nobody to draw yet are tried again.
     from .models import Ticket
