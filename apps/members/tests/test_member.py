@@ -76,5 +76,7 @@ def test_a_member_can_choose_to_get_every_notification_by_email(client):
     m.refresh_from_db()
     assert m.email_all_notifications
     mail.outbox.clear()
-    notify(m, "Hello", "/tickets/")
-    assert len(mail.outbox) == 1
+    notify(m, "Lena has answered your question.\nPlease look at it.", "/tickets/")
+    (letter,) = mail.outbox
+    assert letter.subject == "Lena has answered your question. Please look at it."  # one line, and not just "Unicorn"
+    assert f"Hello {m.display_name}!" in letter.body and "/tickets/" in letter.body

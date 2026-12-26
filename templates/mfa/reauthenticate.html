@@ -3,7 +3,7 @@
 {% block reauthenticate_content %}
 <form method="post" action="{% url 'mfa_reauthenticate' %}" novalidate>{% csrf_token %}
   {{ form.non_field_errors }}
-  {% translate "One of your recovery codes" as l %}{% translate "You wrote them down for the day when your phone is lost. Each one works once." as h %}{% ask form.code label=l hint=h css="middle" %}
+  {% translate "One of your emergency codes" as l %}{% translate "You wrote them down for the day when your phone is lost. Each one works once." as h %}{% ask form.code label=l hint=h css="middle" %}
   {{ redirect_field }}
   <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Go on" %}</button></p>
 </form>

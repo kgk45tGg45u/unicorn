@@ -19,10 +19,10 @@
   <a class="skip-link" href="#content">{% translate "Skip to content" %}</a>
   {% include "partials/nav.html" %}
   {% if request.acting_helper %}
-  <div class="bg-warning-subtle border-bottom border-warning py-2" role="region" aria-label="{% translate 'Acting for another member' %}">
+  <div class="bg-warning-subtle border-bottom border-warning py-2" role="region" aria-label="{% translate 'You do this for somebody else' %}">
     <div class="container d-flex flex-wrap gap-2 justify-content-between align-items-center">
-      <strong>{% blocktranslate with name=request.member.display_name number=request.member.number %}You are acting for {{ name }} ({{ number }}){% endblocktranslate %}</strong>
-      <form method="post" action="{% url 'members:assist_stop' %}">{% csrf_token %}<button class="btn btn-sm btn-dark">{% translate "Stop acting" %}</button></form>
+      <strong>{% blocktranslate with name=request.member.display_name number=request.member.number %}You do this for {{ name }} ({{ number }}){% endblocktranslate %}</strong>
+      <form method="post" action="{% url 'members:assist_stop' %}">{% csrf_token %}<button class="btn btn-sm btn-dark" type="submit">{% translate "Stop" %}</button></form>
     </div>
   </div>
   {% endif %}

@@ -1,0 +1,20 @@
+{% extends "mfa/base_entrance.html" %}
+{% load i18n ui_tags %}
+{% block head_title %}{% translate "Log in" %}{% endblock head_title %}
+{% block content %}
+<h1>{% translate "One more step" %}</h1>
+<p class="lead reading">{% translate "You have set up a phone or computer that knows you. Use it now, so that nobody else can log in with your email." %}</p>
+{% if webauthn_form %}<form id="webauthn_form" method="post" action="{% url 'mfa_authenticate' %}">{% csrf_token %}{{ webauthn_form.non_field_errors }}{{ webauthn_form.credential.errors }}{{ webauthn_form.credential }}{{ redirect_field }}
+<p class="step-buttons"><button class="btn btn-primary btn-lg" type="button" id="mfa_webauthn_authenticate">{% translate "Use my face, finger or phone lock" %}</button></p></form>{% endif %}
+<details class="more"{% if form.errors %} open{% endif %}><summary>{% translate "I do not have my phone here" %}</summary>
+<form method="post" action="{% url 'mfa_authenticate' %}" novalidate>{% csrf_token %}{{ form.non_field_errors }}
+  {% translate "One of your emergency codes" as l %}{% translate "You wrote them down for the day when your phone is lost. Each one works once." as h %}{% ask form.code label=l hint=h css="middle" %}
+  {{ redirect_field }}<button class="btn btn-primary" type="submit">{% translate "Log in" %}</button></form></details>
+<p><button class="btn btn-link p-0" type="submit" form="logout-from-stage">{% translate "Go back to the start" %}</button></p>
+<form id="logout-from-stage" method="post" action="{% url 'account_logout' %}"><input type="hidden" name="next" value="{% url 'account_login' %}">{% csrf_token %}</form>
+{% if webauthn_form %}{{ js_data|json_script:"js_data" }}
+{% include "mfa/webauthn/snippets/scripts.html" %}
+<script data-allauth-onload="allauth.webauthn.forms.authenticateForm" type="application/json">{
+    "ids": {"authenticate": "mfa_webauthn_authenticate", "credential": "{{ webauthn_form.credential.auto_id }}", "data": "js_data"}
+}</script>{% endif %}
+{% endblock content %}

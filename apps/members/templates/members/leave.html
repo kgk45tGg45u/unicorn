@@ -1,16 +1,16 @@
 {% extends "base.html" %}
 {% load i18n %}
+{% block title %}{% translate "Leave Unicorn" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "Leave Unicorn" %}</h1>
 {% if member.status == "former" %}
-  <p>{% translate "You have already left. Your UNIQ stay yours and you can still spend them." %}</p>
+<h1>{% translate "You have left Unicorn" %}</h1>
+<p class="lead reading">{% translate "Your UNIQ stay yours. You can still log in and use them." %}</p>
+<p><a class="btn btn-primary" href="{% url 'market:index' %}">{% translate "Go to the market" %}</a></p>
 {% else %}
-  <p>{% translate "If you leave, you stop earning UNIQ, but the UNIQ you have are never taken away. You can still log in and spend them." %}</p>
-  {% if reasons %}
-    <div class="alert alert-warning"><p class="mb-1">{% translate "You cannot leave yet:" %}</p><ul class="mb-0">{% for r in reasons %}<li>{{ r }}</li>{% endfor %}</ul></div>
-  {% else %}
-    <form method="post">{% csrf_token %}<input type="hidden" name="confirm" value="1">
-      <button class="btn btn-danger" type="submit">{% translate "Yes, I want to leave" %}</button></form>
-  {% endif %}
+<h1>{% translate "Do you want to leave Unicorn?" %}</h1>
+<p class="lead reading">{% translate "You can leave at any time. Then you get no new UNIQ. Nobody takes away those that you have: you can still log in and use them." %}</p>
+{% if reasons %}<div class="alert alert-warning"><p class="mb-1">{% translate "This has to be finished first:" %}</p><ul class="mb-0">{% for r in reasons %}<li>{{ r }}</li>{% endfor %}</ul></div>
+{% else %}<form method="post" class="step-buttons">{% csrf_token %}<input type="hidden" name="confirm" value="1"><button class="btn btn-danger" type="submit">{% translate "Yes, I want to leave" %}</button><a class="btn btn-outline-primary" href="{% url 'members:my_account' %}">{% translate "No, I stay" %}</a></form>{% endif %}
+<p class="mt-4"><a href="{% url 'members:delete' %}">{% translate "I also want my data to be deleted" %}</a></p>
 {% endif %}
 {% endblock %}

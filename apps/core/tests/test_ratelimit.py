@@ -37,7 +37,7 @@ def test_the_21st_ticket_in_a_day_gets_429_and_the_window_resets_the_next_day(cl
             assert response.status_code == 302, i
         response = client.post("/tickets/new/idea/", {"title": "One too many", "body_md": "x", "scope": "all"})
         assert response.status_code == 429
-        assert "Please try again later" in response.content.decode()
+        assert "Please try it again in a while" in response.content.decode()
         assert Ticket.objects.count() == 20
         assert client.get("/tickets/new/idea/").status_code == 200  # reading is never limited
     with freeze_time("2026-11-24 10:00:00"):

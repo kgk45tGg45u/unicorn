@@ -1,15 +1,15 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Confirm that I know someone" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "Vouch for a member" %}</h1>
-<p>{% translate "By vouching you say: I know this person, and this is their only account." %}</p>
-{% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
-<form method="post">
-  {% csrf_token %}
-  <div class="mb-3"><label class="form-label" for="number">{% translate "Member number" %}</label>
-    <input class="form-control" id="number" name="number" placeholder="M-XXXX-XXXX" required></div>
-  <div class="mb-3"><label class="form-label" for="statement">{% translate "Your statement" %}</label>
-    <textarea class="form-control" id="statement" name="statement" rows="3" required></textarea></div>
-  <button class="btn btn-primary" type="submit">{% translate "Vouch" %}</button>
+<h1>{% translate "Confirm that I know someone" %}</h1>
+<p class="lead reading">{% translate "Behind every member there is one real person, and nobody has two accounts. So new people need members who know them. Please confirm only people whom you really know." %}</p>
+<form method="post" novalidate>{% csrf_token %}
+  {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+  <div class="ask"><label class="form-label" for="number">{% translate "What is their member number?" %}</label><div class="form-text" id="number-hint">{% translate "They find it in Unicorn on the page “Me”. For example: M-7K2P-9XQA" %}</div><input class="form-control middle" id="number" name="number" autocapitalize="characters" autocomplete="off" value="{{ typed.number }}" aria-describedby="number-hint" required></div>
+  <div class="ask"><label class="form-label" for="statement">{% translate "How do you know them?" %}</label><div class="form-text" id="statement-hint">{% translate "For example: We have been neighbours for ten years." %}</div><textarea class="form-control" id="statement" name="statement" rows="3" aria-describedby="statement-hint" required>{{ typed.statement }}</textarea></div>
+  <p class="reading">{% translate "With this you say: I know this person, and this is their only account." %}</p>
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Yes, I know this person" %}</button></p>
 </form>
+<p class="text-muted">{% blocktranslate count n=most %}You can confirm {{ n }} person each month.{% plural %}You can confirm up to {{ n }} people each month.{% endblocktranslate %}</p>
 {% endblock %}

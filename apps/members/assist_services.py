@@ -7,11 +7,11 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from apps.core import audit
+from apps.core import audit, words
 from apps.core.models import AuditEvent
 from apps.rules.services import get_param
 
-from . import services
+from . import deeds, services
 from .models import AssistConsent, AssistSummary, ContractTemplate, Member
 
 ALLOWED_SCOPES = tuple(key for key, _label in AssistConsent.SCOPES)
@@ -57,19 +57,23 @@ def start(helper, member, scopes, months=None):
     """The helper writes down who they will help, for what, and until when. The person must still sign."""
     scopes = [s for s in scopes if s in ALLOWED_SCOPES]
     longest = get_param("governance.assist.max_months")
-    months = min(int(months or longest), longest)
+    try:
+        months = min(int(months or longest), longest)
+    except ValueError:
+        months = 0
     if not services.is_verified(helper) or not services.is_verified(member):  # HF-13
-        raise AssistError(_("Both the helper and the person helped must be verified members."))
+        raise AssistError(_("This works only when both of you are members."))
     if helper.pk == member.pk:
-        raise AssistError(_("You cannot be your own helper."))
+        raise AssistError(_("This is your own number. Please write the number of the other person."))
     if not scopes:
-        raise AssistError(_("Please tick at least one thing the helper may do."))
+        raise AssistError(_("Please choose at least one thing that you may do for them."))
     if months < 1:
-        raise AssistError(_("Please choose how many months the consent lasts."))
-    if len(open_consents_of(helper)) >= get_param("governance.assist.max_assisted_per_helper"):
-        raise AssistError(_("A helper can help only a few members at the same time. This limit is full."))
+        raise AssistError(_("Please write for how many months, for example 12."))
+    most = get_param("governance.assist.max_assisted_per_helper")
+    if len(open_consents_of(helper)) >= most:
+        raise AssistError(_("You can help only %(n)s members at the same time. End one of them first.") % {"n": most})
     if any(c.helper_id == helper.pk for c in consents_about(member)):
-        raise AssistError(_("You already have a consent from this person."))
+        raise AssistError(_("You have asked this person already, or you help them already. Please look at the list."))
     with transaction.atomic():
         consent = AssistConsent.objects.create(
             member=member,
@@ -84,14 +88,14 @@ def start(helper, member, scopes, months=None):
 def sign_in_app(consent, member):
     """The person helped logged in with their own email code on the helper's device and signs."""
     if member.pk != consent.member_id:
-        raise AssistError(_("Only the person who is helped can sign this consent."))
+        raise AssistError(_("Only the person themselves can sign this."))
     if not is_open(consent):
-        raise AssistError(_("This consent has ended."))
+        raise AssistError(_("This has ended already."))
     if consent.signature_id is not None:
         return consent
     template = ContractTemplate.objects.filter(kind="assist_consent", is_current=True).first()
     if template is None:
-        raise AssistError(_("The text of the consent is not available yet."))
+        raise AssistError(_("There is no text to sign yet. Please try again later."))
     with transaction.atomic():
         consent = AssistConsent.objects.select_for_update().get(pk=consent.pk)
         consent.signature = services.sign(
@@ -105,7 +109,7 @@ def sign_in_app(consent, member):
 def attach_paper(consent, helper, uploaded_file):
     """The helper uploads a scan of the signed paper. It is kept as a private file of the person helped."""
     if helper.pk != consent.helper_id or not is_open(consent):
-        raise AssistError(_("Only the helper can add the paper, and only while the consent is open."))
+        raise AssistError(_("Only the person who helps can add the paper, and only as long as it is needed."))
     with transaction.atomic():
         consent = AssistConsent.objects.select_for_update().get(pk=consent.pk)
         consent.paper_copy = services.store_private_file(consent.member, uploaded_file, "other")
@@ -117,11 +121,11 @@ def attach_paper(consent, helper, uploaded_file):
 def witness_paper(consent, identity_helper):
     """An identity helper who met the person confirms the paper copy."""
     if not services.is_verified(identity_helper) or not identity_helper.is_identity_helper:
-        raise AssistError(_("Only an identity helper can confirm a paper consent."))
+        raise AssistError(_("Only members who check IDs can confirm a signed paper."))
     if identity_helper.pk in (consent.helper_id, consent.member_id):
-        raise AssistError(_("The helper and the person helped cannot confirm their own consent."))
+        raise AssistError(_("Somebody else has to confirm this paper, because it is about you."))
     if consent.paper_copy_id is None or not is_open(consent):
-        raise AssistError(_("There is no paper copy to confirm."))
+        raise AssistError(_("There is no signed paper to confirm."))
     with transaction.atomic():
         consent = AssistConsent.objects.select_for_update().get(pk=consent.pk)
         consent.witnessed_by = identity_helper
@@ -144,7 +148,7 @@ def waiting_for_witness(identity_helper):
 def revoke(consent, by):
     """The person helped or the helper can end it at any time; "Acting for" mode stops at once."""
     if by.pk not in (consent.member_id, consent.helper_id):
-        raise AssistError(_("Only the person helped or the helper can end this consent."))
+        raise AssistError(_("Only the two of you can end this."))
     with transaction.atomic():
         consent = AssistConsent.objects.select_for_update().get(pk=consent.pk)
         if consent.revoked_at is None:
@@ -171,7 +175,10 @@ def summary_lines(member, month):
     events = AuditEvent.objects.filter(
         actor_ref=member.number, created_at__date__gte=month, created_at__date__lt=end
     ).exclude(acted_by="")
-    return [f"{e.created_at:%Y-%m-%d %H:%M} {e.acted_by}: {e.verb}" for e in events.order_by("id")]
+    return [
+        f"{words.at_time(row['when'])}, {row['who']} ({row['number']}): {row['what']}"
+        for row in deeds.told(events.order_by("id"))
+    ]
 
 
 def send_monthly_summaries(today=None) -> int:
@@ -194,8 +201,12 @@ def send_monthly_summaries(today=None) -> int:
         address = member.user.email if member.user_id else ""
         if address and "@" in address:
             mail.send_mail(
-                _("What was done for you in Unicorn in %(month)s") % {"month": f"{month:%B %Y}"},
-                _("A helper did this for you:\n\n%(lines)s\n\nYou can see all of it under My account, Done for me.")
+                _("What was done for you in Unicorn in %(month)s") % {"month": words.month(month)},
+                _(
+                    "This was done for you, because you allowed it:\n\n%(lines)s\n\n"
+                    "You can see all of it in Unicorn: press Me, then “What a helper did for me”. "
+                    "There you can also end it at any time."
+                )
                 % {"lines": "\n".join(lines)},
                 None,
                 [address],

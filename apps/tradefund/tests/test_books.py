@@ -114,7 +114,7 @@ def test_the_audit_checks_the_fund_chain_and_the_fingerprint_covers_it():
     # break the chain in the database: the audit says so
     ChainHead.objects.filter(name="fund").update(last_hash="f" * 64)
     run = run_audit(full=True)
-    assert not run.ok and any("fund" in f for f in run.findings)
+    assert not run.ok and any("Shared euros: the last entry" in f for f in run.findings)
     assert h.pk
 
 

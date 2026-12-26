@@ -11,7 +11,7 @@ from django.db.models import Sum
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from apps.core import audit
+from apps.core import audit, words
 from apps.core.money import uniq
 from apps.core.notify import notify
 from apps.ledger import services as ledger
@@ -61,10 +61,10 @@ def suggest(period, lights) -> int:
         notify(
             member,
             _(
-                "Unspent UNIQ are piling up. You could move %(amount)s UNIQ into your retirement account; it stays "
-                "yours. Nothing moves unless you choose it."
+                "You could save %(n)s UNIQ for later. They stay yours. Many members have more UNIQ than they use, and "
+                "it helps all of us when some of them wait. Nothing happens unless you want it."
             )
-            % {"amount": amount},
+            % {"n": words.uniq(amount)},
             f"/me/retirement/?amount={amount}",
         )
         audit.record("system", "retirement.suggested", period, member=member.number)
@@ -85,7 +85,10 @@ def audit_done(member, period) -> bool:
 
 def start_plan(member) -> RetirementPlan:
     if not member_services.has_reached_pension_age(member):
-        raise ledger.LedgerError(_("A payout plan can start after pension age."))
+        raise ledger.LedgerError(
+            _("You can get it back month by month when you are %(age)s or older.")
+            % {"age": get_param("economy.pension.age")}
+        )
     plan, created = RetirementPlan.objects.get_or_create(member=member, defaults={"started_on": timezone.localdate()})
     if not created:  # started again: the months left count from today
         plan.active, plan.started_on = True, timezone.localdate()
@@ -103,11 +106,18 @@ def _months_done(plan, today) -> int:
     return (today.year - plan.started_on.year) * 12 + today.month - plan.started_on.month
 
 
+def monthly_amount(member, plan=None, today=None) -> tuple[Decimal, int]:
+    """What a member gets each month, and for how many months still: what they have saved, in equal parts."""
+    today = today or timezone.localdate()
+    done = _months_done(plan, today) if plan is not None and plan.active else 0
+    left = max(1, get_param("economy.retirement.payout_months") - done)
+    return uniq(ledger.balance(ledger.retirement_account(member)) / left), left
+
+
 def pay_plans(today=None) -> int:
     """Each month: the retirement balance divided by the months left (out of `payout_months`). Safe to run twice."""
     today = today or timezone.localdate()
     month = f"{today:%Y-%m}"
-    total_months = get_param("economy.retirement.payout_months")
     paid = 0
     for plan in RetirementPlan.objects.filter(active=True).select_related("member"):
         member = plan.member
@@ -117,15 +127,13 @@ def pay_plans(today=None) -> int:
             kind="retirement_out", ref_type="retirementplan", ref_id=f"{plan.pk}:{month}"
         ).exists():
             continue
-        balance = ledger.balance(ledger.retirement_account(member))
-        remaining = max(1, total_months - _months_done(plan, today))
-        amount = uniq(balance / remaining)
+        amount, _left = monthly_amount(member, plan, today)
         if amount <= 0:
             continue
         with transaction.atomic():
             ledger.post(
                 "retirement_out",
-                f"Retirement payout for {month}",
+                _("From what you saved for later, for %(month)s") % {"month": words.month(today)},
                 [
                     ledger.Leg(ledger.retirement_account(member), -amount),
                     ledger.Leg(ledger.member_account(member), amount),

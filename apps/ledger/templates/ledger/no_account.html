@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {% load i18n %}
+{% block title %}{% translate "My UNIQ" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "My UNIQ account" %}</h1>
-<p>{% translate "Your UNIQ account opens when you are a verified member." %}</p>
+<h1>{% translate "My UNIQ" %}</h1>
+<p class="lead reading">{% translate "Your account opens as soon as you are a member. Then you get UNIQ for your work, and you can use them for things and for help from others." %}</p>
+{% if request.member.status == "applicant" %}<p><a class="btn btn-primary" href="{% url 'members:join_next' %}">{% translate "See what is still missing" %}</a></p>{% endif %}
 {% endblock %}

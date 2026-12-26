@@ -1,80 +1,45 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Helping a member" %} · Unicorn{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Do things for somebody else" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "Helping a member" %}</h1>
-<p>{% translate "Some members cannot or do not want to use a device. With their written consent, a helper can place orders, book services, record hours, open tickets and write comments for them. Everything is marked as done on their behalf. A helper can never vote, sit as a confirmer, approve hours, handle trade fund money, sign, change bank details or delete an account for someone." %}</p>
+<h1>{% translate "Do things for somebody else" %}</h1>
+<p class="lead reading">{% translate "Some people have no phone or computer, or do not want to use one. When they allow it with their signature, another member can order, ask for help and enter hours for them. Unicorn always shows who did it." %}</p>
+{% for c in to_sign %}<div class="card hours-card is-running"><div class="card-body"><h2 class="h5">{% blocktranslate with name=c.helper.display_name %}{{ name }} wants to do things for you{% endblocktranslate %}</h2>
+  <p>{% blocktranslate with number=c.helper.number what=c.allowed day=c.valid_until|day %}{{ number }}. What it is about: {{ what }}. Until {{ day }}.{% endblocktranslate %}</p>
+  {% if text %}<details class="more"><summary>{% translate "Read what you sign" %}</summary><div class="reading">{{ text }}</div></details>{% endif %}
+  <div class="other-answers"><form method="post" action="{% url 'members:assist_sign' c.pk %}">{% csrf_token %}<button class="btn btn-primary" type="submit">{% translate "Yes, I allow it and sign" %}</button></form><form method="post" action="{% url 'members:assist_revoke' c.pk %}">{% csrf_token %}<button class="btn btn-outline-secondary" type="submit">{% translate "No" %}</button></form></div></div></div>{% endfor %}
+{% if acting_for %}<div class="alert alert-warning">{% blocktranslate with name=acting_for.member.display_name %}At the moment you do everything for {{ name }}, not for yourself.{% endblocktranslate %}
+  <form method="post" action="{% url 'members:assist_stop' %}" class="mt-2">{% csrf_token %}<button class="btn btn-sm btn-outline-dark" type="submit">{% translate "Stop, and go on for myself" %}</button></form></div>{% endif %}
 
-{% if acting_for %}
-<div class="alert alert-warning">{% blocktranslate with name=acting_for.member.display_name %}You are acting for {{ name }}.{% endblocktranslate %}
-  <form method="post" action="{% url 'members:assist_stop' %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-outline-dark">{% translate "Stop acting" %}</button></form></div>
-{% endif %}
+{% if active %}<h2>{% translate "People for whom I can do things" %}</h2>
+<ul class="rows narrow mb-4">{% for c in active %}<li class="need"><span><b>{{ c.member.display_name }}</b><span class="line">{% blocktranslate with number=c.member.number what=c.allowed day=c.valid_until|day %}{{ number }} · {{ what }} · until {{ day }}{% endblocktranslate %}</span></span>
+  <span class="need-buttons"><form method="post" action="{% url 'members:assist_act' c.pk %}">{% csrf_token %}<button class="btn btn-sm btn-primary" type="submit">{% blocktranslate with name=c.member.display_name %}Do something for {{ name }}{% endblocktranslate %}</button></form><form method="post" action="{% url 'members:assist_revoke' c.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "End it" %}<span class="visually-hidden">: {{ c.member.display_name }}</span></button></form></span></li>{% endfor %}</ul>{% endif %}
 
-<h2 class="h5">{% translate "People I can act for" %}</h2>
-<ul class="list-group mb-3">
-  {% for c in active %}<li class="list-group-item d-flex flex-wrap gap-2 justify-content-between align-items-center">
-    <span>{{ c.member.display_name }} ({{ c.member.number }}) · {% blocktranslate with until=c.valid_until|date:"Y-m-d" %}until {{ until }}{% endblocktranslate %}</span>
-    <span class="d-flex gap-2">
-      <form method="post" action="{% url 'members:assist_act' c.pk %}">{% csrf_token %}<button class="btn btn-sm btn-primary">{% blocktranslate with number=c.member.number %}Act for {{ number }}{% endblocktranslate %}</button></form>
-      <form method="post" action="{% url 'members:assist_revoke' c.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary">{% translate "End" %}</button></form>
-    </span></li>
-  {% empty %}<li class="list-group-item text-muted">{% translate "Nobody yet." %}</li>{% endfor %}
-</ul>
+{% if open %}<h2>{% translate "They still have to sign" %}</h2>
+<ul class="rows narrow mb-4">{% for c in open %}<li class="need"><span><b>{{ c.member.display_name }}</b><span class="line">{{ c.member.number }} · {% if c.paper_copy_id %}{% translate "The paper is here. Now a member who checks IDs asks them and confirms it." %}{% else %}{% translate "They log in with their email address, on their own device or on yours, and press Yes. Or they sign on paper." %}{% endif %}</span></span>
+  <form method="post" action="{% url 'members:assist_revoke' c.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Take it back" %}<span class="visually-hidden">: {{ c.member.display_name }}</span></button></form>
+  {% if not c.paper_copy_id %}<details class="more"><summary>{% translate "They signed on paper" %}</summary><form method="post" action="{% url 'members:assist_paper' c.pk %}" enctype="multipart/form-data">{% csrf_token %}
+    <div class="ask mb-3"><label class="form-label" for="scan-{{ c.pk }}">{% translate "A photo or a scan of the signed paper" %}</label><input class="form-control" type="file" id="scan-{{ c.pk }}" name="scan" accept=".pdf,.jpg,.jpeg,.png"></div><button class="btn btn-sm btn-primary" type="submit">{% translate "Add the paper" %}</button></form></details>{% endif %}</li>{% endfor %}</ul>{% endif %}
 
-{% if open %}
-<h2 class="h5">{% translate "Waiting for a signature" %}</h2>
-<ul class="list-group mb-3">
-  {% for c in open %}<li class="list-group-item">
-    {{ c.member.display_name }} ({{ c.member.number }})
-    {% if c.paper_copy_id %}<span class="badge text-bg-info">{% translate "paper added, waiting for an identity helper" %}</span>
-    {% else %}
-    <form method="post" action="{% url 'members:assist_paper' c.pk %}" enctype="multipart/form-data" class="d-flex gap-2 mt-2">{% csrf_token %}
-      <input class="form-control form-control-sm" type="file" name="scan" aria-label="{% translate 'Scan of the signed paper' %}">
-      <button class="btn btn-sm btn-outline-primary">{% translate "Add the signed paper" %}</button></form>
-    {% endif %}
-    <form method="post" action="{% url 'members:assist_revoke' c.pk %}" class="mt-1">{% csrf_token %}<button class="btn btn-sm btn-link">{% translate "Withdraw" %}</button></form>
-  </li>{% endfor %}
-</ul>
-{% endif %}
+{% if about_me %}<h2>{% translate "Who may do things for me" %}</h2>
+<ul class="rows narrow mb-4">{% for c in about_me %}<li class="need"><span><b>{{ c.helper.display_name }}</b><span class="line">{% blocktranslate with number=c.helper.number what=c.allowed day=c.valid_until|day %}{{ number }} · {{ what }} · until {{ day }}{% endblocktranslate %}</span></span>
+  <form method="post" action="{% url 'members:assist_revoke' c.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "End it" %}<span class="visually-hidden">: {{ c.helper.display_name }}</span></button></form></li>{% endfor %}</ul>{% endif %}
 
-<h2 class="h5">{% translate "Ask to help someone" %}</h2>
-<form method="post" action="{% url 'members:assist_start' %}" class="mb-4">{% csrf_token %}
-  <div class="mb-2"><label class="form-label" for="number">{% translate "Their member number" %}</label><input class="form-control" id="number" name="number" placeholder="M-XXXX-XXXX" required></div>
-  <fieldset class="mb-2"><legend class="form-label fs-6">{% translate "What may you do for them?" %}</legend>
-    {% for key, label in scopes %}<div class="form-check"><input class="form-check-input" type="checkbox" name="scopes" value="{{ key }}" id="scope-{{ key }}" checked><label class="form-check-label" for="scope-{{ key }}">{{ label }}</label></div>{% endfor %}</fieldset>
-  <div class="mb-2"><label class="form-label" for="months">{% translate "For how many months?" %}</label><input class="form-control" id="months" name="months" type="number" min="1" max="36" value="12"></div>
-  <button class="btn btn-primary">{% translate "Save" %}</button>
-</form>
+{% if to_witness %}<h2>{% translate "Signed papers to confirm" %}</h2>
+<p class="reading">{% translate "Please confirm one only if you met the person and they told you that they have signed it." %}</p>
+<ul class="rows narrow mb-4">{% for c in to_witness %}<li class="need"><span><b>{{ c.member.display_name }}</b><span class="line">{% blocktranslate with number=c.member.number helper=c.helper.display_name what=c.allowed %}{{ number }} · {{ helper }} wants to do this for them: {{ what }}{% endblocktranslate %}</span></span>
+  <form method="post" action="{% url 'members:assist_witness' c.pk %}">{% csrf_token %}<button class="btn btn-sm btn-primary" type="submit">{% translate "I met them, it is right" %}<span class="visually-hidden">: {{ c.member.display_name }}</span></button></form></li>{% endfor %}</ul>{% endif %}
 
-<h2 class="h5">{% translate "Consents about me" %}</h2>
-<ul class="list-group mb-4">
-  {% for c in about_me %}<li class="list-group-item">
-    {% blocktranslate with helper=c.helper.display_name number=c.helper.number %}{{ helper }} ({{ number }}) would help me{% endblocktranslate %}
-    {% if c.signature_id or c.witnessed_by_id %}<span class="badge text-bg-success">{% translate "signed" %}</span>
-    {% else %}
-      <form method="post" action="{% url 'members:assist_sign' c.pk %}" class="mt-2">{% csrf_token %}
-        {% if template %}<details class="mb-2"><summary>{% translate "Read the consent" %}</summary><div class="border rounded p-2">{{ template.body_md|linebreaks }}</div></details>{% endif %}
-        <button class="btn btn-sm btn-primary">{% translate "I agree and sign" %}</button></form>
-    {% endif %}
-    <form method="post" action="{% url 'members:assist_revoke' c.pk %}" class="mt-1">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary">{% translate "End this consent" %}</button></form>
-  </li>
-  {% empty %}<li class="list-group-item text-muted">{% translate "Nobody acts for me." %}</li>{% endfor %}
-</ul>
+{% if paper_summaries %}<h2>{% translate "Please give them this on paper" %}</h2>
+<p class="reading">{% translate "They have no email address. This is what was done for them last month." %}</p>
+{% for member, lines in paper_summaries %}<div class="card hours-card"><div class="card-body"><h3 class="h5">{{ member.display_name }} ({{ member.number }})</h3><ul class="mb-0">{% for line in lines %}<li>{{ line }}</li>{% endfor %}</ul></div></div>{% endfor %}{% endif %}
+
+<details class="more"{% if not active and not open and not to_sign and not to_witness %} open{% endif %}><summary>{% translate "I want to help somebody" %}</summary>
+<form method="post" action="{% url 'members:assist_start' %}" novalidate>{% csrf_token %}
+  <div class="ask"><label class="form-label" for="number">{% translate "What is their member number?" %}</label><div class="form-text" id="number-hint">{% translate "For example: M-7K2P-9XQA" %}</div><input class="form-control middle" id="number" name="number" autocapitalize="characters" autocomplete="off" aria-describedby="number-hint" required></div>
+  <fieldset class="ask"><legend class="form-label">{% translate "What may you do for them?" %}</legend><div class="choices">{% for key, label in scopes %}<label class="choice" for="scope-{{ key }}"><input class="form-check-input" type="checkbox" name="scopes" value="{{ key }}" id="scope-{{ key }}" checked><span><b>{{ label|capfirst }}</b></span></label>{% endfor %}</div></fieldset>
+  <div class="ask"><label class="form-label" for="months">{% translate "For how long?" %}</label><div class="form-text" id="months-hint">{% blocktranslate %}Up to {{ longest }} months. Both of you can end it at any time.{% endblocktranslate %}</div><div class="with-unit"><input class="form-control tiny" id="months" name="months" type="number" inputmode="numeric" min="1" max="{{ longest }}" value="{{ longest }}" aria-describedby="months-hint"><span>{% translate "months" %}</span></div></div>
+  <button class="btn btn-primary" type="submit">{% translate "Ask them" %}</button></form></details>
+<details class="more"><summary>{% translate "Show more: what nobody can do for somebody else" %}</summary><p class="reading">{% translate "Vote, decide when they were chosen, confirm the hours of others, handle the shared euros, sign, change bank details, and delete an account. Everyone does these things themselves." %}</p></details>
 <p><a href="{% url 'members:done_for_me' %}">{% translate "See what was done for me" %}</a></p>
-
-{% if to_witness %}
-<h2 class="h5">{% translate "Paper consents to confirm" %}</h2>
-<p class="small text-muted">{% translate "Confirm only if you met the person and saw that they signed." %}</p>
-<ul class="list-group mb-3">
-  {% for c in to_witness %}<li class="list-group-item d-flex justify-content-between align-items-center">
-    <span>{{ c.member.display_name }} ({{ c.member.number }}) · {{ c.helper.number }}</span>
-    <form method="post" action="{% url 'members:assist_witness' c.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-primary">{% translate "I met them: confirm" %}</button></form></li>{% endfor %}
-</ul>
-{% endif %}
-
-{% if paper_summaries %}
-<h2 class="h5">{% translate "Summaries to hand over on paper" %}</h2>
-{% for member, lines in paper_summaries %}<h3 class="h6">{{ member.display_name }} ({{ member.number }})</h3><pre class="small">{{ lines|join:"
-" }}</pre>{% endfor %}
-{% endif %}
 {% endblock %}

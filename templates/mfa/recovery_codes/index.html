@@ -1,0 +1,21 @@
+{% extends "mfa/recovery_codes/base.html" %}
+{% load i18n static ui_tags %}
+{% block head_title %}{% translate "My emergency codes" %}{% endblock head_title %}
+{% block content %}
+<h1>{% translate "My emergency codes" %}</h1>
+<p class="lead reading">{% translate "If your phone gets lost, you log in with the code from your email and one of these. Write them down now, and keep them in a safe place, for example with your papers. Each one works once." %}</p>
+{% if can_view_codes and unused_codes %}<div class="number-card"><span>{% blocktranslate count n=unused_codes|length %}{{ n }} code left{% plural %}{{ n }} codes left{% endblocktranslate %}</span><textarea class="form-control mt-2" id="recovery_codes" rows="{{ unused_codes|length }}" readonly aria-label="{% translate 'My emergency codes' %}">{% for code in unused_codes %}{% if forloop.counter0 %}
+{% endif %}{{ code }}{% endfor %}</textarea></div>
+{% else %}<p>{% blocktranslate count n=unused_codes|length %}You have {{ n }} emergency code left.{% plural %}You have {{ n }} emergency codes left.{% endblocktranslate %}</p>{% endif %}
+<p class="d-flex flex-wrap gap-2">{% if can_download_codes %}<a class="btn btn-primary" href="{% url 'mfa_download_recovery_codes' %}">{% translate "Save them as a file" %}</a>{% endif %}{% if can_generate_codes %}<a class="btn btn-outline-secondary" href="{% url 'mfa_generate_recovery_codes' %}">{% translate "Make new ones" %}</a>{% endif %}</p>
+{% if MFA_RECOVERY_CODES_SHOW_ONCE and can_view_codes %}<label class="choice narrow" for="codes_saved"><input class="form-check-input" type="checkbox" id="codes_saved"><span><b>{% translate "I have written them down" %}</b></span></label>{% endif %}
+<p><a href="{% url 'mfa_index' %}">{% translate "I have written them down. Go on" %}</a></p>
+{% endblock content %}
+{% block extra_body %}
+    {{ block.super }}
+    <script src="{% static 'mfa/js/recovery_codes.js' %}"></script>
+    <script src="{% static 'account/js/onload.js' %}"></script>
+    <script data-allauth-onload="allauth.recoveryCodes.forms.viewForm" type="application/json">{
+    "ids": {"saveConfirmation": "codes_saved", "recoveryCodes": "recovery_codes"}
+}</script>
+{% endblock extra_body %}

@@ -1,15 +1,20 @@
 {% extends "base.html" %}
 {% load i18n %}
-{% block title %}{% translate "My outside job" %} · Unicorn{% endblock %}
+{% block title %}{% translate "My job outside Unicorn" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "My outside job" %}</h1>
-<p class="text-muted">{% translate "This is optional. It only helps to measure whether Unicorn is attractive and how many members can live without a capitalist job. Nobody else sees your wage." %}</p>
-<form method="post" class="mw-28 mb-4">{% csrf_token %}
-  <div class="mb-3"><label class="form-label" for="job">{% translate "I have a capitalist job" %}</label>
-    <select class="form-select" id="job" name="has_job"><option value="">{% translate "I would rather not say" %}</option>
-      <option value="yes"{% if member.has_capitalist_job %} selected{% endif %}>{% translate "Yes" %}</option>
-      <option value="no"{% if member.has_capitalist_job == False %} selected{% endif %}>{% translate "No" %}</option></select></div>
-  <div class="mb-3"><label class="form-label" for="wage">{% translate "My net hourly wage in euros" %}</label><input class="form-control" id="wage" name="wage" inputmode="decimal" value="{{ wage }}"></div>
-  <button class="btn btn-primary" type="submit">{% translate "Save" %}</button>
+<h1>{% translate "Do you have a job outside Unicorn?" %}</h1>
+<p class="lead reading">{% translate "You do not have to answer. It only shows us how many of us can live without such a job, and whether work in Unicorn is worth it. Nobody else sees what you write." %}</p>
+<form method="post" novalidate>{% csrf_token %}
+  <fieldset class="ask"><legend class="form-label">{% translate "I have a job outside Unicorn" %}</legend>
+  <div class="choices">
+    <label class="choice" for="job-yes"><input class="form-check-input" type="radio" name="has_job" id="job-yes" value="yes"{% if member.has_capitalist_job %} checked{% endif %}><span><b>{% translate "Yes" %}</b></span></label>
+    <label class="choice" for="job-no"><input class="form-check-input" type="radio" name="has_job" id="job-no" value="no"{% if member.has_capitalist_job == False %} checked{% endif %}><span><b>{% translate "No" %}</b></span></label>
+    <label class="choice" for="job-silent"><input class="form-check-input" type="radio" name="has_job" id="job-silent" value=""{% if member.has_capitalist_job is None %} checked{% endif %}><span><b>{% translate "I would rather not say" %}</b></span></label>
+  </div></fieldset>
+  <div class="ask{% if problem %} has-problem{% endif %}"><label class="form-label" for="wage">{% translate "How much do you get there for one hour?" %} <span class="optional">{% translate "(you can leave this empty)" %}</span></label>
+    <div class="form-text" id="wage-hint">{% translate "What is left of it after tax and insurance. For example: 17.50" %}</div>
+    {% if problem %}<p class="problem" id="wage-problem" role="alert">{{ problem }}</p>{% endif %}
+    <div class="with-unit"><input class="form-control short" id="wage" name="wage" inputmode="decimal" autocomplete="off" value="{{ wage }}" aria-describedby="wage-hint{% if problem %} wage-problem{% endif %}"><span>{% translate "euros for one hour" %}</span></div></div>
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Save" %}</button></p>
 </form>
 {% endblock %}

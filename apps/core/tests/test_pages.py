@@ -31,4 +31,4 @@ def test_healthz_ok(client):
 def test_unknown_url_shows_friendly_404(client):
     response = client.get("/no-such-page/")
     assert response.status_code == 404
-    assert "cannot find that page" in response.content.decode()
+    assert "This page is not here" in response.content.decode()

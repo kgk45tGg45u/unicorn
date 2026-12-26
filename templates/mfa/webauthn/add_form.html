@@ -1,0 +1,18 @@
+{% extends "mfa/webauthn/base.html" %}
+{% load i18n ui_tags %}
+{% block head_title %}{% translate "Set up this phone or computer" %}{% endblock head_title %}
+{% block content %}
+<h1>{% translate "Set up this phone or computer" %}</h1>
+<p class="lead reading">{% translate "Press the button. Then your phone or computer asks for your face, your finger or the way you unlock it. Unicorn never gets a picture of them." %}</p>
+<form method="post" action="{% url 'mfa_add_webauthn' %}" novalidate>{% csrf_token %}
+  {{ form.non_field_errors }}{{ form.credential.errors }}{{ form.credential }}
+  {% translate "What shall we call it?" as l %}{% translate "So that you know later which one it is." as h %}{% translate "my phone" as x %}{% ask form.name label=l hint=h example=x css="middle" %}
+  {% if form.passwordless %}<details class="more"><summary>{% translate "Show more" %}</summary><label class="choice narrow" for="{{ form.passwordless.id_for_label }}"><input class="form-check-input" type="checkbox" name="{{ form.passwordless.html_name }}" id="{{ form.passwordless.id_for_label }}"{% if not form.is_bound or form.passwordless.value %} checked{% endif %}><span><b>{% translate "With it alone I can log in" %}</b><span>{% translate "Keep this tick. Take it away only for a small key that you plug in and that cannot do this: then you need the code from the email too." %}</span></span></label></details>{% endif %}
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="button" id="mfa_webauthn_add">{% translate "Set it up now" %}</button></p>
+</form>
+{% include "mfa/webauthn/snippets/scripts.html" %}
+{{ js_data|json_script:"js_data" }}
+<script data-allauth-onload="allauth.webauthn.forms.addForm" type="application/json">{
+    "ids": {"add": "mfa_webauthn_add", "passwordless": "{{ form.passwordless.auto_id }}", "credential": "{{ form.credential.auto_id }}", "data": "js_data"}
+}</script>
+{% endblock content %}

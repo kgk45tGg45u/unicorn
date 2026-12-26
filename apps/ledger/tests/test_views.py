@@ -27,7 +27,7 @@ def test_a_member_sees_only_their_own_entries(client):
     client.force_login(a.user)
     html = client.get(reverse("ledger:my_uniq")).content.decode()
     assert "Baking for A" in html and "Cleaning for B" not in html
-    assert "Paid for hours" in html
+    assert "For your work" in html
 
 
 def test_running_balance_and_csv_columns(client):

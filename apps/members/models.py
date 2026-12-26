@@ -39,10 +39,10 @@ class Member(models.Model):
 
     APPLICANT, MEMBER, SUSPENDED, FORMER = "applicant", "member", "suspended", "former"
     STATUS_CHOICES = [
-        (APPLICANT, _("applicant")),
+        (APPLICANT, _("new, not confirmed yet")),
         (MEMBER, _("member")),
-        (SUSPENDED, _("suspended")),
-        (FORMER, _("former member")),
+        (SUSPENDED, _("stopped for now")),
+        (FORMER, _("has left")),
     ]
 
     user = models.OneToOneField(User, on_delete=models.PROTECT, related_name="member")
@@ -84,11 +84,11 @@ class ContractTemplate(models.Model):
 
     KINDS = [
         ("membership", _("Membership contract")),
-        ("holder_agreement", _("Holder agreement")),
-        ("council_rules", _("Council rules")),
-        ("mandate", _("Mandate")),
-        ("assist_consent", _("Consent to be helped")),
-        ("outside_seller", _("Outside seller terms")),
+        ("holder_agreement", _("Agreement for euro keepers")),
+        ("council_rules", _("Rules of a workplace")),
+        ("mandate", _("What a chosen person may do")),
+        ("assist_consent", _("Permission to do things for somebody")),
+        ("outside_seller", _("Rules for selling to people outside Unicorn")),
     ]
 
     kind = models.CharField(max_length=20, choices=KINDS)
@@ -159,8 +159,8 @@ class PrivateFile(models.Model):
     KINDS = [
         ("licence", _("licence")),
         ("receipt", _("receipt")),
-        ("benefit_document", _("benefit document")),
-        ("other", _("other")),
+        ("benefit_document", _("paper for the help with bills")),
+        ("other", _("something else")),
     ]
 
     owner = models.ForeignKey(Member, on_delete=models.PROTECT, related_name="private_files")
@@ -255,7 +255,7 @@ class Waitlist(models.Model):
 class Skill(models.Model):
     """One trade a member can do. Shown in the portfolio; never used to rank or assign work (HF-10)."""
 
-    LEVELS = [("learning", _("learning")), ("able", _("able")), ("expert", _("expert"))]
+    LEVELS = [("learning", _("still learning")), ("able", _("can do it well")), ("expert", _("knows a lot about it"))]
 
     member = models.ForeignKey(Member, on_delete=models.CASCADE, related_name="skills")
     trade_name = models.CharField(max_length=80)
@@ -271,20 +271,20 @@ class Licence(models.Model):
     """A licence a trade needs by law (HF-17). The document is private; others see only the badge."""
 
     KINDS = [
-        ("legal_advice", _("legal advice")),
-        ("tax_advice", _("tax advice")),
-        ("health_care", _("health care")),
-        ("childcare_permit", _("childcare permit")),
-        ("master_craftsman", _("master craftsman")),
-        ("food_registration", _("food registration")),
-        ("passenger_transport", _("passenger transport")),
-        ("other", _("other")),
+        ("legal_advice", _("giving legal advice")),
+        ("tax_advice", _("giving tax advice")),
+        ("health_care", _("medical help and care")),
+        ("childcare_permit", _("looking after children")),
+        ("master_craftsman", _("a craft that needs a master")),
+        ("food_registration", _("making or selling food")),
+        ("passenger_transport", _("driving people")),
+        ("other", _("something else")),
     ]
     STATUSES = [
-        ("submitted", _("submitted")),
-        ("verified", _("verified")),
-        ("rejected", _("rejected")),
-        ("expired", _("expired")),
+        ("submitted", _("is being checked")),
+        ("verified", _("checked")),
+        ("rejected", _("not accepted")),
+        ("expired", _("has run out")),
     ]
 
     member = models.ForeignKey(Member, on_delete=models.PROTECT, related_name="licences")
@@ -312,11 +312,11 @@ class AssistConsent(models.Model):
     """A member's written consent that a helper may act for them ("on behalf of", docs/05 section 1, book p. 68)."""
 
     SCOPES = [
-        ("orders", _("place orders")),
-        ("bookings", _("book services")),
-        ("hours_entry", _("record hours")),
-        ("tickets", _("open tickets")),
-        ("comments", _("write comments")),
+        ("orders", _("order things")),
+        ("bookings", _("ask for help and book dates")),
+        ("hours_entry", _("enter their hours")),
+        ("tickets", _("ask, suggest or complain")),
+        ("comments", _("answer and write comments")),
     ]
 
     member = models.ForeignKey(Member, on_delete=models.PROTECT, related_name="assist_consents_received")

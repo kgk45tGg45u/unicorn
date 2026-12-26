@@ -47,7 +47,7 @@ def test_a_broken_account_balance_is_found(books):
         cursor.execute("UPDATE ledger_accountbalance SET balance = 99 WHERE account_id = %s", [acc.pk])
     run = run_audit()
     assert not run.ok
-    assert any("does not match its entries" in f for f in run.findings)
+    assert any("does not fit its entries" in f for f in run.findings)
     assert AuditEvent.objects.filter(verb="audit_failed").exists()
 
 

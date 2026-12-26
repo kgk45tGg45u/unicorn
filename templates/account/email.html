@@ -1,0 +1,18 @@
+{% extends "account/base_manage_email.html" %}
+{% load i18n ui_tags %}
+{% block head_title %}{% translate "My email address" %}{% endblock head_title %}
+{% block content %}
+<h1>{% translate "My email address" %}</h1>
+<p class="lead reading">{% translate "You log in with it, and Unicorn writes to you there. Other members do not see it." %}</p>
+<ul class="rows narrow mb-4">{% for a in emailaddresses|dictsortreversed:"primary" %}<li class="need"><span><b class="text-break">{{ a.email }}</b><span class="line">{% if not a.verified %}{% translate "Not confirmed yet: we have to send a code there." %}{% elif a.primary %}{% translate "Unicorn writes to this one." %}{% else %}{% translate "You can log in with it too." %}{% endif %}</span></span>
+  <form method="post" action="{% url 'account_email' %}" class="need-buttons">{% csrf_token %}<input type="hidden" name="email" value="{{ a.email }}">
+  {% if not a.verified %}<button class="btn btn-sm btn-primary" type="submit" name="action_send">{% translate "Send me a code" %}</button>{% elif not a.primary %}<button class="btn btn-sm btn-primary" type="submit" name="action_primary">{% translate "Write to this one" %}</button>{% endif %}
+  {% if not a.primary %}<button class="btn btn-sm btn-outline-secondary" type="submit" name="action_remove">{% translate "Take it off" %}<span class="visually-hidden">: {{ a.email }}</span></button>{% endif %}</form></li>
+{% empty %}<li>{% translate "There is no address yet. Please add one, so that you can log in." %}</li>{% endfor %}</ul>
+{% if can_add_email %}<h2>{% translate "I have a new address" %}</h2>
+<form method="post" action="{% url 'account_email' %}" novalidate>{% csrf_token %}
+  {{ form.non_field_errors }}
+  {% translate "Your new email address" as l %}{% translate "We send a code there. When you have entered it, choose “Write to this one”, and take the old one off." as h %}{% ask form.email label=l hint=h css="middle" mode="email" %}
+  <p class="step-buttons"><button class="btn btn-primary" type="submit" name="action_add">{% translate "Send me the code" %}</button></p>
+</form>{% endif %}
+{% endblock content %}

@@ -17,9 +17,10 @@ Including another URLconf
 
 from django.conf import settings
 from django.contrib import admin
-from django.urls import include, path
+from django.urls import include, path, re_path
 
 from apps.core.admin import lock_admin
+from apps.members.views import no_password
 
 admin.autodiscover()
 lock_admin()
@@ -28,6 +29,7 @@ urlpatterns = [
     path(f"{settings.ADMIN_PATH}/staging/world/", include("apps.testworld.urls")),  # staging only
     path(f"{settings.ADMIN_PATH}/", include("apps.operators.urls")),  # the operators' pages, behind the same gate
     path(f"{settings.ADMIN_PATH}/", admin.site.urls),
+    re_path(r"^accounts/password/", no_password),  # nobody has one (docs/08 section 3), so nobody can set one
     path("accounts/", include("allauth.urls")),
     path("", include("apps.members.urls")),
     path("", include("apps.ledger.urls")),

@@ -26,7 +26,7 @@ def test_suggestions_go_out_only_when_the_light_is_amber_or_red():
     assert not Notification.objects.filter(member=m).exists()
     assert retirement.suggest(period, AMBER) == 1
     note = Notification.objects.get(member=m)
-    assert "5.0000 UNIQ" in note.text and note.url == "/me/retirement/?amount=5.0000"  # half of the excess
+    assert "5 UNIQ" in note.text and note.url == "/me/retirement/?amount=5.0000"  # half of the excess
     assert retirement.suggest(period, AMBER) == 0  # once a month
 
 

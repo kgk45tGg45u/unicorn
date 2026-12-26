@@ -149,6 +149,15 @@ def my_topics(member):
     return list(ReputationScore.objects.filter(member=member).order_by("-score"))
 
 
+def topic_name(topic) -> str:
+    """ "question:wood" in words: "Question: wood"."""
+    from apps.tickets.types import TYPES
+
+    kind, _sep, trade = topic.partition(":")
+    name = str(TYPES[kind].noun if kind in TYPES else kind)
+    return f"{name}: {trade}" if trade else name
+
+
 def set_suggestions(member, on: bool):
     member.suggest_me = bool(on)
     member.save(update_fields=["suggest_me"])

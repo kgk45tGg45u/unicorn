@@ -3,14 +3,18 @@ import io
 from django.contrib import messages
 from django.contrib.auth import logout as auth_logout
 from django.contrib.auth.decorators import login_required
-from django.http import FileResponse, Http404, HttpResponseForbidden
+from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_POST
 
+from apps.core import countries
 from apps.core.markdown import render as markdown
+from apps.plan import services as plan_services
+from apps.rules.services import get_param
 
 from . import contract_words, crypto, services
 from .assist import assist_never
@@ -28,22 +32,40 @@ from .models import (
 )
 
 
+def _refused(request, why):
+    return render(request, "403.html", {"message": why}, status=403)
+
+
+def _day(text):
+    """A day from a date field, or None when it is empty or does not exist (31 February)."""
+    try:
+        return parse_date(text or "")
+    except ValueError:
+        return None
+
+
+def no_password(request):
+    """The login library has pages for passwords. Unicorn stores none (docs/08 section 3), so they lead elsewhere."""
+    messages.info(
+        request,
+        _("There are no passwords in Unicorn. You log in with a code from your email, or with your face or finger."),
+    )
+    return redirect("members:my_account" if request.user.is_authenticated else "account_login")
+
+
 @login_required
 def my_account(request):
     member = request.member
     if member is None:
         return redirect("members:join_about")
-    missing = []
-    if member.status == Member.APPLICANT:
-        if member.joined_at is None:
-            missing.append("contract")
-        missing.append("verification")
+    applicant = member.status == Member.APPLICANT
     return render(
         request,
         "members/my_account.html",
         {
             "member": member,
-            "missing": missing,
+            "missing": [s for s in services.joining_steps(member) if not s["done"]] if applicant else [],
+            "country": countries.name_of(member.country),
             "vouches": member.vouches_received.select_related("voucher"),
             "checks": member.checks_received.select_related("helper"),
             "offer_contact": services.get_private(member).get("offer_contact", ""),
@@ -55,7 +77,11 @@ def my_account(request):
 def _reputation_context(member):
     from apps.reputation import services as reputation
 
-    return {"helpful_count": reputation.helpful_count(member), "my_topics": reputation.my_topics(member)}
+    return {
+        "helpful_count": reputation.helpful_count(member),
+        "helpful_months": get_param("reputation.window_months"),
+        "my_topics": [{"name": reputation.topic_name(t.topic), "score": t.score} for t in reputation.my_topics(member)],
+    }
 
 
 def public_profile(request, number):
@@ -75,9 +101,17 @@ def public_profile(request, number):
             "profile": member,
             "skills": member.skills.all() if member.public_profile else [],
             "badges": badges,
+            "free": Availability.objects.filter(member=member).first() if member.public_profile else None,
+            "units": _workplaces(member) if member.public_profile else [],
             "hidden": hidden,
         },
     )
+
+
+def _workplaces(member) -> list:
+    """Where somebody works at the moment, for their public page (docs/06 section 3)."""
+    rows = member.unit_memberships.filter(left_at__isnull=True).exclude(unit__status__in=["closed", "merged"])
+    return [m.unit for m in rows.exclude(unit__kind="coordination").select_related("unit")]
 
 
 def _parts(template):
@@ -132,7 +166,7 @@ def contract(request):
 def private_file(request, pk):
     pf = get_object_or_404(PrivateFile, pk=pk)
     if not services.can_view_file(request.member, pf):
-        return HttpResponseForbidden(_("You are not allowed to open this file."))
+        return _refused(request, _("This file is private. Only the person it belongs to can open it."))
     try:
         name, data = services.read_private_file(pf)
     except crypto.KeyDestroyed:
@@ -144,53 +178,60 @@ def private_file(request, pk):
 def vouch_page(request):
     member = request.member
     if member is None or not services.is_verified(member):
-        return HttpResponseForbidden(_("Only verified members can vouch for others."))
+        return _refused(request, _("You can do this as soon as you are a member yourself."))
     error = None
     if request.method == "POST":
         target = Member.objects.filter(number=request.POST.get("number", "").strip().upper(), deleted=False).first()
         if target is None:
-            error = _("We could not find a member with that number.")
+            error = _("There is no member with this number. Please look at it again.")
         else:
             try:
                 services.vouch(member, target, request.POST.get("statement", ""))
             except services.IdentityError as e:
                 error = str(e)
             else:
-                messages.success(request, _("Thank you. Your vouch is recorded."))
+                messages.success(
+                    request, _("Thank you. You have confirmed that you know %(who)s.") % {"who": target.display_name}
+                )
                 return redirect("members:vouch")
-    return render(request, "members/vouch.html", {"error": error})
+    most = get_param("membership.vouches_per_voucher_per_month")
+    return render(request, "members/vouch.html", {"error": error, "typed": request.POST, "most": most})
 
 
 @login_required
 def identity_check_page(request):
     member = request.member
     if member is None or not (services.is_verified(member) and member.is_identity_helper):
-        return HttpResponseForbidden(_("Only identity helpers can record in-person checks."))
+        return _refused(request, _("Only members who check IDs can open this page."))
     error = None
     if request.method == "POST":
         target = Member.objects.filter(number=request.POST.get("number", "").strip().upper(), deleted=False).first()
-        seen_on = parse_date(request.POST.get("seen_on", ""))
+        seen_on = _day(request.POST.get("seen_on"))
         if target is None:
-            error = _("We could not find a member with that number.")
+            error = _("There is no member with this number. Please look at it again.")
         elif seen_on is None:
-            error = _("Please enter the date as YYYY-MM-DD.")
+            error = _("Please choose the day when you met.")
         else:
             try:
                 services.record_in_person_check(member, target, seen_on, request.POST.get("town", ""))
             except services.IdentityError as e:
                 error = str(e)
             else:
-                messages.success(request, _("The check is recorded."))
+                messages.success(
+                    request, _("Thank you. It is written down that you met %(who)s.") % {"who": target.display_name}
+                )
                 return redirect("members:identity_check")
-    return render(request, "members/identity_check.html", {"error": error})
+    context = {"error": error, "typed": request.POST, "today": timezone.localdate().isoformat()}
+    return render(request, "members/identity_check.html", context)
 
 
 NOTICE_FOREIGN = gettext_lazy(
-    "The laws of your country apply to your work, your sales and the money you hold: "
-    "taxes, VAT, labour law and licences. Unicorn starts as a German association, and members abroad are welcome."
+    "You live outside Germany, and you are welcome. For your work and for what you sell, the laws of your country "
+    "count: its taxes, its rules for work and its licences. Unicorn itself is a German association."
 )
 NOTICE_BENEFITS = gettext_lazy(
-    "Income from Unicorn can count against means-tested benefits. We will warn you again when you pass 15 hours a week."
+    "You get money from the state that depends on how much you have. What you get in Unicorn can count against it, so "
+    "please ask the office. We tell you again when you work more than 15 hours a week."
 )
 
 
@@ -249,7 +290,6 @@ def join_next(request):
         notices.append(NOTICE_BENEFITS)
     context = {"member": member, "notices": notices, "steps": services.joining_steps(member)}
     return render(request, "members/join_next.html", context)
-    return render(request, "members/join_next.html", {"member": member, "notices": notices})
 
 
 @login_required
@@ -257,7 +297,7 @@ def launch(request):
     member = request.member
     state = SiteState.get()
     if member is None or not member.is_founder:
-        return HttpResponseForbidden(_("Only founders can launch Unicorn."))
+        return _refused(request, _("Only the founders can start Unicorn."))
     error = None
     if request.method == "POST":
         try:
@@ -265,7 +305,7 @@ def launch(request):
         except services.IdentityError as e:
             error = str(e)
         else:
-            messages.success(request, _("Your click is recorded."))
+            messages.success(request, _("Thank you. Your answer counts."))
             return redirect("members:launch")
     return render(
         request,
@@ -285,38 +325,15 @@ def portfolio(request):
     member = request.member
     if member is None:
         return redirect("members:join_about")
-    error = None
-    if request.method == "POST":
-        action = request.POST.get("action")
-        if action == "skill" and request.POST.get("trade_name", "").strip():
-            services.add_skill(
-                member,
-                request.POST["trade_name"],
-                request.POST.get("level", "able"),
-                request.POST.get("trade_code", ""),
-                request.POST.get("description", ""),
-            )
-        elif action == "delete_skill":
-            Skill.objects.filter(member=member, pk=request.POST.get("id") or 0).delete()
-        elif action == "availability":
-            try:
-                services.set_availability(member, request.POST.get("hours_per_week"), request.POST.get("note", ""))
-            except services.IdentityError as e:
-                error = str(e)
-        elif action == "public":
-            member.public_profile = bool(request.POST.get("public_profile"))
-            member.save(update_fields=["public_profile"])
-        elif action == "licence":
-            upload = request.FILES.get("document")
-            kind = request.POST.get("kind")
-            if upload is None or kind not in dict(Licence.KINDS):
-                error = _("Please choose the kind of licence and a file.")
-            else:
-                try:
-                    services.submit_licence(member, kind, upload, parse_date(request.POST.get("expires_on", "")))
-                except services.FileRejected as e:
-                    error = str(e)
-        if error is None:
+    error, action = None, request.POST.get("action") if request.method == "POST" else ""
+    if action:
+        try:
+            said = _change_portfolio(member, action, request)
+        except (services.IdentityError, services.FileRejected) as e:
+            error = str(e)
+        else:
+            if said:
+                messages.success(request, said)
             return redirect("members:portfolio")
     return render(
         request,
@@ -328,9 +345,39 @@ def portfolio(request):
             "licences": member.licences.all(),
             "levels": Skill.LEVELS,
             "licence_kinds": Licence.KINDS,
+            "works": plan_services.kinds_of_work(),
+            "typed": request.POST,
+            "wrong": action if error else "",
             "error": error,
         },
     )
+
+
+def _change_portfolio(member, action, request) -> str:
+    """One change on the page "What I can do". Answers with what to say about it."""
+    p = request.POST
+    if action == "skill":
+        skill = services.add_skill(
+            member, p.get("trade_name", ""), p.get("level", "able"), p.get("trade_code", ""), p.get("description", "")
+        )
+        return _("“%(what)s” is on your list now.") % {"what": skill.trade_name}
+    if action == "delete_skill":
+        Skill.objects.filter(member=member, pk=p["id"] if p.get("id", "").isdigit() else 0).delete()
+        return _("It is no longer on your list.")
+    if action == "availability":
+        services.set_availability(member, p.get("hours_per_week"), p.get("note", ""))
+        return _("Saved.")
+    if action == "public":
+        member.public_profile = bool(p.get("public_profile"))
+        member.save(update_fields=["public_profile"])
+        return _("Others can see it now.") if member.public_profile else _("Only you can see it now.")
+    if action == "licence":
+        upload, kind = request.FILES.get("document"), p.get("kind")
+        if upload is None or kind not in dict(Licence.KINDS):
+            raise services.FileRejected(_("Please choose what the licence is for, and a photo or a file of it."))
+        services.submit_licence(member, kind, upload, _day(p.get("expires_on")))
+        return _("Thank you. Members chosen at random look at it now. You get a message with the answer.")
+    return ""
 
 
 @login_required
@@ -345,7 +392,7 @@ def leave_page(request):
         except services.LeaveBlocked as e:
             reasons = e.reasons
         else:
-            messages.success(request, _("You have left Unicorn. Your UNIQ stay yours and you can still spend them."))
+            messages.success(request, _("You have left Unicorn. Your UNIQ stay yours, and you can still use them."))
             return redirect("members:my_account")
     return render(request, "members/leave.html", {"member": member, "reasons": reasons})
 
@@ -366,7 +413,15 @@ def delete_page(request):
             auth_logout(request)
             messages.success(request, _("Your account is deleted."))
             return redirect("core:home")
-    return render(request, "members/delete.html", {"member": member, "reasons": reasons})
+    return render(request, "members/delete.html", {"member": member, "reasons": reasons, "left": _uniq_left(member)})
+
+
+def _uniq_left(member):
+    """The UNIQ somebody still has, their savings among them: nobody can use them after the account is deleted."""
+    from apps.ledger import services as ledger
+    from apps.ledger.models import Account
+
+    return sum(ledger.balance(a) for a in Account.objects.filter(member=member))
 
 
 @login_required

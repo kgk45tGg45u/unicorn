@@ -1,0 +1,8 @@
+{% extends "account/base_manage.html" %}
+{% load i18n %}
+{% block head_title %}{% translate "Log out" %}{% endblock head_title %}
+{% block content %}
+<h1>{% translate "Do you want to log out?" %}</h1>
+<p class="lead reading">{% translate "Do it when others use this phone or computer too. You can log in again at any time." %}</p>
+<form method="post" action="{% url 'account_logout' %}" class="step-buttons">{% csrf_token %}{{ redirect_field }}<button class="btn btn-primary btn-lg" type="submit">{% translate "Log out" %}</button><a class="btn btn-outline-primary" href="{% url 'members:my_account' %}">{% translate "No, stay here" %}</a></form>
+{% endblock content %}

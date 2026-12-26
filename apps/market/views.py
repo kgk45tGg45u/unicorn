@@ -338,11 +338,10 @@ def _minutes_from(p, hours_key="hours", minutes_key="minutes"):
         except ValidationError as e:
             raise services.MarketError(" ".join(e.messages)) from None
     try:
-        hours = Decimal((p.get(hours_key) or "0").replace(",", "."))
-        minutes = int(p.get(minutes_key) or 0)
-    except (InvalidOperation, ValueError):
+        whole = int(Decimal((p.get(hours_key) or "0").replace(",", ".")) * 60)
+        return whole + int(p.get(minutes_key) or 0)
+    except (InvalidOperation, ValueError, OverflowError):
         raise services.MarketError(_("Please write the hours as a number, for example 2.5.")) from None
-    return int(hours * 60) + minutes
 
 
 @assist_allowed("bookings")

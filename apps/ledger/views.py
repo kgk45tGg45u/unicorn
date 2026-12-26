@@ -1,7 +1,9 @@
 import csv
 from datetime import date
+from decimal import InvalidOperation
 from zoneinfo import ZoneInfo
 
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.http import HttpResponse
@@ -9,23 +11,26 @@ from django.shortcuts import redirect, render
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
+from apps.core import money
 from apps.core.decorators import sensitive_action
-from apps.core.words import month
+from apps.core.words import month, plain, uniq
+from apps.rules.services import get_param
 from apps.rules.words import amount
 
 from . import services
 from .models import Account, Entry
 
+# What happened, in a word or two. The written reason beside it says exactly what it was for.
 KIND_WORDS = {
-    "hours_pay": gettext_lazy("Paid for hours"),
-    "tax": gettext_lazy("Flat tax"),
-    "purchase": gettext_lazy("Purchase"),
+    "hours_pay": gettext_lazy("For your work"),
+    "tax": gettext_lazy("Your share for everyone"),
+    "purchase": gettext_lazy("Bought"),
     "rent": gettext_lazy("Rent"),
-    "transfer": gettext_lazy("Pension"),
-    "retirement_in": gettext_lazy("Into retirement account"),
-    "retirement_out": gettext_lazy("From retirement account"),
-    "cancel": gettext_lazy("Period close"),
-    "correction": gettext_lazy("Correction"),
+    "transfer": gettext_lazy("Pension or support"),
+    "retirement_in": gettext_lazy("To your savings"),
+    "retirement_out": gettext_lazy("From your savings"),
+    "cancel": gettext_lazy("End of the month"),
+    "correction": gettext_lazy("Put right"),
 }
 
 
@@ -44,6 +49,7 @@ def _rows(member):
                 "kind": KIND_WORDS.get(tx.kind, tx.kind),
                 "reason": tx.reason,
                 "amount": entry.amount,
+                "size": abs(entry.amount),
                 "balance": after,
             }
         )
@@ -73,7 +79,7 @@ def my_uniq(request):
             "held": services.balance(account) - services.available(account),
             "available": services.available(account),
             "retirement": services.balance(services.retirement_account(member)),
-            "tax_rate": services.current_period().tax_rate,
+            "tax": amount("%", services.current_period().tax_rate),
             "page": page,
         },
     )
@@ -170,41 +176,52 @@ def open_books_csv(request):
     return response
 
 
+def _amount_typed(text):
+    """What somebody typed as a number of UNIQ, or None: "5", "2.5" and "2,5" are all right."""
+    try:
+        return money.typed(text)
+    except InvalidOperation:
+        return None
+
+
 @login_required
 @sensitive_action(allow_get=True)
 def retirement(request):
-    from decimal import Decimal, InvalidOperation
-
-    from django.contrib import messages
-
     member = _member_or_none(request)
     if member is None:
         return render(request, "ledger/no_account.html")
     error = None
+    typed = request.POST.get("amount", "") if request.method == "POST" else request.GET.get("amount", "")
     if request.method == "POST":
+        number, back = _amount_typed(typed), request.POST.get("direction") == "out"
         try:
-            amount = Decimal(request.POST.get("amount", "").replace(",", "."))
-        except InvalidOperation:
-            amount = None
-        try:
-            if amount is None:
-                raise services.LedgerError(_("Please enter the amount as a number."))
-            if request.POST.get("direction") == "out":
-                services.from_retirement(member, amount)
-            else:
-                services.to_retirement(member, amount)
+            if number is None:
+                raise services.LedgerError(_("Please write how many UNIQ, as a number. For example: 5"))
+            (services.from_retirement if back else services.to_retirement)(member, number)
         except services.LedgerError as e:
             error = str(e)
         else:
-            messages.success(request, _("Done."))
+            words = {"n": uniq(number)}
+            messages.success(
+                request,
+                _("%(n)s UNIQ are back in your account.") % words
+                if back
+                else _("You have saved %(n)s UNIQ for later.") % words,
+            )
             return redirect("ledger:retirement")
+    elif _amount_typed(typed) is not None:
+        typed = plain(_amount_typed(typed))  # a message may suggest an amount
+    account = services.member_account(member)
     return render(
         request,
         "ledger/retirement.html",
         {
             "error": error,
-            "balance": services.balance(services.member_account(member)),
+            "typed": typed,
+            "available": services.available(account),
             "retirement": services.balance(services.retirement_account(member)),
+            "may_take_back": services.may_take_back(member),
+            "age": get_param("economy.pension.age"),
         },
     )
 

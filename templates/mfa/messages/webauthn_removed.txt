@@ -1,0 +1,1 @@
+{% load i18n %}{% translate "It is taken off. Nobody can log in with it any more." %}

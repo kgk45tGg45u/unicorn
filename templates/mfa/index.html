@@ -1,0 +1,15 @@
+{% extends "mfa/base_manage.html" %}
+{% load i18n ui_tags %}
+{% block head_title %}{% translate "Log in with my face or finger" %}{% endblock head_title %}
+{% block content %}
+<h1>{% translate "Log in with my face or finger" %}</h1>
+<p class="lead reading">{% translate "Your phone or computer can recognise you by your face, your finger or the way you unlock it. Then you need no code from an email. (This is also called a passkey.)" %}</p>
+{% if authenticators.webauthn %}<ul class="rows narrow mb-3"><li><a class="row-link" href="{% url 'mfa_list_webauthn' %}">{% icon "check" %}<span><b>{% blocktranslate count n=authenticators.webauthn|length %}It is set up on {{ n }} device{% plural %}It is set up on {{ n }} devices{% endblocktranslate %}</b><span class="line">{% translate "See them, change a name, or take one off." %}</span></span>{% icon "next" %}</a></li></ul>
+<p><a class="btn btn-outline-primary" href="{% url 'mfa_add_webauthn' %}">{% translate "Set up another phone or computer" %}</a></p>
+{% else %}<p><a class="btn btn-primary btn-lg" href="{% url 'mfa_add_webauthn' %}">{% translate "Set up this phone or computer" %}</a></p>{% endif %}
+{% if is_mfa_enabled %}{% with codes=authenticators.recovery_codes %}<h2 class="mt-4">{% translate "If my phone gets lost" %}</h2>
+<p class="reading">{% translate "Then you log in with the code from your email and one of your emergency codes. Write them down and keep them in a safe place, for example with your papers." %}</p>
+{% if codes %}{% with left=codes.get_unused_codes|length %}<p>{% blocktranslate count n=left %}You have {{ n }} emergency code left.{% plural %}You have {{ n }} emergency codes left.{% endblocktranslate %}</p>
+<p class="d-flex flex-wrap gap-2">{% if left > 0 and not MFA_RECOVERY_CODES_SHOW_ONCE %}<a class="btn btn-outline-primary" href="{% url 'mfa_view_recovery_codes' %}">{% translate "Show my emergency codes" %}</a><a class="btn btn-outline-primary" href="{% url 'mfa_download_recovery_codes' %}">{% translate "Save them as a file" %}</a>{% endif %}<a class="btn btn-outline-secondary" href="{% url 'mfa_generate_recovery_codes' %}">{% translate "Make new ones" %}</a></p>{% endwith %}
+{% else %}<p><a class="btn btn-primary" href="{% url 'mfa_generate_recovery_codes' %}">{% translate "Make my emergency codes" %}</a></p>{% endif %}{% endwith %}{% endif %}
+{% endblock content %}

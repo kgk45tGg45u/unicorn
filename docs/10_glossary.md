@@ -126,3 +126,46 @@ Words used in the app, the documents and the code. Code names are in `code font`
 | identity helper | member who checks IDs | |
 | in-person check | meeting in person | |
 | coordination work | deciding together | Hours for votes, checks and meetings. |
+| **Added when all other pages were rewritten (P15.T35):** | | |
+| applicant | new, not confirmed yet | |
+| trial (the first months of a unit) | new | |
+| dormant | quiet for a long time | "Nothing has happened here for a long time." |
+| slot, session | date | |
+| standing order | comes again and again | "every week", "every month" |
+| courier | a member brings it | |
+| carrier | parcel service | |
+| outside customer | somebody outside Unicorn | |
+| tax reserve | the part for my taxes | |
+| loss reserve | kept for losses | |
+| benefit claim | help with my bills | |
+| guarantee claim | I had too little for what I need | "How much was missing?" |
+| trust score | points | They only say how many shared euros a euro keeper may keep. |
+| contest | this is not right, look at it again | |
+| annulled | taken back | |
+| recognition | thank you | |
+| join forces | work together with others | |
+| check question | small question | Shows that somebody has read the text before they decide. |
+| quorum, turnout | how many have to vote, how many have voted | |
+| abstain | I do not mind | |
+| position, agreement (in a mediation) | my side of the story, solution | |
+| warning lights | signs | good, look at it, not good, not measured yet |
+| default world (of the simulation) | on the computer | "On the computer it was 82.82 euros." |
+| planning group | the members who write the plan | |
+| plan variant | one of the plans | |
+| focus, investment, closure (in a plan) | do more of something, buy or build something, what stops | |
+| forecast | what would happen then | |
+| expert adviser | member who gives advice | |
+| union delegate | speaks for a workplace | |
+| local council | local group | |
+| consumers' council | group of customers | |
+| guideline (of a consumers' council) | wish | |
+| trade standard | how to do something well | |
+| trade code | kind of work | One short word that others use for it too. |
+| retirement account | saved for later | |
+| capitalist job | job outside Unicorn | |
+| assist, acting for | do things for somebody else | |
+| portfolio | what I can do | |
+| passkey | log in with my face or finger | Said once: "This is also called a passkey", because phones say so. |
+| recovery codes | emergency codes | For the day when the phone is lost. |
+
+Some texts keep the old words on purpose: the reference of a bank transfer ("Unicorn trade fund, ticket T-000214", fixed in docs/07 for the tax office), the exact words of the basic rules behind "The exact words", the contracts, and the pages of the operators, the test world and the admin. The test `apps/core/tests/test_everyday_words.py` reads all other texts and names those that use a word of the book.

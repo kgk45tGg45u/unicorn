@@ -80,7 +80,7 @@ def test_hf01_transfers_only_from_fund2(monkeypatch):
     monkeypatch.setattr(transfers, "pension_amount", lambda today=None: D("12.0000"))
     assert transfers.pay_transfers()["pensions"] == 1
     tx = Transaction.objects.get(kind="transfer")
-    assert tx.reason.startswith("Equal pension for") and tx.ref_type == "pension"
+    assert tx.reason.startswith("Pension for") and tx.ref_type == "pension"
     entries = {e.account.kind: e.amount for e in tx.entries.all()}
     assert entries["fund2"] == D("-12.0000") and entries["member"] == D("12.0000")
     assert transfers.pay_transfers() == {"pensions": 0, "plans": 0}  # safe to run twice

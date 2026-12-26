@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% load i18n %}
-{% block title %}{% translate "Not allowed" %} · Unicorn{% endblock %}
+{% block title %}{% translate "You cannot open this page" %} · Unicorn{% endblock %}
 {% block content %}
 <h1>{% translate "You cannot open this page" %}</h1>
-<p>{% if message %}{{ message }}{% else %}{% translate "You do not have the right to open this page. If you think you should, please tell the people who run Unicorn." %}{% endif %}</p>
-<a class="btn btn-primary" href="/">{% translate "Back to the start" %}</a>
+<p class="lead reading">{% if message %}{{ message }}{% else %}{% translate "This page is only for some people. If you think that you are one of them, please tell the people who run Unicorn." %}{% endif %}</p>
+<p class="step-buttons"><a class="btn btn-primary" href="/">{% translate "Back to the start" %}</a><a class="btn btn-outline-primary" href="{% url 'core:everything' %}">{% translate "Look for another page" %}</a></p>
 {% endblock %}

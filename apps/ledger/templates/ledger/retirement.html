@@ -1,17 +1,17 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Retirement account" %} · Unicorn{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Save for later" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "Retirement account" %}</h1>
-<p>{% translate "This is your own locked savings. It is always yours. You can move UNIQ in at any time. Before pension age you can take out only a small part each month; after pension age you can take it out as you need it." %}</p>
-{% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
-<p>{% blocktranslate with b=balance r=retirement %}In your UNIQ account: {{ b }}. In your retirement account: {{ r }}.{% endblocktranslate %}</p>
-<form method="post" class="row g-2 align-items-end">
-  {% csrf_token %}
-  <div class="col-12 col-md-3"><label class="form-label" for="amount">{% translate "Amount in UNIQ" %}</label><input class="form-control" id="amount" name="amount" required></div>
-  <div class="col-6 col-md-3"><label class="form-label" for="direction">{% translate "What to do" %}</label>
-    <select class="form-select" id="direction" name="direction"><option value="in">{% translate "Move into retirement account" %}</option><option value="out">{% translate "Take out of retirement account" %}</option></select></div>
-  <div class="col-6 col-md-2"><button class="btn btn-primary w-100" type="submit">{% translate "Do it" %}</button></div>
+<h1>{% translate "Save for later" %}</h1>
+<p class="lead reading">{% translate "Put UNIQ aside for the time when you no longer work. They always stay yours." %}</p>
+<dl class="facts narrow"><dt>{% translate "Saved so far" %}</dt><dd><b>{{ retirement|uniq }} UNIQ</b></dd><dt>{% translate "In your account" %}</dt><dd>{% blocktranslate with n=available|uniq %}{{ n }} UNIQ that you can use{% endblocktranslate %}</dd></dl>
+<form method="post" novalidate>{% csrf_token %}
+  <div class="ask{% if error %} has-problem{% endif %}"><label class="form-label" for="amount">{% translate "How many UNIQ?" %}</label>
+    <div class="form-text" id="amount-hint">{% translate "For example: 5" %}</div>
+    {% if error %}<p class="problem" id="amount-problem" role="alert">{{ error }}</p>{% endif %}
+    <div class="with-unit"><input class="form-control short" id="amount" name="amount" inputmode="decimal" autocomplete="off" value="{{ typed }}" aria-describedby="amount-hint{% if error %} amount-problem{% endif %}" required><span>UNIQ</span></div></div>
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit" name="direction" value="in">{% translate "Save them for later" %}</button>{% if retirement > 0 %}<button class="btn btn-outline-primary" type="submit" name="direction" value="out">{% translate "Take them back into my account" %}</button>{% endif %}</p>
 </form>
-<p class="mt-3"><a href="{% url 'ledger:my_uniq' %}">{% translate "Back to my UNIQ account" %}</a></p>
+<div class="tip mt-4">{% icon "bulb" %}<p>{% if may_take_back is None %}{% translate "You can take back as much as you need, whenever you want. You can also get it in equal parts every month." %} <a href="{% url 'macro:retirement_payout' %}">{% translate "Get it month by month" %}</a>{% elif retirement > 0 %}{% blocktranslate with n=may_take_back|uniq %}Before you are {{ age }}, you can take back a small part of it each month. This month it is up to {{ n }} UNIQ. After that you take it back as you need it.{% endblocktranslate %}{% else %}{% blocktranslate %}Before you are {{ age }}, you can take back only a small part of it each month. After that you take it back as you need it.{% endblocktranslate %}{% endif %}</p></div>
+<p><a href="{% url 'ledger:my_uniq' %}">{% translate "Back to my UNIQ" %}</a></p>
 {% endblock %}

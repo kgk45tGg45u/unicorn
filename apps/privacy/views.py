@@ -24,7 +24,7 @@ def request_export(request):
         return redirect("members:join_about")
     row = DataExport.objects.create(member=member)
     enqueue("privacy.export", {"export": row.pk}, dedupe_key=f"privacy.export:{row.pk}")
-    messages.success(request, _("We are preparing your data. You will get a notification when it is ready."))
+    messages.success(request, _("We are putting your file together. You get a message when it is ready."))
     return redirect("members:my_account")
 
 

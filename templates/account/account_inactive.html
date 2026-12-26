@@ -1,0 +1,8 @@
+{% extends "account/base_entrance.html" %}
+{% load i18n %}
+{% block head_title %}{% translate "This account is closed" %}{% endblock head_title %}
+{% block content %}
+<h1>{% translate "This account is closed" %}</h1>
+<p class="lead reading">{% translate "Nobody can log in with it any more. If you think that this is a mistake, please write to the people who run Unicorn." %}</p>
+<p><a href="{% url 'core:imprint' %}">{% translate "How to reach them" %}</a></p>
+{% endblock content %}

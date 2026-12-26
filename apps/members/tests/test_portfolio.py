@@ -39,7 +39,8 @@ def test_has_verified_licence_respects_expiry():
 def test_portfolio_page_adds_skill_and_public_profile_shows_it(client):
     m = make("a@x.org")
     client.force_login(m.user)
-    client.post(reverse("members:portfolio"), {"action": "skill", "trade_name": "Baking", "level": "expert"})
+    answers = {"action": "skill", "trade_name": "Baking", "level": "expert"}
+    assert "“Baking” is on your list now." in client.post(reverse("members:portfolio"), answers, follow=True).text
     assert Skill.objects.filter(member=m, trade_name="Baking").exists()
     url = reverse("members:public_profile", args=[m.number])
     assert "Baking" not in client.get(url).content.decode()
@@ -59,4 +60,4 @@ def test_bad_licence_upload_is_refused_in_plain_words(client):
         },
     )
     assert response.status_code == 200
-    assert "Only PDF, JPEG and PNG" in response.content.decode()
+    assert "This kind of file does not work here" in response.content.decode()

@@ -148,11 +148,11 @@ def test_the_profile_shows_the_plain_count_and_the_member_can_switch_suggestions
     services.recompute()
     client.force_login(answerer.user)
     page = client.get("/me/").content.decode()
-    assert "Helpful answers in the last 12 months: 3" in page and "question:wood" in page
+    assert "3 of your answers helped somebody" in page and "Question: wood (3 points)" in page
     client.post("/me/suggest/")
     answerer.refresh_from_db()
     assert answerer.suggest_me is False
-    assert "Suggest me for questions" in client.get("/me/").content.decode()
+    assert "You may ask me" in client.get("/me/").content.decode()
 
 
 def test_the_daily_job_rebuilds_the_cache():

@@ -30,7 +30,7 @@ def test_a_hold_lowers_available_not_balance(rich):
 def test_a_held_amount_cannot_be_spent_otherwise(rich):
     acc = services.member_account(rich)
     services.place_hold(rich, D(8), "order 1")
-    with pytest.raises(LedgerError, match="Not enough UNIQ"):
+    with pytest.raises(LedgerError, match="not enough UNIQ"):
         post("purchase", "x", [Leg(acc, D(-3)), Leg(services.fund1(), D(3))])
 
 

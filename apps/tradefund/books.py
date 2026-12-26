@@ -151,12 +151,17 @@ def audit_findings() -> list[str]:
     last_seq, last_hash = 0, prev_hash
     for e in FundEntry.objects.order_by("seq"):
         if e.seq != expected:
-            findings.append(_("Fund entry numbers jump from %(a)s to %(b)s.") % {"a": expected - 1, "b": e.seq})
+            findings.append(
+                _("Shared euros: the numbers of the entries jump from %(a)s to %(b)s.")
+                % {"a": expected - 1, "b": e.seq}
+            )
         expected = e.seq + 1
         if e.prev_hash != last_hash:
-            findings.append(_("Fund entry %(n)s does not link to the one before it.") % {"n": e.seq})
+            findings.append(_("Shared euros: entry %(n)s does not fit the one before it.") % {"n": e.seq})
         if chain_hash(e.prev_hash, _payload(e)) != e.hash:
-            findings.append(_("Fund entry %(n)s does not match its fingerprint.") % {"n": e.seq})
+            findings.append(
+                _("Shared euros: entry %(n)s does not fit its fingerprint: somebody has changed it.") % {"n": e.seq}
+            )
         last_seq, last_hash = e.seq, e.hash
         if e.kind == "reserve_mark":
             reserves[e.holder_id] = reserves.get(e.holder_id, ZERO) + e.amount
@@ -166,10 +171,10 @@ def audit_findings() -> list[str]:
             holdings[e.holder_id] = holdings.get(e.holder_id, ZERO) + e.amount
     head = ChainHead.objects.filter(name="fund").first()
     if head is None or (head.last_seq, head.last_hash) != (last_seq, last_hash):
-        findings.append(_("The end of the fund's chain does not match its last entry."))
+        findings.append(_("Shared euros: the last entry is not the one that should be the last."))
     for holder_id in set(holdings) | set(reserves):
         if holdings.get(holder_id, ZERO) - reserves.get(holder_id, ZERO) < 0:
-            findings.append(_("Euro keeper %(n)s has less than zero.") % {"n": holder_id})
+            findings.append(_("Shared euros: euro keeper %(n)s has less than zero.") % {"n": holder_id})
     return findings
 
 

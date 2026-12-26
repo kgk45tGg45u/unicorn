@@ -105,7 +105,7 @@ def test_a_staff_user_without_a_passkey_cannot_open_the_admin(client):
     user = staff()
     client.force_login(user)
     response = client.get(f"/{settings.ADMIN_PATH}/")
-    assert response.status_code == 403 and "passkey" in response.content.decode()
+    assert response.status_code == 403 and "your phone lock" in response.content.decode()
     passkey(user)
     assert client.get(f"/{settings.ADMIN_PATH}/").status_code == 200
 

@@ -198,7 +198,7 @@ def test_non_german_notice_and_benefits_warning_are_shown(client):
     tell(client, country="FR", receives_benefits="on")
     html = client.get(reverse("members:join_next")).content.decode()
     assert "laws of your country" in html
-    assert "means-tested benefits" in html
+    assert "What you get in Unicorn can count against it" in html
 
 
 def test_waitlist_purge_deletes_invited_and_old():

@@ -1,0 +1,5 @@
+{% load i18n %}{% autoescape off %}{% translate "Emergency codes for Unicorn" %}
+{% translate "If your phone gets lost, you log in with the code from your email and one of these. Each one works once." %}
+
+{% for code in unused_codes %}{{ code }}
+{% endfor %}{% endautoescape %}

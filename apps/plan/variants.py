@@ -6,7 +6,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils.translation import gettext as _
 
-from apps.core import audit
+from apps.core import audit, money
 from apps.rules.models import Parameter
 from apps.rules.services import get_param, validate_value
 
@@ -83,14 +83,19 @@ def set_parameter(member, variant, key, value):
     return variant
 
 
-def set_budget_line(member, variant, category, hours=0, eur=0, trade_code=""):
-    _editable(variant, member)
+def _number(value) -> Decimal:
     try:
-        hours, eur = Decimal(str(hours)), Decimal(str(eur))
+        number = money.typed(value or 0)
     except InvalidOperation:
         raise services.PlanError(_("Please enter numbers.")) from None
-    if hours < 0 or eur < 0:
+    if number < 0:
         raise services.PlanError(_("Please write a number that is not below zero."))
+    return number
+
+
+def set_budget_line(member, variant, category, hours=0, eur=0, trade_code=""):
+    _editable(variant, member)
+    hours, eur = _number(hours), _number(eur)
     line, _created = BudgetLine.objects.update_or_create(
         variant=variant, category=category, trade_code=trade_code, defaults={"hours": hours, "eur": eur}
     )
@@ -107,12 +112,7 @@ def set_months(member, variant, hours_per_month, euros_in_per_month):
 
 def set_every_month(member, variant, hours, euros_in):
     """The same number for every month: how many hours of work the plan counts on, and how many euros come in."""
-    try:
-        hours, euros_in = Decimal(str(hours or 0)), Decimal(str(euros_in or 0))
-    except InvalidOperation:
-        raise services.PlanError(_("Please enter numbers.")) from None
-    if hours < 0 or euros_in < 0:
-        raise services.PlanError(_("Please write a number that is not below zero."))
+    hours, euros_in = _number(hours), _number(euros_in)
     months = variant.period.months
     return set_months(member, variant, [hours] * months, [euros_in] * months)
 

@@ -57,7 +57,10 @@ class AdminGateMiddleware:
             if not settings.STAGING and not has_passkey(user):
                 return self._refused(
                     request,
-                    _("Operators need a passkey to open this page. Please add one under My account, Passkeys."),
+                    _(
+                        "For this page you have to log in with your face, your finger or your phone lock. "
+                        "You set it up on the page “Me”."
+                    ),
                 )
         return self.get_response(request)
 

@@ -1,0 +1,8 @@
+{% extends "mfa/webauthn/base.html" %}
+{% load i18n %}
+{% block head_title %}{% translate "Take it off" %}{% endblock head_title %}
+{% block content %}
+<h1>{% blocktranslate with name=authenticator %}Take “{{ name }}” off?{% endblocktranslate %}</h1>
+<p class="lead reading">{% translate "Then nobody can log in with it any more. You can still log in with a code from an email, and you can set it up again later." %}</p>
+<form method="post" class="step-buttons">{% csrf_token %}<button class="btn btn-danger" type="submit">{% translate "Yes, take it off" %}</button><a class="btn btn-outline-primary" href="{% url 'mfa_list_webauthn' %}">{% translate "No, keep it" %}</a></form>
+{% endblock content %}

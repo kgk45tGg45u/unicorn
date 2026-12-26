@@ -132,9 +132,9 @@ def store_private_file(member, uploaded_file, kind):
 
     content = uploaded_file.read()
     if len(content) > MAX_FILE_BYTES:
-        raise FileRejected(_("The file is larger than 10 MB."))
+        raise FileRejected(_("This file is too big. It may have up to 10 MB."))
     if uploaded_file.content_type not in ALLOWED_TYPES:
-        raise FileRejected(_("Only PDF, JPEG and PNG files are allowed."))
+        raise FileRejected(_("This kind of file does not work here. Please take a photo (JPEG or PNG) or a PDF."))
     root = Path(settings.PRIVATE_MEDIA_ROOT)
     rel = f"{member.number}/{secrets.token_hex(16)}.bin"
     target = root / rel
@@ -261,19 +261,23 @@ def vouch(voucher, vouchee, statement):
     from .models import InPersonCheck, Vouch
 
     if voucher.pk == vouchee.pk:
-        raise IdentityError(_("You cannot vouch for yourself."))
+        raise IdentityError(_("This is your own number. You cannot confirm yourself."))
     if not is_verified(voucher):
-        raise IdentityError(_("Only verified members can vouch."))
+        raise IdentityError(_("Only members can confirm that they know somebody."))
     if not statement.strip():
-        raise IdentityError(_("Please write a short statement."))
+        raise IdentityError(_("Please write in a few words how you know this person."))
     if InPersonCheck.objects.filter(helper=voucher, member=vouchee).exists():
-        raise IdentityError(_("A helper who checked someone in person cannot also vouch for them."))
+        raise IdentityError(
+            _("You have checked the ID of this person. So two others have to confirm that they know them.")
+        )
     with transaction.atomic():
         limit = get_param("membership.vouches_per_voucher_per_month")
         if Vouch.objects.filter(voucher=voucher, created_at__gte=_month_start()).count() >= limit:
-            raise IdentityError(_("You have reached the monthly limit of vouches."))
+            raise IdentityError(
+                _("You can confirm only %(n)s people each month. Please wait until next month.") % {"n": limit}
+            )
         if Vouch.objects.filter(voucher=voucher, vouchee=vouchee).exists():
-            raise IdentityError(_("You have already vouched for this member."))
+            raise IdentityError(_("You have confirmed this person already."))
         v = Vouch.objects.create(voucher=voucher, vouchee=vouchee, statement=statement)
         audit.record(voucher.number, "vouch", v, vouchee=vouchee.number)
     try_verify(vouchee)
@@ -286,11 +290,11 @@ def record_in_person_check(helper, member, seen_on, town):
     from .models import InPersonCheck, Vouch
 
     if helper.pk == member.pk:
-        raise IdentityError(_("You cannot check yourself."))
+        raise IdentityError(_("This is your own number. You cannot check yourself."))
     if not (is_verified(helper) and helper.is_identity_helper):
-        raise IdentityError(_("Only verified identity helpers can record an in-person check."))
+        raise IdentityError(_("Only members who check IDs can write this down."))
     if Vouch.objects.filter(voucher=helper, vouchee=member).exists():
-        raise IdentityError(_("A helper who vouched for someone cannot also check them in person."))
+        raise IdentityError(_("You have confirmed that you know this person. So somebody else has to check their ID."))
     if not town.strip():
         raise IdentityError(_("Please write the town where you met."))
     with transaction.atomic():
@@ -494,7 +498,7 @@ def record_launch_click(member):
             return state
         founders = Member.objects.filter(is_founder=True, status=Member.MEMBER)
         if founders.count() < get_param("membership.founders_target"):
-            raise IdentityError(_("Unicorn can launch when all founders are verified."))
+            raise IdentityError(_("Unicorn can start when all founders are members."))
         LaunchClick.objects.get_or_create(member=member)
         audit.record(member.number, "launch.click")
         clicked = LaunchClick.objects.filter(member__in=founders).count()
@@ -514,7 +518,7 @@ def add_skill(member, trade_name, level="able", trade_code="", description=""):
 
     trade_name = (trade_name or "").strip()[:80]
     if not trade_name:
-        raise IdentityError(_("Please name the trade."))
+        raise IdentityError(_("Please write what you can do."))
     return Skill.objects.create(
         member=member,
         trade_name=trade_name,
@@ -526,16 +530,18 @@ def add_skill(member, trade_name, level="able", trade_code="", description=""):
 
 def set_availability(member, hours_per_week, note=""):
     """How many hours a week the member could give to Unicorn (0 to 168)."""
-    from decimal import Decimal, InvalidOperation
+    from decimal import InvalidOperation
+
+    from apps.core import money
 
     from .models import Availability
 
     try:
-        hours = Decimal(str(hours_per_week or "0"))
+        hours = money.typed(hours_per_week or "0")
     except InvalidOperation:
         hours = None
     if hours is None or not (0 <= hours <= 168):
-        raise IdentityError(_("Please enter hours per week as a number between 0 and 168."))
+        raise IdentityError(_("Please write the hours as a number, for example 5. A week has 168 hours."))
     return Availability.objects.update_or_create(
         member=member, defaults={"hours_per_week": hours, "note": (note or "")[:200]}
     )[0]

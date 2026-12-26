@@ -1,4 +1,4 @@
-from decimal import Decimal, InvalidOperation
+from decimal import InvalidOperation
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -7,6 +7,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _
 
 from apps.catalogue.models import Offer
+from apps.core import money
 from apps.core.decorators import sensitive_action
 from apps.core.ratelimit import rate_limited
 from apps.core.words import plain
@@ -132,7 +133,7 @@ def _share(p):
     if typed is None:
         return p.get("share", "")
     try:
-        return Decimal(typed.replace("%", "").replace(",", ".").strip()) / 100
+        return money.typed(typed.replace("%", "")) / 100
     except InvalidOperation:
         return ""  # the service says what is asked for
 

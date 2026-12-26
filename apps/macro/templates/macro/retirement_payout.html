@@ -1,14 +1,17 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Retirement payout" %} · Unicorn{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Get my saved UNIQ back, month by month" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "Retirement payout" %}</h1>
-<p>{% translate "Your retirement account holds" %} <strong>{{ balance }} UNIQ</strong>. {% translate "It stays yours. After pension age you can have it paid back to you in equal parts every month." %}</p>
-{% if not at_age %}<p class="text-muted">{% translate "A payout plan can start after pension age." %}</p>
-{% else %}
-<form method="post">{% csrf_token %}
-  {% if plan and plan.active %}<p>{% translate "Your plan is running." %}</p><input type="hidden" name="do" value="stop"><button class="btn btn-outline-secondary" type="submit">{% translate "Stop the plan" %}</button>
-  {% else %}<input type="hidden" name="do" value="start"><button class="btn btn-primary" type="submit">{% translate "Start a payout plan" %}</button>{% endif %}
-</form>
-{% endif %}
+<h1>{% translate "Get my saved UNIQ back, month by month" %}</h1>
+<p class="lead reading">{% blocktranslate with n=balance|uniq %}You have saved <b>{{ n }} UNIQ</b> for later. When you are {{ age }} or older, you can get them back in equal parts every month.{% endblocktranslate %}</p>
+{% if not at_age %}<div class="tip">{% icon "bulb" %}<p>{% translate "It is not time for that yet. Until then you can take back a small part of it each month when you need it." %} <a href="{% url 'ledger:retirement' %}">{% translate "Go to my savings" %}</a></p></div>
+{% elif plan and plan.active %}
+<div class="card hours-card"><div class="card-body"><p>{% blocktranslate with day=plan.started_on|day n=monthly|uniq %}It runs since {{ day }}: about <b>{{ n }} UNIQ</b> every month, for {{ years }} more years.{% endblocktranslate %}</p>
+<p class="mb-0">{% translate "You can stop it at any time. What is left stays in your savings." %}</p>
+<form method="post" class="other-answers">{% csrf_token %}<input type="hidden" name="do" value="stop"><button class="btn btn-outline-secondary" type="submit">{% translate "Stop it" %}</button></form></div></div>
+{% elif balance > 0 %}
+<div class="card hours-card"><div class="card-body"><p>{% blocktranslate with n=monthly|uniq %}That would be about <b>{{ n }} UNIQ</b> every month, for {{ years }} years.{% endblocktranslate %}</p>
+<p class="mb-0">{% translate "You can stop it again at any time." %}</p>
+<form method="post" class="other-answers">{% csrf_token %}<input type="hidden" name="do" value="start"><button class="btn btn-primary" type="submit">{% translate "Yes, give me a part every month" %}</button></form></div></div>
+{% else %}<p class="reading">{% translate "There is nothing in your savings that you could get back." %} <a href="{% url 'ledger:retirement' %}">{% translate "Go to my savings" %}</a></p>{% endif %}
 {% endblock %}

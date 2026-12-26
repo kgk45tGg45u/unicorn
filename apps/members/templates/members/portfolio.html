@@ -1,57 +1,37 @@
 {% extends "base.html" %}
-{% load i18n reputation_tags %}
-{% block title %}{% translate "My work portfolio" %} · Unicorn{% endblock %}
+{% load i18n reputation_tags ui_tags %}
+{% block title %}{% translate "What I can do" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "My work portfolio" %}</h1>
-{% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
+<h1>{% translate "What I can do" %}</h1>
+<p class="lead reading">{% translate "Write down what you can do and when you have time. Then Unicorn shows you what fits, and others can find you. Nobody gets more or less for it." %}</p>
+{% if skills %}<ul class="rows narrow">{% for s in skills %}<li class="need"><span><b>{{ s.trade_name|capfirst }}</b><span class="line">{{ s.get_level_display|capfirst }}{% if s.trade_code %} · {{ s.trade_code }}{% endif %}</span></span>
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete_skill"><input type="hidden" name="id" value="{{ s.pk }}"><button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Take it off" %}<span class="visually-hidden">: {{ s.trade_name }}</span></button></form></li>{% endfor %}</ul>{% endif %}
+<details class="more"{% if not skills or wrong == "skill" %} open{% endif %}><summary>{% if skills %}{% translate "Add something" %}{% else %}{% translate "Add what you can do" %}{% endif %}</summary>
+<form method="post" novalidate>{% csrf_token %}<input type="hidden" name="action" value="skill">
+  <div class="ask{% if wrong == "skill" %} has-problem{% endif %}"><label class="form-label" for="trade_name">{% translate "What can you do?" %}</label><div class="form-text" id="trade_name-hint">{% translate "In one or a few words. For example: baking, repairing bicycles, looking after old people" %}</div>{% if wrong == "skill" %}<p class="problem" role="alert">{{ error }}</p>{% endif %}<input class="form-control" id="trade_name" name="trade_name" maxlength="80" aria-describedby="trade_name-hint" required></div>
+  <fieldset class="ask"><legend class="form-label">{% translate "How well?" %}</legend><div class="choices">{% for value, label in levels %}<label class="choice" for="level-{{ value }}"><input class="form-check-input" type="radio" name="level" id="level-{{ value }}" value="{{ value }}"{% if value == "able" %} checked{% endif %}><span><b>{% if value == "learning" %}{% translate "I am still learning it" %}{% elif value == "able" %}{% translate "I can do it well" %}{% elif value == "expert" %}{% translate "I know a lot about it" %}{% else %}{{ label|capfirst }}{% endif %}</b></span></label>{% endfor %}</div></fieldset>
+  <div class="ask"><label class="form-label" for="trade_code">{% translate "Which kind of work is it?" %} <span class="optional">{% translate "(you can leave this empty)" %}</span></label><div class="form-text" id="trade_code-hint">{% translate "One short word that others use for it too. Then Unicorn can show you what fits. For example: baking" %}</div><input class="form-control middle" id="trade_code" name="trade_code" maxlength="16" list="kinds-of-work" aria-describedby="trade_code-hint"><datalist id="kinds-of-work">{% for work in works %}<option value="{{ work }}"></option>{% endfor %}</datalist></div>
+  <button class="btn btn-primary" type="submit">{% translate "Add it" %}</button></form></details>
 
-<h2 class="h4 mt-4">{% translate "Skills" %}</h2>
-<ul>
-  {% for s in skills %}
-    <li>{{ s.trade_name }} · {{ s.get_level_display }}
-      <form method="post" class="d-inline">{% csrf_token %}<input type="hidden" name="action" value="delete_skill"><input type="hidden" name="id" value="{{ s.pk }}">
-        <button class="btn btn-link btn-sm" type="submit">{% translate "Remove" %}</button></form></li>
-  {% empty %}<li class="text-muted">{% translate "No skills yet." %}</li>{% endfor %}
-</ul>
-<form method="post" class="row g-2 align-items-end">
-  {% csrf_token %}<input type="hidden" name="action" value="skill">
-  <div class="col-12 col-md-4"><label class="form-label" for="trade_name">{% translate "Trade" %}</label><input class="form-control" id="trade_name" name="trade_name" required></div>
-  <div class="col-6 col-md-3"><label class="form-label" for="level">{% translate "Level" %}</label>
-    <select class="form-select" id="level" name="level">{% for value, label in levels %}<option value="{{ value }}"{% if value == "able" %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
-  <div class="col-6 col-md-3"><label class="form-label" for="trade_code">{% translate "Trade code (optional)" %}</label><input class="form-control" id="trade_code" name="trade_code"></div>
-  <div class="col-12 col-md-2"><button class="btn btn-primary w-100" type="submit">{% translate "Add" %}</button></div>
-</form>
+<h2>{% translate "When I have time" %}</h2>
+<form method="post" novalidate>{% csrf_token %}<input type="hidden" name="action" value="availability">
+  <div class="ask{% if wrong == "availability" %} has-problem{% endif %}"><label class="form-label" for="hours_per_week">{% translate "How many hours a week could you work in Unicorn?" %}</label><div class="form-text" id="hours-hint">{% translate "About how many. For example: 5" %}</div>{% if wrong == "availability" %}<p class="problem" role="alert">{{ error }}</p>{% endif %}<div class="with-unit"><input class="form-control tiny" id="hours_per_week" name="hours_per_week" inputmode="decimal" autocomplete="off" value="{% if wrong == "availability" %}{{ typed.hours_per_week }}{% else %}{{ availability.hours_per_week|default:""|floatformat:"-1" }}{% endif %}" aria-describedby="hours-hint"><span>{% translate "hours a week" %}</span></div></div>
+  <div class="ask"><label class="form-label" for="note">{% translate "Do you want to say more?" %} <span class="optional">{% translate "(you can leave this empty)" %}</span></label><div class="form-text" id="note-hint">{% translate "For example: in the evenings, not on Fridays" %}</div><input class="form-control" id="note" name="note" maxlength="200" value="{% if wrong == "availability" %}{{ typed.note }}{% else %}{{ availability.note }}{% endif %}" aria-describedby="note-hint"></div>
+  <button class="btn btn-primary" type="submit">{% translate "Save" %}</button></form>
 
-<h2 class="h4 mt-4">{% translate "Availability" %}</h2>
-<form method="post" class="row g-2 align-items-end">
-  {% csrf_token %}<input type="hidden" name="action" value="availability">
-  <div class="col-6 col-md-3"><label class="form-label" for="hours_per_week">{% translate "Hours per week" %}</label><input class="form-control" id="hours_per_week" name="hours_per_week" value="{{ availability.hours_per_week|default:0 }}"></div>
-  <div class="col-12 col-md-6"><label class="form-label" for="note">{% translate "Note" %}</label><input class="form-control" id="note" name="note" value="{{ availability.note }}"></div>
-  <div class="col-12 col-md-3"><button class="btn btn-primary w-100" type="submit">{% translate "Save" %}</button></div>
-</form>
+<h2 class="mt-4">{% translate "My licences" %}</h2>
+<p class="reading">{% translate "For some work the law asks for a licence, for example for medical help or for driving people. If you have one, show it here once. Members chosen at random look at it. Nobody else can open it: others only see that it was checked." %}</p>
+{% if licences %}<ul class="rows narrow">{% for l in licences %}<li class="need"><span><b>{{ l.get_kind_display|capfirst }}</b><span class="line">{{ l.get_status_display|capfirst }}{% if l.expires_on %} · {% blocktranslate with day=l.expires_on|day %}valid until {{ day }}{% endblocktranslate %}{% endif %}</span></span><a class="btn btn-sm btn-outline-primary" href="{% url 'members:private_file' l.document_id %}">{% translate "Open it" %}<span class="visually-hidden">: {{ l.get_kind_display }}</span></a></li>{% endfor %}</ul>{% endif %}
+<details class="more"{% if wrong == "licence" %} open{% endif %}><summary>{% translate "Add a licence" %}</summary>
+<form method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}<input type="hidden" name="action" value="licence">
+  {% if wrong == "licence" %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+  <div class="ask"><label class="form-label" for="kind">{% translate "What is it for?" %}</label><select class="form-select middle" id="kind" name="kind">{% for value, label in licence_kinds %}<option value="{{ value }}"{% if typed.kind == value %} selected{% endif %}>{{ label|capfirst }}</option>{% endfor %}</select></div>
+  <div class="ask"><label class="form-label" for="document">{% translate "A photo or a scan of it" %}</label><div class="form-text" id="document-hint">{% translate "Everything on it should be easy to read. A photo with your phone is fine (JPEG, PNG or PDF, up to 10 MB)." %}</div><input class="form-control" type="file" id="document" name="document" accept=".pdf,.jpg,.jpeg,.png" aria-describedby="document-hint" required></div>
+  <div class="ask"><label class="form-label" for="expires_on">{% translate "Until when is it valid?" %} <span class="optional">{% translate "(leave this empty if it has no end)" %}</span></label><input class="form-control short-date" type="date" id="expires_on" name="expires_on" value="{{ typed.expires_on }}"></div>
+  <button class="btn btn-primary" type="submit">{% translate "Send it" %}</button></form></details>
 
-<h2 class="h4 mt-4">{% translate "Licences" %}</h2>
-<ul>
-  {% for l in licences %}<li>{{ l.get_kind_display }} · {{ l.get_status_display }}{% if l.expires_on %} · {% translate "valid until" %} {{ l.expires_on }}{% endif %}
-    · <a href="{% url 'members:private_file' l.document_id %}">{% translate "My document" %}</a></li>
-  {% empty %}<li class="text-muted">{% translate "No licences yet." %}</li>{% endfor %}
-</ul>
-<form method="post" enctype="multipart/form-data" class="row g-2 align-items-end">
-  {% csrf_token %}<input type="hidden" name="action" value="licence">
-  <div class="col-12 col-md-3"><label class="form-label" for="kind">{% translate "Kind" %}</label>
-    <select class="form-select" id="kind" name="kind">{% for value, label in licence_kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
-  <div class="col-12 col-md-4"><label class="form-label" for="document">{% translate "Document (PDF, JPEG or PNG, up to 10 MB)" %}</label><input class="form-control" type="file" id="document" name="document" accept=".pdf,.jpg,.jpeg,.png" required></div>
-  <div class="col-6 col-md-3"><label class="form-label" for="expires_on">{% translate "Valid until (YYYY-MM-DD)" %}</label><input class="form-control" id="expires_on" name="expires_on"></div>
-  <div class="col-6 col-md-2"><button class="btn btn-primary w-100" type="submit">{% translate "Upload" %}</button></div>
-</form>
-<p class="small text-muted mt-2">{% translate "Only you and, later, the members who check your licence can open the document. Others see only a badge once it is verified." %}</p>
-
-<h2 class="h4 mt-4">{% translate "Public profile" %}</h2>
-<form method="post">
-  {% csrf_token %}<input type="hidden" name="action" value="public">
-  <div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="public_profile" name="public_profile" value="1"{% if member.public_profile %} checked{% endif %}>
-    <label class="form-check-label" for="public_profile">{% translate "Show my skills and verified licences on my public profile" %}</label></div>
-  <button class="btn btn-primary" type="submit">{% translate "Save" %}</button>
-</form>
-{% my_recognitions member %}
+<h2 class="mt-4">{% translate "Who can see this?" %}</h2>
+<div class="need"><span><b>{% if member.public_profile %}{% translate "Everybody" %}{% else %}{% translate "Only you" %}{% endif %}</b><span class="line">{% if member.public_profile %}{% translate "On your public page people see what you can do, when you have time, where you work, and which licences were checked." %}{% else %}{% translate "You can show others what you can do, when you have time, where you work, and which licences were checked." %}{% endif %} <a href="{% url 'members:public_profile' member.number %}">{% translate "See my public page" %}</a></span></span>
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="public">{% if not member.public_profile %}<input type="hidden" name="public_profile" value="1">{% endif %}<button class="btn btn-sm btn-outline-primary" type="submit">{% if member.public_profile %}{% translate "Hide it" %}{% else %}{% translate "Show it to others" %}{% endif %}</button></form></div>
+<div class="mt-4">{% my_recognitions member %}</div>
 {% endblock %}

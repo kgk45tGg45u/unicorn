@@ -1,11 +1,8 @@
 {% extends "base.html" %}
 {% load i18n %}
-{% block title %}{% translate "Not possible for someone else" %} · Unicorn{% endblock %}
+{% block title %}{% translate "This is not possible for somebody else" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "Not possible for someone else" %}</h1>
-<p>{{ message }}</p>
-<form method="post" action="{% url 'members:assist_stop' %}">{% csrf_token %}
-  <button class="btn btn-outline-primary">{% translate "Stop acting for this person" %}</button>
-  <a class="btn btn-link" href="/">{% translate "Back to the start" %}</a>
-</form>
+<h1>{% translate "This is not possible for somebody else" %}</h1>
+<p class="lead reading">{{ message }}</p>
+<form method="post" action="{% url 'members:assist_stop' %}" class="step-buttons">{% csrf_token %}<button class="btn btn-primary" type="submit">{% translate "Stop, and go on for myself" %}</button><a class="btn btn-outline-primary" href="/">{% translate "Back to the start" %}</a></form>
 {% endblock %}

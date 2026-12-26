@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from django.db.models import Sum
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from apps.core import audit as audit_log
 from apps.core.hashing import chain_hash
@@ -55,7 +56,7 @@ def run_audit(full=False) -> AuditRun:
     if start_seq:
         previous = Transaction.objects.filter(seq=start_seq).first()
         if previous is None:
-            findings.append(f"Transaction number {start_seq} from the last audit is missing.")
+            findings.append(_("Entry %(n)s is gone. It was there at the last check.") % {"n": start_seq})
             start_seq = 0
         else:
             prev_hash = previous.hash
@@ -67,19 +68,21 @@ def run_audit(full=False) -> AuditRun:
     for tx in Transaction.objects.filter(seq__gt=start_seq).select_related("period").order_by("seq"):
         entries = entries_by_tx[tx.pk]
         if tx.seq != expected_seq:
-            findings.append(f"Transaction numbers jump from {expected_seq - 1} to {tx.seq}.")
+            findings.append(
+                _("The numbers of the entries jump from %(a)s to %(b)s.") % {"a": expected_seq - 1, "b": tx.seq}
+            )
         expected_seq = tx.seq + 1
         if tx.prev_hash != last_hash:
-            findings.append(f"Transaction {tx.seq} does not link to the one before it.")
+            findings.append(_("Entry %(n)s does not fit the one before it.") % {"n": tx.seq})
         if chain_hash(tx.prev_hash, _payload(tx, entries)) != tx.hash:
-            findings.append(f"Transaction {tx.seq} does not match its fingerprint.")
+            findings.append(_("Entry %(n)s does not fit its fingerprint: somebody has changed it.") % {"n": tx.seq})
         if sum((e.amount for e in entries), Decimal("0")) != 0:
-            findings.append(f"Transaction {tx.seq} does not add up to zero.")
+            findings.append(_("In entry %(n)s, what goes out is not the same as what comes in.") % {"n": tx.seq})
         last_seq, last_hash = tx.seq, tx.hash
 
     head = ChainHead.objects.get(name="uniq")
     if (head.last_seq, head.last_hash) != (last_seq, last_hash):
-        findings.append("The end of the chain does not match the last transaction.")
+        findings.append(_("The last entry is not the one that should be the last."))
 
     # 3: every cached balance equals the sum of its entries.
     sums = {
@@ -88,7 +91,7 @@ def run_audit(full=False) -> AuditRun:
     balances = {b.account_id: b.balance for b in AccountBalance.objects.all()}
     for account_id in set(sums) | set(balances):
         if sums.get(account_id, Decimal("0")) != balances.get(account_id, Decimal("0")):
-            findings.append(f"The saved balance of account {account_id} does not match its entries.")
+            findings.append(_("The balance of account %(n)s does not fit its entries.") % {"n": account_id})
 
     # 4: UNIQ outstanding = -(Fund 2).
     kinds = dict(Account.objects.values_list("id", "kind"))
@@ -96,12 +99,12 @@ def run_audit(full=False) -> AuditRun:
     for account_id, amount in sums.items():
         by_kind[kinds[account_id]] += amount
     if by_kind["member"] + by_kind["retirement"] + by_kind["fund1"] != -by_kind["fund2"]:
-        findings.append("UNIQ outstanding does not equal minus the balance of Fund 2.")
+        findings.append(_("The UNIQ in all accounts together are not the same as those that were given out."))
 
     # 5: nobody is below zero.
     for account_id, amount in sums.items():
         if kinds[account_id] in ("member", "retirement") and amount < 0:
-            findings.append(f"Account {account_id} is below zero.")
+            findings.append(_("Account %(n)s has less than zero.") % {"n": account_id})
 
     # 6: the database triggers (a warning, the model guards still apply).
     for table, present in triggers_present(APPEND_ONLY_TABLES).items():

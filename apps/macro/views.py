@@ -1,4 +1,5 @@
 import csv
+from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -6,9 +7,13 @@ from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.utils.translation import gettext as _
 
+from apps.core import money
 from apps.core.decorators import sensitive_action
+from apps.core.words import plain
 from apps.ledger.services import current_period
+from apps.members.assist import assist_never
 from apps.rules.models import Parameter
+from apps.rules.services import get_param
 
 from . import tax, world
 from .models import MacroSnapshot
@@ -63,11 +68,10 @@ def tax_explanation():
     return tax.EXPLANATION or _("")
 
 
+@assist_never
 @login_required
 def my_world(request):
     """Optional: "I have a capitalist job" and "my net hourly wage", for the world tracker and attractiveness."""
-    from decimal import Decimal, InvalidOperation
-
     from apps.members import services as member_services
 
     member = request.member
@@ -75,12 +79,16 @@ def my_world(request):
         choice = request.POST.get("has_job", "")
         member.has_capitalist_job = {"yes": True, "no": False}.get(choice)
         member.save(update_fields=["has_capitalist_job"])
-        wage = request.POST.get("wage", "").replace(",", ".").strip()
+        typed = request.POST.get("wage", "").strip()
         try:
-            member_services.set_private(member, net_hourly_wage_eur=str(Decimal(wage)) if wage else "")
-            messages.success(request, _("Thank you. This is saved."))
+            wage = money.typed(typed) if typed else None
+            if wage is not None and not 0 <= wage < 10000:
+                raise InvalidOperation
         except InvalidOperation:
-            messages.error(request, _("Please enter the wage as a number, for example 17.50."))
+            problem = _("Please write only a number, for example 17.50")
+            return render(request, "macro/my_world.html", {"member": member, "wage": typed, "problem": problem})
+        member_services.set_private(member, net_hourly_wage_eur="" if wage is None else str(wage))
+        messages.success(request, _("Thank you. It is saved."))
         return redirect("macro:my_world")
     private = member_services.get_private(member)
     return render(
@@ -108,18 +116,24 @@ def retirement_payout(request):
         try:
             if request.POST.get("do") == "stop":
                 retirement.stop_plan(member)
+                messages.success(request, _("It has stopped. What is left stays in your savings."))
             else:
                 retirement.start_plan(member)
-            messages.success(request, _("Done."))
+                messages.success(request, _("From now on you get a part of your savings every month."))
         except ledger.LedgerError as e:
             messages.error(request, str(e))
         return redirect("macro:retirement_payout")
+    plan = RetirementPlan.objects.filter(member=member).first()
+    monthly, months = retirement.monthly_amount(member, plan)
     return render(
         request,
         "macro/retirement_payout.html",
         {
-            "plan": RetirementPlan.objects.filter(member=member).first(),
+            "plan": plan,
             "at_age": member_services.has_reached_pension_age(member),
+            "age": get_param("economy.pension.age"),
             "balance": ledger.balance(ledger.retirement_account(member)),
+            "monthly": monthly,
+            "years": plain(round(Decimal(months) / 12, 1)),
         },
     )

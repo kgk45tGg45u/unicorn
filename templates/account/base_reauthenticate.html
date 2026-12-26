@@ -6,5 +6,5 @@
 <p class="lead reading">{% translate "What you want to do is important. So we ask once more, and nobody else can do it in your name." %}</p>
 {% block reauthenticate_content %}{% endblock %}
 {% if reauthentication_alternatives %}<h2 class="h4">{% translate "Or in another way" %}</h2>
-<p class="d-flex flex-wrap gap-2">{% for way in reauthentication_alternatives %}<a class="btn btn-outline-primary" href="{{ way.url }}">{% if way.id == "reauthenticate_by_code" %}{% translate "Send me a code by email" %}{% elif way.id == "mfa_reauthenticate:webauthn" %}{% translate "With my face, finger or phone lock" %}{% elif way.id == "mfa_reauthenticate" %}{% translate "With one of my recovery codes" %}{% else %}{{ way.description }}{% endif %}</a>{% endfor %}</p>{% endif %}
+<p class="d-flex flex-wrap gap-2">{% for way in reauthentication_alternatives %}<a class="btn btn-outline-primary" href="{{ way.url }}">{% if way.id == "reauthenticate_by_code" %}{% translate "Send me a code by email" %}{% elif way.id == "mfa_reauthenticate:webauthn" %}{% translate "With my face, finger or phone lock" %}{% elif way.id == "mfa_reauthenticate" %}{% translate "With one of my emergency codes" %}{% else %}{{ way.description }}{% endif %}</a>{% endfor %}</p>{% endif %}
 {% endblock content %}

@@ -1,14 +1,12 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Delete my account" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "Delete my account" %}</h1>
-<div class="alert alert-warning">
-  {% translate "Deleting your account destroys your personal data for good. Your member number and its history stay in the open books, because the law requires the books to be kept. Any UNIQ you still have stay in the books but can no longer be spent. This cannot be undone." %}
-</div>
-{% if reasons %}
-  <div class="alert alert-danger"><p class="mb-1">{% translate "You cannot delete your account yet:" %}</p><ul class="mb-0">{% for r in reasons %}<li>{{ r }}</li>{% endfor %}</ul></div>
-{% else %}
-  <form method="post">{% csrf_token %}<input type="hidden" name="confirm" value="1">
-    <button class="btn btn-danger" type="submit">{% translate "Yes, delete my account" %}</button></form>
-{% endif %}
+<h1>{% translate "Do you want to delete your account?" %}</h1>
+<div class="alert alert-warning reading"><p>{% translate "Everything private about you is destroyed: your name, your birthday, your phone number, your papers. Nobody can bring it back." %}</p>
+<p class="mb-0">{% translate "Your member number and what was worked and used under it stay in the open books, because the law asks us to keep the books." %}</p></div>
+{% if left > 0 %}<p class="reading">{% blocktranslate with n=left|uniq %}You still have <b>{{ n }} UNIQ</b>. After this they can no longer be used. If you only leave Unicorn, you keep them and can still use them.{% endblocktranslate %} <a href="{% url 'members:leave' %}">{% translate "Only leave" %}</a></p>{% endif %}
+{% if reasons %}<div class="alert alert-danger"><p class="mb-1">{% translate "This has to be finished first:" %}</p><ul class="mb-0">{% for r in reasons %}<li>{{ r }}</li>{% endfor %}</ul></div>
+{% else %}<form method="post" class="step-buttons">{% csrf_token %}<input type="hidden" name="confirm" value="1"><button class="btn btn-danger" type="submit">{% translate "Yes, delete my account" %}</button><a class="btn btn-outline-primary" href="{% url 'members:my_account' %}">{% translate "No, keep it" %}</a></form>{% endif %}
+<p class="mt-4 reading text-muted">{% translate "Do you want to keep a copy? Download all your data first, on the page “Me”." %}</p>
 {% endblock %}

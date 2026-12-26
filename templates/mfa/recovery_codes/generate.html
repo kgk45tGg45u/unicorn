@@ -1,0 +1,9 @@
+{% extends "mfa/recovery_codes/base.html" %}
+{% load i18n %}
+{% block head_title %}{% translate "New emergency codes" %}{% endblock head_title %}
+{% block content %}
+<h1>{% if unused_code_count %}{% translate "Do you want new emergency codes?" %}{% else %}{% translate "Make my emergency codes" %}{% endif %}</h1>
+<p class="lead reading">{% if unused_code_count %}{% translate "The old ones stop working at once. Then you write the new ones down." %}{% else %}{% translate "With them you can log in when your phone is lost. You see them on the next page. Write them down there." %}{% endif %}</p>
+<form method="post" action="{% url 'mfa_generate_recovery_codes' %}">{% csrf_token %}{{ form.non_field_errors }}
+<p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% if unused_code_count %}{% translate "Yes, make new ones" %}{% else %}{% translate "Make them" %}{% endif %}</button><a class="btn btn-outline-primary" href="{% url 'mfa_index' %}">{% translate "No, go back" %}</a></p></form>
+{% endblock content %}

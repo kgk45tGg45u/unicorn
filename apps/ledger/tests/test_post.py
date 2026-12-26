@@ -97,7 +97,7 @@ def test_at_least_two_legs_and_no_zero_leg():
 def test_no_overdraft():
     m = member()
     pay(m, 1)
-    with pytest.raises(LedgerError, match="Not enough UNIQ"):
+    with pytest.raises(LedgerError, match="not enough UNIQ"):
         post(
             "purchase",
             "x",

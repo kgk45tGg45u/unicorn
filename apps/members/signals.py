@@ -4,17 +4,20 @@ from django.dispatch import receiver
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
+from apps.core import words
+
 
 @receiver(user_logged_in)
 def send_login_notice(sender, request, user, **kwargs):
     """Tell the member about every new login. No IP address is stored or sent."""
-    when = timezone.localtime().strftime("%Y-%m-%d %H:%M")
+    when = words.at_time(timezone.now())
     mail.send_mail(
-        _("New login to your Unicorn account"),
+        _("Somebody logged in to your Unicorn account"),
         _(
-            "There was a new login to your Unicorn account on %(when)s.\n\n"
-            "If this was you, you do not need to do anything.\n"
-            "If this was not you, please log in, remove your passkeys and tell the people who run Unicorn."
+            "Somebody logged in to your Unicorn account: %(when)s.\n\n"
+            "Was it you? Then you do not have to do anything.\n\n"
+            "If it was not you, please do this now: log in, press Me, then “Log in with my face or finger”, and take "
+            "off every phone and computer that is not yours. Then tell the people who run Unicorn."
         )
         % {"when": when},
         None,

@@ -37,9 +37,9 @@ def login_by_code(client, email="a@x.org"):
 
 def test_login_sends_the_notice_mail(client):
     login_by_code(client)
-    assert any("New login" in m.subject for m in mail.outbox)
-    notice = [m for m in mail.outbox if "New login" in m.subject][0]
-    assert "If this was not you" in notice.body
+    assert any("Somebody logged in" in m.subject for m in mail.outbox)
+    notice = [m for m in mail.outbox if "Somebody logged in" in m.subject][0]
+    assert "If it was not you" in notice.body
 
 
 def reauthenticate_by_code(client, email="a@x.org"):

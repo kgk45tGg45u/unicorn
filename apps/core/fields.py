@@ -77,7 +77,7 @@ class HoursMinutes(forms.Widget):
             return "0" if hours == "0" else ""
         try:
             return str(int(Decimal(hours.replace(",", ".") or 0) * 60) + int(minutes or 0))
-        except (InvalidOperation, ValueError):
+        except (InvalidOperation, ValueError, OverflowError):
             return hours  # the field says that this is not a number
 
     def value_omitted_from_data(self, data, files, name):

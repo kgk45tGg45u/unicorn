@@ -5,7 +5,10 @@ from zoneinfo import ZoneInfo
 from django.db import IntegrityError, transaction
 from django.db.models import Sum
 from django.utils import timezone
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 
+from apps.core import words
 from apps.core.hashing import chain_hash
 from apps.core.money import minutes_to_uniq, uniq
 from apps.rules.services import get_param
@@ -19,8 +22,13 @@ class LedgerError(ValueError):
     """The books refuse this posting. The message is plain words."""
 
 
+NOT_ENOUGH = gettext_lazy("There are not enough UNIQ in the account for this.")
+
+
 def _account(kind, member=None):
     account = Account.objects.filter(kind=kind, member=member).first()
+    if account is None and member is not None:
+        raise LedgerError(_("There is no account for this yet. It opens when somebody is a member."))
     if account is None:
         raise LedgerError(f"The {kind} account does not exist.")
     return account
@@ -144,7 +152,7 @@ def post(kind, reason, legs, *, ref=None, actor_ref="system", period=None, captu
         period = period or current_period()
         period.refresh_from_db()
         if period.status != Period.OPEN and not (kind == "cancel" and period.status == Period.CLOSING):
-            raise LedgerError("This period is closed")
+            raise LedgerError(_("This month is over, and its books are closed."))
 
         # HF-5: UNIQ never move between members.
         members = {leg.account.member_id for leg in legs if leg.account.kind in (Account.MEMBER, Account.RETIREMENT)}
@@ -172,12 +180,12 @@ def post(kind, reason, legs, *, ref=None, actor_ref="system", period=None, captu
                 row = balances[leg.account.pk]
                 debit = -sum((x.amount for x in legs if x.account.pk == leg.account.pk), Decimal("0"))
                 if row.balance - debit < 0:
-                    raise LedgerError("Not enough UNIQ available")
+                    raise LedgerError(NOT_ENOUGH)
                 held = _held(leg.account)
                 if capturing_hold is not None and capturing_hold.account_id == leg.account.pk:
                     held -= capturing_hold.amount
                 if row.balance - held - debit < 0:
-                    raise LedgerError("Not enough UNIQ available")
+                    raise LedgerError(NOT_ENOUGH)
 
         seq = head.last_seq + 1
         now = timezone.now()
@@ -260,7 +268,7 @@ def place_hold(member, amount, reason, ref=None):
         account = member_account(member)
         AccountBalance.objects.select_for_update().get_or_create(account=account)
         if available(account) < amount:
-            raise LedgerError("Not enough UNIQ available")
+            raise LedgerError(NOT_ENOUGH)
         ref_type, ref_id = _ref_parts(ref)
         hold = Hold.objects.create(
             account=account, amount=amount, reason=reason.strip(), ref_type=ref_type, ref_id=ref_id
@@ -324,38 +332,47 @@ def release_hold(hold, reason):
 def to_retirement(member, amount, actor_ref=None):
     amount = uniq(amount)
     if amount <= 0:
-        raise LedgerError("The amount must be more than zero")
+        raise LedgerError(_("Please write a number that is more than zero."))
     return post(
         "retirement_in",
-        "Moved into my retirement account",
+        _("Saved for later"),
         [Leg(member_account(member), -amount), Leg(retirement_account(member), amount)],
         actor_ref=actor_ref or member.number,
     )
 
 
-def from_retirement(member, amount, actor_ref=None):
-    """Move UNIQ back. Before pension age, at most a share of the start-of-month balance a month."""
+def may_take_back(member):
+    """How much of their savings a member may still take back this month; None when there is no such limit.
+
+    Before pension age it is a share of what was there at the start of the month, less what they took back since."""
     from apps.members.services import has_reached_pension_age
 
+    if has_reached_pension_age(member):
+        return None
+    account = retirement_account(member)
+    this_month = Entry.objects.filter(account=account, transaction__period=current_period())
+    net = this_month.aggregate(t=Sum("amount"))["t"] or Decimal("0")
+    out = this_month.filter(amount__lt=0).aggregate(t=Sum("amount"))["t"] or Decimal("0")
+    limit = uniq((balance(account) - net) * get_param("economy.retirement.early_withdrawal_max_share_per_month"))
+    return max(limit + out, Decimal("0"))
+
+
+def from_retirement(member, amount, actor_ref=None):
+    """Move UNIQ back. Before pension age, at most a share of the start-of-month balance a month."""
     amount = uniq(amount)
     if amount <= 0:
-        raise LedgerError("The amount must be more than zero")
+        raise LedgerError(_("Please write a number that is more than zero."))
     account = retirement_account(member)
     with transaction.atomic():
-        if not has_reached_pension_age(member):
-            this_month = Entry.objects.filter(account=account, transaction__period=current_period())
-            net = this_month.aggregate(t=Sum("amount"))["t"] or Decimal("0")
-            out = this_month.filter(amount__lt=0).aggregate(t=Sum("amount"))["t"] or Decimal("0")
-            start_balance, withdrawn = balance(account) - net, -out
-            limit = uniq(start_balance * get_param("economy.retirement.early_withdrawal_max_share_per_month"))
-            if withdrawn + amount > limit:
-                raise LedgerError(
-                    "Before pension age you can take out only a part of your retirement account each month. "
-                    f"This month you can still take out {max(limit - withdrawn, Decimal('0'))}."
-                )
+        left = may_take_back(member)
+        if left is not None and amount > left:
+            raise LedgerError(
+                _("Before you are %(age)s you can take back only a part each month. This month it is up to %(n)s UNIQ.")
+                % {"age": get_param("economy.pension.age"), "n": words.uniq(left)}
+            )
         return post(
             "retirement_out",
-            "Moved out of my retirement account",
+            _("Taken back from what you saved for later"),
             [Leg(account, -amount), Leg(member_account(member), amount)],
             actor_ref=actor_ref or member.number,
         )

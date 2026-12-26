@@ -1,17 +1,15 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Check somebody's ID" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "Identity checks" %}</h1>
-<p>{% translate "Record that you saw this person in person and checked an official ID. Do not write down the ID number, and do not keep a copy." %}</p>
-{% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
-<form method="post">
-  {% csrf_token %}
-  <div class="mb-3"><label class="form-label" for="number">{% translate "Member number" %}</label>
-    <input class="form-control" id="number" name="number" placeholder="M-XXXX-XXXX" required></div>
-  <div class="mb-3"><label class="form-label" for="seen_on">{% translate "Date you met (YYYY-MM-DD)" %}</label>
-    <input class="form-control" id="seen_on" name="seen_on" required></div>
-  <div class="mb-3"><label class="form-label" for="town">{% translate "Town" %}</label>
-    <input class="form-control" id="town" name="town" required></div>
-  <button class="btn btn-primary" type="submit">{% translate "Record the check" %}</button>
+<h1>{% translate "Check somebody's ID" %}</h1>
+<p class="lead reading">{% translate "Meet the new person and look at their ID card: is it really them? Then write down here that you have seen them." %}</p>
+<div class="tip">{% icon "lock" %}<p>{% translate "Please do not write down the number of the ID card, and do not keep a photo of it." %}</p></div>
+<form method="post" novalidate>{% csrf_token %}
+  {% if error %}<div class="alert alert-danger" role="alert">{{ error }}</div>{% endif %}
+  <div class="ask"><label class="form-label" for="number">{% translate "What is their member number?" %}</label><div class="form-text" id="number-hint">{% translate "They find it in Unicorn on the page “Me”. For example: M-7K2P-9XQA" %}</div><input class="form-control middle" id="number" name="number" autocapitalize="characters" autocomplete="off" value="{{ typed.number }}" aria-describedby="number-hint" required></div>
+  <div class="ask"><label class="form-label" for="seen_on">{% translate "When did you meet?" %}</label><input class="form-control short-date" type="date" id="seen_on" name="seen_on" max="{{ today }}" value="{{ typed.seen_on|default:today }}" required></div>
+  <div class="ask"><label class="form-label" for="town">{% translate "In which town?" %}</label><div class="form-text" id="town-hint">{% translate "For example: Berlin" %}</div><input class="form-control middle" id="town" name="town" maxlength="80" value="{{ typed.town }}" aria-describedby="town-hint" required></div>
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Yes, it was really them" %}</button></p>
 </form>
 {% endblock %}

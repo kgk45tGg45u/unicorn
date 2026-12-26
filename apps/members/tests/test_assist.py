@@ -44,7 +44,7 @@ def test_an_order_placed_in_acting_for_mode_belongs_to_the_person_helped_and_sho
     consent = signed_consent(helper, helped)
     act_for(client, helper, consent)
     page = client.get("/").content.decode()
-    assert "You are acting for" in page and helped.number in page
+    assert "You do this for" in page and helped.number in page
     response = client.post(f"/offers/{world.bread.pk}/order/", {"quantity": "2"})
     assert response.status_code == 302, response.content.decode()[:500]
     order = Order.objects.get()
@@ -56,7 +56,7 @@ def test_an_order_placed_in_acting_for_mode_belongs_to_the_person_helped_and_sho
     client.post("/assist/stop/")
     client.force_login(helped.user)
     done = client.get("/me/done-for-me/").content.decode()
-    assert helper.number in done and "order.placed" in done
+    assert helper.number in done and "Something was ordered: 2 × " in done
 
 
 def test_a_ticket_and_a_comment_store_the_helper(client):
@@ -83,7 +83,7 @@ def test_an_action_outside_the_consents_scopes_is_refused(client):
     ticket = ticket_services.create_ticket("question", make_member("o@x.org", "O"), "A question")
     act_for(client, helper, consent)
     response = client.post(f"/tickets/{ticket.number}/comment/", {"body": "Not allowed"})
-    assert response.status_code == 403 and "does not allow this" in response.content.decode()
+    assert response.status_code == 403 and "have not allowed you" in response.content.decode()
     assert not Comment.objects.exists()
 
 
@@ -97,7 +97,7 @@ def test_hf13_votes_cannot_be_cast_on_behalf(client):
     act_for(client, helper, consent)
     response = client.post(f"/seat/{seat.pk}/vote/", {"vote": "yes"})
     assert response.status_code == 403
-    assert "cannot be done on behalf of someone else" in response.content.decode()
+    assert "Nobody can do this for somebody else" in response.content.decode()
     seat.refresh_from_db()
     assert seat.vote is None
     # the same holds for the other things that are never done for someone else
@@ -122,9 +122,9 @@ def test_the_helper_limit_holds():
     Parameter.objects.filter(key="governance.assist.max_assisted_per_helper").update(value=2)
     for i in range(2):
         svc.start(helper, make_member(f"p{i}@x.org", f"P{i}"), ["orders"])
-    with pytest.raises(svc.AssistError, match="limit is full"):
+    with pytest.raises(svc.AssistError, match="members at the same time"):
         svc.start(helper, make_member("p3@x.org", "P3"), ["orders"])
-    with pytest.raises(svc.AssistError, match="your own helper"):
+    with pytest.raises(svc.AssistError, match="This is your own number"):
         svc.start(make_member("solo@x.org", "Solo"), Member.objects.get(user__email="solo@x.org"), ["orders"])
 
 
@@ -142,13 +142,13 @@ def test_a_revoked_consent_stops_acting_for_mode_at_once(client):
     helped = make_member("helped@x.org", "Helped")
     consent = signed_consent(helper, helped)
     act_for(client, helper, consent)
-    assert "You are acting for" in client.get("/").content.decode()
+    assert "You do this for" in client.get("/").content.decode()
     svc.revoke(consent, helped)  # the person helped ends it
     page = client.get("/").content.decode()
-    assert "You are acting for" not in page
+    assert "You do this for" not in page
     assert client.post(f"/assist/{consent.pk}/act/").status_code == 302
-    assert "You are acting for" not in client.get("/").content.decode()
-    with pytest.raises(svc.AssistError, match="Only the person helped or the helper"):
+    assert "You do this for" not in client.get("/").content.decode()
+    with pytest.raises(svc.AssistError, match="Only the two of you"):
         svc.revoke(consent, make_member("x@x.org", "X"))
 
 
@@ -158,7 +158,7 @@ def test_an_expired_consent_stops_by_itself(client):
     consent = signed_consent(helper, helped)
     act_for(client, helper, consent)
     AssistConsent.objects.filter(pk=consent.pk).update(valid_until=timezone.now() - timedelta(minutes=1))
-    assert "You are acting for" not in client.get("/").content.decode()
+    assert "You do this for" not in client.get("/").content.decode()
 
 
 def test_an_unsigned_consent_cannot_be_used(client):
@@ -167,8 +167,8 @@ def test_an_unsigned_consent_cannot_be_used(client):
     consent = svc.start(helper, helped, ["orders"])
     client.force_login(helper.user)
     client.post(f"/assist/{consent.pk}/act/")
-    assert "You are acting for" not in client.get("/").content.decode()
-    with pytest.raises(svc.AssistError, match="Only the person who is helped"):
+    assert "You do this for" not in client.get("/").content.decode()
+    with pytest.raises(svc.AssistError, match="Only the person themselves"):
         svc.sign_in_app(consent, helper)
 
 
@@ -184,11 +184,11 @@ def test_a_paper_consent_needs_an_identity_helper_who_is_neither_party():
     consent = svc.attach_paper(consent, helper, scan)
     assert svc.consent_for_helper(helper, consent.pk) is None  # a scan alone is not enough
     assert [c.pk for c in svc.waiting_for_witness(witness)] == [consent.pk]
-    with pytest.raises(svc.AssistError, match="identity helper"):
+    with pytest.raises(svc.AssistError, match="check IDs"):
         svc.witness_paper(consent, make_member("plain@x.org", "Plain"))
     Member.objects.filter(pk=helper.pk).update(is_identity_helper=True)
     helper.refresh_from_db()
-    with pytest.raises(svc.AssistError, match="cannot confirm their own"):
+    with pytest.raises(svc.AssistError, match="about you"):
         svc.witness_paper(consent, helper)
     svc.witness_paper(consent, witness)
     assert svc.consent_for_helper(helper, consent.pk) is not None
@@ -208,7 +208,7 @@ def test_the_monthly_summary_is_emailed_and_sent_once():
     next_month = (timezone.localdate().replace(day=28) + timedelta(days=5)).replace(day=1)
     mail.outbox.clear()
     assert svc.send_monthly_summaries(next_month) == 1
-    assert len(mail.outbox) == 1 and "order.placed" in mail.outbox[0].body
+    assert len(mail.outbox) == 1 and "Something was ordered" in mail.outbox[0].body
     assert svc.send_monthly_summaries(next_month) == 0
     assert AssistSummary.objects.get().on_paper is False
 
@@ -230,4 +230,4 @@ def test_a_member_without_an_email_gets_a_paper_summary_for_the_helper_to_hand_o
     svc.send_monthly_summaries(next_month)
     assert AssistSummary.objects.get().on_paper is True
     ((member, lines),) = svc.paper_summaries_for(helper, next_month)
-    assert member == helped and "order.placed" in lines[0]
+    assert member == helped and "Something was ordered" in lines[0]

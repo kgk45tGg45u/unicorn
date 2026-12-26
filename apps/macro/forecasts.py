@@ -1,11 +1,11 @@
 """Forecasts attached to tickets (docs/03 section 11). An expert runs the simulation with the app's live numbers and
 attaches a file and five numbers: the four goals, and the share able to live without a job in years 10, 20 and 30."""
 
-from decimal import Decimal, InvalidOperation
+from decimal import InvalidOperation
 
 from django.utils.translation import gettext as _
 
-from apps.core import audit
+from apps.core import audit, money
 from apps.members import services as member_services
 
 from .models import Forecast
@@ -21,10 +21,11 @@ def _share(value):
     if value in (None, ""):
         return None
     try:
-        share = Decimal(str(value))
+        share = money.typed(value)
+        fine = 0 <= share <= 1
     except InvalidOperation:
-        raise ForecastError(_("Please write the parts as numbers from 0 to 1, for example 0.4.")) from None
-    if not 0 <= share <= 1:
+        fine = False
+    if not fine:
         raise ForecastError(_("Please write the parts as numbers from 0 to 1, for example 0.4."))
     return share
 

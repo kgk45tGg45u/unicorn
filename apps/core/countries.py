@@ -278,6 +278,10 @@ def country_choices():
     ]
 
 
+def name_of(country) -> str:
+    return str(COUNTRIES[country][0]) if country in COUNTRIES else country
+
+
 def money_of(country) -> str:
     """The money people use in this country, as three letters."""
     return COUNTRIES[country][1] if country in COUNTRIES else "EUR"

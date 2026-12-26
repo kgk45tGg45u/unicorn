@@ -1,19 +1,17 @@
 {% extends "base.html" %}
-{% load i18n testworld_tags %}
+{% load i18n testworld_tags ui_tags %}
 {% block title %}{{ profile.display_name }} · Unicorn{% endblock %}
 {% block content %}
 <h1>{{ profile.display_name }}{% test_mark profile %}</h1>
-<p class="text-muted">{{ profile.number }}</p>
-{% if hidden %}
-  <p>{% translate "Hidden while members review a report" %}</p>
+<p class="text-muted">{% blocktranslate with number=profile.number %}Member {{ number }}{% endblocktranslate %}</p>
+{% if hidden %}<div class="alert alert-warning">{% translate "Somebody has reported this page. Members look at it now, and until then it is not shown." %}</div>
 {% elif profile.public_profile %}
-  {% if skills %}
-    <h2 class="h5">{% translate "Skills" %}</h2>
-    <ul>{% for s in skills %}<li>{{ s.trade_name }} · {{ s.get_level_display }}</li>{% endfor %}</ul>
-  {% endif %}
-  {% for b in badges %}<span class="badge text-bg-success me-1">{% blocktranslate with kind=b.kind %}Licence verified: {{ kind }}{% endblocktranslate %}</span>{% endfor %}
-{% else %}
-  <p>{% translate "This member keeps their profile private." %}</p>
-{% endif %}
-{% if request.member and request.member != profile %}{% include "partials/flag_button.html" with target_type="profile" target_id=profile.pk %}{% endif %}
+  {% if skills %}<h2>{% translate "What I can do" %}</h2><ul class="rows narrow mb-4">{% for s in skills %}<li class="need"><span><b>{{ s.trade_name|capfirst }}</b><span class="line">{{ s.get_level_display|capfirst }}</span></span></li>{% endfor %}</ul>{% endif %}
+  {% if badges %}<h2>{% translate "Checked licences" %}</h2><ul class="rows narrow mb-4">{% for b in badges %}<li class="need"><span><b>{{ b.kind|capfirst }}</b><span class="line">{% translate "Members have looked at this licence." %}</span></span>{% icon "check" %}</li>{% endfor %}</ul>{% endif %}
+  {% if free.hours_per_week or free.note %}<h2>{% translate "When I have time" %}</h2><p>{% if free.hours_per_week %}{% blocktranslate with n=free.hours_per_week|floatformat:"-1" %}About {{ n }} hours a week{% endblocktranslate %}{% endif %}{% if free.note %}{% if free.hours_per_week %}: {% endif %}{{ free.note }}{% endif %}</p>{% endif %}
+  {% if units %}<h2>{% translate "Where I work" %}</h2><ul class="links">{% for unit in units %}<li><a href="{% url 'units:unit' unit.slug %}">{% icon "work" %}{{ unit.name }}</a></li>{% endfor %}</ul>{% endif %}
+  {% if not skills and not badges and not free.hours_per_week and not free.note and not units %}<p class="text-muted">{% translate "Nothing is written here yet." %}</p>{% endif %}
+{% else %}<p>{% if request.member == profile %}{% translate "Others see only your name and your number." %}{% else %}{% translate "This member shows only their name and their number." %}{% endif %}</p>{% endif %}
+{% if request.member == profile %}<p><a class="btn btn-outline-primary" href="{% url 'members:portfolio' %}">{% translate "Change what others see" %}</a></p>
+{% elif request.member %}{% include "partials/flag_button.html" with target_type="profile" target_id=profile.pk %}{% endif %}
 {% endblock %}

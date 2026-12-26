@@ -1,0 +1,1 @@
+{% load i18n %}{% translate "Please confirm this address first: we send a code there." %}

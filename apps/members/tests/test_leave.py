@@ -59,7 +59,7 @@ def test_delete_page_warns_and_deletes(client):
     m = make()
     client.force_login(m.user)
     html = client.get(reverse("members:delete")).content.decode()
-    assert "can no longer be spent" in html
+    assert "Nobody can bring it back" in html and "can no longer be used" not in html  # there is nothing to lose yet
     client.post(reverse("members:delete"), {"confirm": "1"})
     m.refresh_from_db()
     assert m.deleted

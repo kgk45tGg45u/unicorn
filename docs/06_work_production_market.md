@@ -114,7 +114,7 @@ The member sees gross, tax and net.
 - the units they work in;
 - the hours they would like to offer each week.
 
-The needs board uses the portfolio to show each member the needs that match their skills. It never assigns work (HF-10).
+The list is public only when the member switches it on ("Show it to others"); then all four are shown. The needs board uses the portfolio to show each member the needs that match their skills. It never assigns work (HF-10).
 
 ## 4. Services
 
@@ -172,7 +172,7 @@ The needs board uses the portfolio to show each member the needs that match thei
 
 - **Search and browse** offers by item, trade, place and kind. Only offers whose cover area reaches the member's address (or pickup point) are shown as orderable.
 - **Each offer shows:**
-  - the price in UNIQ, split into **direct hours** and **indirect hours** (kept from Unicorn2);
+  - the price in UNIQ, split into **direct hours** and **indirect hours** (kept from Unicorn2). The card in the list shows only the price; how it comes together stands on the page of the offer, under "Show more" (owner, 2026-12-25: people first see what they need);
   - its euro content ("€0.13 bought from outside");
   - the expected date and the unit;
   - whether the price comes from declared or measured hours;

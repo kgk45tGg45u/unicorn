@@ -1,37 +1,18 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "My UNIQ account" %} · Unicorn{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "My UNIQ" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "My UNIQ account" %}</h1>
-<p>{% translate "UNIQ are earned only by working. They cannot be given to other members, and they are never exchanged for euros." %}</p>
-<div class="row g-3 mb-4">
-  <div class="col-6 col-md-3"><div class="card"><div class="card-body"><div class="small text-muted">{% translate "Balance" %}</div><div class="fs-4">{{ balance }}</div></div></div></div>
-  <div class="col-6 col-md-3"><div class="card"><div class="card-body"><div class="small text-muted">{% translate "Held for orders" %}</div><div class="fs-4">{{ held }}</div></div></div></div>
-  <div class="col-6 col-md-3"><div class="card"><div class="card-body"><div class="small text-muted">{% translate "Available" %}</div><div class="fs-4">{{ available }}</div></div></div></div>
-  <div class="col-6 col-md-3"><div class="card"><div class="card-body"><div class="small text-muted">{% translate "Retirement account" %}</div><div class="fs-4">{{ retirement }}</div></div></div></div>
-</div>
-<p>{% blocktranslate with rate=tax_rate %}This month's flat tax rate: {{ rate }}{% endblocktranslate %}</p>
-<p><a href="{% url 'ledger:retirement' %}">{% translate "Retirement account" %}</a> · <a href="{% url 'ledger:my_uniq_csv' %}">{% translate "Download CSV" %}</a></p>
-<div class="table-responsive">
-<table class="table table-sm">
-  <thead><tr><th>{% translate "Date" %}</th><th>{% translate "What" %}</th><th>{% translate "Reason" %}</th><th class="text-end">{% translate "Amount" %}</th><th class="text-end">{% translate "Balance" %}</th></tr></thead>
-  <tbody>
-  {% for row in page %}
-    <tr>
-      <td>{{ row.when|date:"Y-m-d H:i" }}</td><td>{{ row.kind }}</td><td>{{ row.reason }}</td>
-      <td class="text-end {% if row.amount > 0 %}text-success{% else %}text-danger{% endif %}">{% if row.amount > 0 %}+{% endif %}{{ row.amount }}</td>
-      <td class="text-end">{{ row.balance }}</td>
-    </tr>
-  {% empty %}
-    <tr><td colspan="5" class="text-muted">{% translate "Nothing here yet." %}</td></tr>
-  {% endfor %}
-  </tbody>
-</table>
-</div>
-{% if page.has_other_pages %}
-<nav>
-  {% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">{% translate "Newer" %}</a>{% endif %}
-  {% if page.has_next %}<a class="ms-3" href="?page={{ page.next_page_number }}">{% translate "Older" %}</a>{% endif %}
-</nav>
-{% endif %}
+<div class="hello"><h1>{% translate "My UNIQ" %}</h1>
+<p>{% translate "Account balance:" %} <b>{{ balance|uniq }} UNIQ</b></p></div>
+{% if held > 0 %}<p class="reading">{% blocktranslate with a=held|uniq b=available|uniq %}{{ a }} UNIQ of them are set aside for what you ordered. You can use {{ b }} UNIQ now.{% endblocktranslate %} <a href="{% url 'market:my_orders' %}">{% translate "See what you ordered" %}</a></p>{% endif %}
+<ul class="rows narrow mb-4"><li><a class="row-link" href="{% url 'ledger:retirement' %}">{% icon "lock" %}<span><b>{% blocktranslate with n=retirement|uniq %}Saved for later: {{ n }} UNIQ{% endblocktranslate %}</b><span class="line">{% translate "Put something aside for the time when you no longer work." %}</span></span>{% icon "next" %}</a></li></ul>
+<h2>{% translate "What came in and what went out" %}</h2>
+{% if page.object_list %}<ul class="rows narrow booked">{% for row in page %}<li class="need"><span><b>{{ row.reason }}</b><span class="line">{{ row.kind }} · {{ row.when|daytime }} · {% blocktranslate with n=row.balance|uniq %}after it: {{ n }} UNIQ{% endblocktranslate %}</span></span><span class="amount{% if row.amount > 0 %} is-in{% endif %}">{% if row.amount > 0 %}+{% else %}−{% endif %}{{ row.size|uniq }}</span></li>{% endfor %}</ul>
+{% else %}<p class="text-muted reading">{% translate "Nothing yet. You get UNIQ when you work: enter your hours, and as soon as they are confirmed, they stand here." %}</p>
+<p><a class="btn btn-primary" href="{% url 'units:my_hours' %}">{% translate "Enter my hours" %}</a></p>{% endif %}
+{% if page.has_other_pages %}<nav class="step-buttons" aria-label="{% translate 'More of the list' %}">{% if page.has_previous %}<a class="btn btn-outline-primary" href="?page={{ page.previous_page_number }}">{% translate "Newer ones" %}</a>{% endif %}{% if page.has_next %}<a class="btn btn-outline-primary" href="?page={{ page.next_page_number }}">{% translate "Older ones" %}</a>{% endif %}</nav>{% endif %}
+<details class="more"><summary>{% translate "Show more: how UNIQ work, tax, everything as a file" %}</summary>
+<p class="reading">{% translate "You get UNIQ for your work, and only for that. You use them for things and for help from others. You cannot give them to another member, and nobody changes them into euros." %}</p>
+<p class="reading">{% blocktranslate %}This month {{ tax }} of what you get for your work is tax. It pays for what everybody needs.{% endblocktranslate %} <a href="{% url 'ledger:open_books' %}">{% translate "See where it goes" %}</a></p>
+<p class="reading">{% translate "You can also take all of it with you as a file for a spreadsheet, with every decimal place." %} <a href="{% url 'ledger:my_uniq_csv' %}">{% translate "Download my account (CSV)" %}</a></p></details>
 {% endblock %}

@@ -12,7 +12,7 @@ from django.db.models import Q, Sum
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from apps.core import audit
+from apps.core import audit, words
 from apps.core.money import uniq
 from apps.ledger import services as ledger
 from apps.ledger.models import Entry, Transaction
@@ -144,7 +144,7 @@ def pay_transfers(today=None) -> dict:
             with transaction.atomic():
                 ledger.post(
                     "transfer",
-                    f"Equal pension for {month}",
+                    _("Pension for %(month)s, the same for everyone") % {"month": words.month(first)},
                     [ledger.Leg(ledger.fund2(), -amount), ledger.Leg(ledger.member_account(member), amount)],
                     ref=("pension", ref_id),
                 )
@@ -156,7 +156,7 @@ def pay_transfers(today=None) -> dict:
         with transaction.atomic():
             ledger.post(
                 "transfer",
-                f"{plan.reason} ({month})",
+                f"{plan.reason} ({words.month(first)})",
                 [
                     ledger.Leg(ledger.fund2(), -plan.monthly_amount),
                     ledger.Leg(ledger.member_account(plan.member), plan.monthly_amount),

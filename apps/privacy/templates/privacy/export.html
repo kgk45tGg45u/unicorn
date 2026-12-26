@@ -1,12 +1,12 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n ui_tags %}
 {% block title %}{% translate "My data" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "My data" %}</h1>
-{% if ready %}
-<p>{% blocktranslate with until=export.expires_at|date:"Y-m-d H:i" %}Your data is ready. You can download it until {{ until }}.{% endblocktranslate %}</p>
-<a class="btn btn-primary" href="{% url 'privacy:download' export.pk %}">{% translate "Download my data" %}</a>
-{% elif export.status == "queued" %}<p>{% translate "We are still preparing your data. Please come back in a few minutes." %}</p>
-{% else %}<p>{% translate "This download has ended. You can ask for a new one on your account page." %}</p>{% endif %}
-<p class="mt-3"><a href="{% url 'members:my_account' %}">{% translate "Back to my account" %}</a></p>
+<h1>{% translate "Everything about me" %}</h1>
+{% if ready %}<p class="lead reading">{% blocktranslate with until=export.expires_at|daytime %}Your file is ready. You can download it until {{ until }}.{% endblocktranslate %}</p>
+<p><a class="btn btn-primary btn-lg" href="{% url 'privacy:download' export.pk %}">{% translate "Download my data" %}</a></p>
+<p class="reading text-muted">{% translate "It is a ZIP file: press it twice to open it. In it there is a text that explains everything else." %}</p>
+{% elif export.status == "queued" %}<p class="lead reading">{% translate "We are still putting your file together. Please come back in a few minutes." %}</p>
+{% else %}<p class="lead reading">{% translate "This file is gone. The time for downloading it has ended. You can ask for a new one on the page “Me”." %}</p>{% endif %}
+<p><a href="{% url 'members:my_account' %}">{% translate "Back to “Me”" %}</a></p>
 {% endblock %}

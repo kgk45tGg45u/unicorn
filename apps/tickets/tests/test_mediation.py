@@ -129,7 +129,7 @@ def test_a_member_can_volunteer_as_a_mediator_on_my_account(client):
 
     m = make_member("m@x.org", "Mo")
     client.force_login(m.user)
-    assert "Join the pool of mediators" in client.get(reverse("members:my_account")).content.decode()
+    assert "Yes, I want to help" in client.get(reverse("members:my_account")).content.decode()
     client.post(reverse("members:mediator_toggle"))
     m.refresh_from_db()
     assert m.is_mediator

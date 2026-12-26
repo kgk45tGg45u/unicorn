@@ -42,7 +42,7 @@ def validate_value(*, key, type, value, min_value=None, max_value=None, choices=
             number = Decimal(str(value))
         except InvalidOperation:
             raise bad from None
-        if type == "int" and number != number.to_integral_value():
+        if not number.is_finite() or type == "int" and number != number.to_integral_value():
             raise bad
         if min_value is not None and number < Decimal(str(min_value)):
             limit = {"name": name, "limit": words.show(key, min_value)}

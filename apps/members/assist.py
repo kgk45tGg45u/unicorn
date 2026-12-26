@@ -96,18 +96,21 @@ class ActingForMiddleware:
             return None  # logging out ends the session and the mode with it
         if request.method in SAFE_METHODS:
             if getattr(view_func, "assist_never", False):
-                return _refused(request, _("This page shows private data. The person must open it themselves."))
+                return _refused(request, _("This page shows private data. Only the person themselves can open it."))
             return None
         scope = getattr(view_func, "assist_scope", None)
         if scope is not None and scope in consent.scopes:
             return None
         if scope is not None:
-            return _refused(request, _("The consent does not allow this. The person can give a new consent."))
+            return _refused(
+                request, _("They have not allowed you to do this for them. They can give you a new permission for it.")
+            )
         return _refused(
             request,
             _(
-                "This cannot be done on behalf of someone else. Voting, sitting as a confirmer, approving hours, "
-                "money for the trade fund, signing, bank details and deleting an account must be done by the person."
+                "Nobody can do this for somebody else. Everyone has to do these things themselves: vote, decide when "
+                "they were chosen, confirm hours, handle the shared euros, sign, change bank details, and delete an "
+                "account."
             ),
         )
 

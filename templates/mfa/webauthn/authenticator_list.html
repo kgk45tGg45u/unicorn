@@ -1,0 +1,12 @@
+{% extends "mfa/webauthn/base.html" %}
+{% load i18n ui_tags %}
+{% block head_title %}{% translate "My phones and computers" %}{% endblock head_title %}
+{% block content %}
+<h1>{% translate "My phones and computers" %}</h1>
+<p class="lead reading">{% translate "With these you log in without a code from an email. If you lose one, take it off here." %}</p>
+{% if authenticators %}<ul class="rows narrow mb-4">{% for a in authenticators %}<li class="need"><span><b>{{ a }}</b><span class="line">{% blocktranslate with day=a.created_at|day %}set up {{ day }}{% endblocktranslate %}{% if a.last_used_at %} · {% blocktranslate with day=a.last_used_at|day %}last used {{ day }}{% endblocktranslate %}{% else %} · {% translate "not used yet" %}{% endif %}{% if a.wrap.is_passwordless is False %} · {% translate "works together with the code from the email" %}{% endif %}</span></span>
+  <span class="need-buttons"><a class="btn btn-sm btn-outline-primary" href="{% url 'mfa_edit_webauthn' pk=a.pk %}">{% translate "Change the name" %}<span class="visually-hidden">: {{ a }}</span></a><a class="btn btn-sm btn-outline-secondary" href="{% url 'mfa_remove_webauthn' pk=a.pk %}">{% translate "Take it off" %}<span class="visually-hidden">: {{ a }}</span></a></span></li>{% endfor %}</ul>
+{% else %}<p class="text-muted">{% translate "None is set up yet." %}</p>{% endif %}
+<p><a class="btn btn-primary" href="{% url 'mfa_add_webauthn' %}">{% if authenticators %}{% translate "Set up another phone or computer" %}{% else %}{% translate "Set up this phone or computer" %}{% endif %}</a></p>
+<p><a href="{% url 'mfa_index' %}">{% translate "Emergency codes, if a phone gets lost" %}</a></p>
+{% endblock content %}
