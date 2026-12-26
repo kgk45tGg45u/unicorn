@@ -143,7 +143,7 @@ PAGES = [
     Page(DECIDE, "ledger:open_books", _("The open books"),
          _("Everyone can see how many hours were worked and used."),
          "book", "all", "accounts ledger transparency tax fund"),
-    Page(DECIDE, "macro:on_track", _("Are we on a good way?"),
+    Page(DECIDE, "macro:on_track", _("Are we on the right track?"),
          _("The signs that show whether our plan works."),
          "eye", "all", "on track warning lights inflation"),
     Page(DECIDE, "catalogue:io_table", _("How everything is made"),

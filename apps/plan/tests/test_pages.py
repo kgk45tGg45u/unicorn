@@ -5,6 +5,7 @@ from decimal import Decimal
 
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 from freezegun import freeze_time
 
 from apps.plan import apply, engine, group, services, variants
@@ -12,6 +13,7 @@ from apps.plan.models import GroupDecision, PlanProposal, PlanVariant
 from apps.tickets.models import Ticket
 from apps.units.models import HoursEntry
 from apps.units.tests.conftest import make_member
+from apps.votes.models import Referendum
 
 from .conftest import drafting_group, new_period, running_plan
 
@@ -32,6 +34,38 @@ def test_the_plan_page_says_what_runs_and_what_comes_next(client):
     assert "This plan runs now" in html and "The tax is about 5%." in html and "candles, from" in html
     assert "from 1 July to 31 August · done" in html and "from 1 September to 15 October · <strong>now</strong>" in html
     assert "You can suggest something from 1 July to 31 August." in html
+
+
+def test_after_the_vote_the_page_says_which_plan_was_chosen(client):
+    running_plan()
+    period = new_period(2027, "voting")
+    chosen, other = (
+        PlanVariant.objects.create(period=period, name=name, submitted=True)
+        for name in ("More time for repairs", "A little greener")
+    )
+    with freeze_time("2026-11-15 10:00:00"):
+        ticket = Ticket.objects.create(
+            number="T-1", type="plan_vote", title="Which plan?", status="approved", action_payload={"period": period.pk}
+        )
+        Referendum.objects.create(
+            ticket=ticket,
+            question="Which plan?",
+            method="ranked_irv",
+            result={"winner": chosen.name},
+            opens_at=timezone.now(),
+            closes_at=timezone.now(),
+            quorum_share=Decimal("0.5"),
+            status="closed",
+        )
+        apply.adopt_plan(ticket)
+    with freeze_time("2026-12-26 10:00:00"):
+        html = page(client, reverse("plan:home"))
+        assert "The members have chosen this plan" in html and "It starts Fri 1 Jan 2027." in html
+        assert html.index("More time for repairs") < html.index("Everybody can make suggestions")  # comes first
+        assert "It was not chosen" in html and "One of the plans that members can choose" not in html
+        assert "<strong>now</strong>" not in html  # it has not started yet
+        assert "the members have chosen it" in page(client, reverse("plan:variant", args=[chosen.pk]))
+        assert "it was not chosen" in page(client, reverse("plan:variant", args=[other.pk]))
 
 
 @freeze_time("2026-07-15 10:00:00")

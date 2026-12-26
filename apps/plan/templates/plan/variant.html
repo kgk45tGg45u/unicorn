@@ -3,7 +3,7 @@
 {% block title %}{{ variant.name }} · Unicorn{% endblock %}
 {% block back %}{% if group %}<a class="back-link" href="{% url 'plan:group' group.pk %}">{% icon "back" %}{{ group.title }}</a>{% else %}<a class="back-link" href="{% url 'plan:home' %}">{% icon "back" %}{% translate "The plan for the year" %}</a>{% endif %}{% endblock %}
 {% block content %}
-<p class="text-muted mb-1">{% blocktranslate with years=variant.period.years %}A plan for {{ years }}{% endblocktranslate %}{% if variant.submitted %} · {% translate "finished" %}{% elif not variant.is_default %} · {% translate "is being written" %}{% endif %}</p>
+<p class="text-muted mb-1">{% blocktranslate with years=variant.period.years %}A plan for {{ years }}{% endblocktranslate %}{% if variant.period.referendum_id and variant.period.adopted_variant_id == variant.pk %} · {% translate "the members have chosen it" %}{% elif variant.period.adopted_variant_id and variant.period.adopted_variant_id != variant.pk %} · {% translate "it was not chosen" %}{% elif variant.submitted %} · {% translate "finished" %}{% elif not variant.is_default %} · {% translate "is being written" %}{% endif %}</p>
 <h1>{{ variant.name }}</h1>
 {% if variant.summary_md %}<div class="lead reading">{{ variant.summary_md|linebreaks }}</div>{% endif %}
 <p class="reading"><b>{% blocktranslate %}With this plan the tax would be about {{ tax }}%.{% endblocktranslate %}</b></p>

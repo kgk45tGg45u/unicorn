@@ -151,7 +151,7 @@ def test_the_home_page_of_a_member(client):
     assert "other people" not in page and "<circle" not in page
     for name in ("market:index", "units:my_hours", "core:decide"):
         assert f'class="tile" href="{reverse(name)}"' in page, name
-    for old in ("This month", "My workplaces", "What I ordered", "Are we on a good way?"):  # everything is still there
+    for old in ("This month", "My workplaces", "What I ordered", "Are we on the right track?"):  # all still there
         assert old in page, old
 
 

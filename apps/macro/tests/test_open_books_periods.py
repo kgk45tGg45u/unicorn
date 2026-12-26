@@ -76,5 +76,5 @@ def test_the_home_dashboard_shows_my_month_my_orders_and_the_lights(client):
     world, salon = closed_month()
     client.force_login(world.baker.user)
     page = client.get("/").content.decode()
-    assert "This month" in page and "What I ordered" in page and "Are we on a good way?" in page
+    assert "This month" in page and "What I ordered" in page and "Are we on the right track?" in page
     assert "UNIQ" in page

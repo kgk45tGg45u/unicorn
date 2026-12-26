@@ -26,7 +26,7 @@
 {% if paused_for_euros %}<details class="more"><summary>{% translate "These wait for euros" %}</summary>
 <p class="reading">{% translate "Their materials have to be bought in a shop, and there are not enough shared euros at the moment. They come back by themselves." %}</p>
 <ul>{% for o in paused_for_euros %}<li>{{ o.item.name }} · {{ o.unit.name }}</li>{% endfor %}</ul></details>{% endif %}
-<details class="more"><summary>{% translate "Are we on a good way?" %}</summary>{% show_lights %}</details>
+<details class="more"><summary>{% translate "Are we on the right track?" %}</summary>{% show_lights %}</details>
 <h2>{% translate "More in the market" %}</h2>
 {% place_pages "market" False %}
 {% endblock %}

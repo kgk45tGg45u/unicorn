@@ -20,7 +20,7 @@
   <div class="col-12 col-md-6"><div class="card h-100"><div class="card-body"><h2 class="h5">{% translate "My workplaces" %}</h2>{% include "units/_my_units.html" with mine=my_units %}</div></div></div>
   <div class="col-12 col-md-6"><div class="card h-100"><div class="card-body"><h2 class="h5">{% translate "What I ordered" %}</h2>{% if set_aside > 0 %}<p>{% blocktranslate with n=set_aside|uniq %}{{ n }} UNIQ of your account are set aside for what you ordered.{% endblocktranslate %}</p>{% endif %}{% if orders %}<ul class="mb-0">{% for o in orders %}<li><a href="{% url 'market:my_orders' %}#line-{{ o.pk }}">{{ o.quantity|qty }} × {{ o.offer.item.name }}</a> · {{ o.get_status_display }}</li>{% endfor %}</ul>{% else %}<p class="mb-0 text-muted">{% translate "Nothing is on its way." %}</p>{% endif %}</div></div></div>
   <div class="col-12 col-md-6"><div class="card h-100"><div class="card-body">{% include "bodies/_my_bodies.html" with mine=my_bodies %}</div></div></div>
-  <div class="col-12"><div class="card"><div class="card-body"><h2 class="h5">{% translate "Are we on a good way?" %}</h2>{% show_lights %}</div></div></div>
+  <div class="col-12"><div class="card"><div class="card-body"><h2 class="h5">{% translate "Are we on the right track?" %}</h2>{% show_lights %}</div></div></div>
 </div>
 </details>
 {% endblock %}

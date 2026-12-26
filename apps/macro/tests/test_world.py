@@ -64,7 +64,7 @@ def test_the_world_page_reads_the_benchmark_csv_and_shows_the_month_values(clien
     assert sales["verdict"] == "on_track"  # 82 against the default world's 82.8
     response = client.get("/on-track/")
     assert response.status_code == 200
-    assert b"Are we on a good way?" in response.content and b"82.82 euros in month 1" in response.content
+    assert b"Are we on the right track?" in response.content and b"82.82 euros in month 1" in response.content
 
 
 def test_verdict_words():

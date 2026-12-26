@@ -11,7 +11,7 @@
 <dl class="facts mb-0"><dt>{% translate "Paid for work" %}</dt><dd>{{ current.issued|uniq }} UNIQ</dd><dt>{% translate "Tax" %}</dt><dd>{{ current.tax|uniq }} UNIQ ({{ current.tax_percent }})</dd><dt>{% translate "Spent" %}</dt><dd>{{ current.spent|uniq }} UNIQ</dd><dt>{% translate "All members have together" %}</dt><dd>{{ outstanding|uniq }} UNIQ</dd></dl></div></section>
 <h2>{% translate "How we are doing" %}</h2>
 {% show_lights %}
-<p class="mt-2"><a href="{% url 'macro:on_track' %}">{% translate "Are we on a good way?" %}</a></p>
+<p class="mt-2"><a href="{% url 'macro:on_track' %}">{% translate "Are we on the right track?" %}</a></p>
 <h2>{% translate "The months before" %}</h2>
 {% if closed %}<div class="table-responsive"><table class="table"><thead><tr><th scope="col">{% translate "Month" %}</th><th scope="col">{% translate "Paid for work" %}</th><th scope="col">{% translate "Tax" %}</th><th scope="col">{% translate "Spent" %}</th></tr></thead><tbody>{% for c in closed %}<tr><td>{{ c.month }}</td><td>{{ c.issued|uniq }}</td><td>{{ c.tax_percent }}</td><td>{{ c.spent|uniq }}</td></tr>{% endfor %}</tbody></table></div><p class="text-muted">{% translate "Work and spending in UNIQ: one hour of work is 1 UNIQ." %}</p>
 {% else %}<p>{% translate "The first month is not over yet." %}</p>{% endif %}

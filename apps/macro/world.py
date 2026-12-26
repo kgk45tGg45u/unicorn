@@ -222,7 +222,7 @@ def verdict(real, target):
 
 
 VERDICT_WORDS = {
-    "on_track": _("on a good way"),
+    "on_track": _("on the right track"),
     "behind": _("behind"),
     "far_behind": _("far behind"),
     "unknown": _("not measured yet"),

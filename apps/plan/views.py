@@ -69,6 +69,7 @@ def home(request):
     upcoming = PlanPeriod.objects.exclude(status__in=("running", "closed")).order_by("-starts_on").first()
     season = upcoming or services.next_period()
     variant = current.adopted_variant if current else None
+    chosen = season.adopted_variant if season.status == "adopted" else None  # after the vote, before the first day
     kinds = dict(PlanProposal.KINDS)
     first = not PlanPeriod.objects.filter(status__in=("running", "closed")).exists()
     return render(
@@ -85,7 +86,8 @@ def home(request):
             "window_open": services.proposals_open(),
             "days": services.suggestion_days(),
             "groups": PlanningGroup.objects.filter(period=season).select_related("period"),
-            "variants": season.variants.filter(submitted=True),
+            "chosen": chosen,
+            "variants": [v for v in season.variants.filter(submitted=True) if v != chosen],
         },
     )
 

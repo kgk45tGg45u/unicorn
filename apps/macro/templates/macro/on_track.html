@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% load i18n ui_tags %}
-{% block title %}{% translate "Are we on a good way?" %} · Unicorn{% endblock %}
+{% block title %}{% translate "Are we on the right track?" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "Are we on a good way?" %}</h1>
+<h1>{% translate "Are we on the right track?" %}</h1>
 <p class="lead reading">{% translate "Think of a farmer who plants seeds: they need some rain and some sun, and the farmer can only watch the weather. Unicorn is like that. It cannot choose the world around it, but every month we can look how close we are to the numbers with which it worked on the computer." %}</p>
 {% if not has_snapshot %}<div class="tip">{% icon "bulb" %}<p>{% translate "The first month is not over yet, so these numbers are only rough." %}</p></div>{% endif %}
 <ul class="signs reading">{% for r in rows %}<li class="is-{{ r.colour }}"><b>{{ r.label }}: {% if r.now %}{{ r.now }}{% else %}{{ r.word }}{% endif %}</b>{% if r.now %} <span>{{ r.word|capfirst }}.</span>{% endif %}
