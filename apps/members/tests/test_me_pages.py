@@ -77,12 +77,13 @@ def test_saving_for_later_and_back(client, recent_login):
     assert "not enough UNIQ" in client.post(address, {"amount": "50", "direction": "in"}).content.decode()
     html = client.post(address, {"amount": "2,5", "direction": "in"}, follow=True).content.decode()
     assert "You have saved 2.5 UNIQ for later." in html
+    assert "For this month there is nothing left to take back." in html and "Take them back" not in html
     assert ledger.balance(ledger.retirement_account(anna)) == D("2.5")
     assert ledger.may_take_back(anna) == 0  # it was not there yet when the month began
     html = client.post(address, {"amount": "1", "direction": "out"}).content.decode()
     assert "Before you are 67 you can take back only a part each month." in html
     services.set_private(anna, birth_date="1950-05-05")
-    assert ledger.may_take_back(anna) is None
+    assert ledger.may_take_back(anna) is None and "Take them back" in page(client, "ledger:retirement")
     html = client.post(address, {"amount": "1", "direction": "out"}, follow=True).content.decode()
     assert "1 UNIQ are back in your account." in html
 
