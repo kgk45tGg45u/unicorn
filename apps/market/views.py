@@ -694,6 +694,7 @@ def unit_work(request, slug):
             PurchaseNeed.objects.filter(unit=unit, status__in=["open", "requested"], quantity__gt=0)
             .annotate(first=Min("requests__due_date", filter=~Q(requests__status="cancelled")))
             .select_related("item__uom")
+            .order_by("month", "item__name")
         ),
         "answered": list(jobs.filter(status__in=["proposed", "done", "disputed"]).order_by("-created_at")[:20]),
     }

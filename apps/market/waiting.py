@@ -132,7 +132,7 @@ def _jobs(member, units):
 def _sessions(member):
     slots = ServiceSlot.objects.filter(provider=member, status__in=("open", "full"), starts_at__lte=timezone.now())
     slots = slots.annotate(n=Count("bookings", filter=Q(bookings__status="booked"))).filter(n__gt=0)
-    for slot in slots.select_related("offer__item", "offer__unit"):
+    for slot in slots.select_related("offer__item", "offer__unit").order_by("starts_at", "id"):
         yield Waiting(
             _("Did %(what)s take place?") % {"what": slot.offer.item.name},
             _hours(f"slot-{slot.pk}"),

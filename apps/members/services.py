@@ -579,7 +579,9 @@ def submit_licence(member, kind, uploaded_file, expires_on=None):
 
 # --- Leaving and deleting (HF-8: UNIQ are never taken away; HF-14: deletable) ---
 
-LEAVE_CHECKS: list = []  # other apps add check(member) -> list[str] of blocking reasons in plain words
+# Other apps add to both. A check only answers: the pages ask it each time somebody opens them (P15.T39).
+LEAVE_CHECKS: list = []  # check(member) -> list[str]: what has to be finished first, in plain words
+LEAVE_STEPS: list = []  # step(member): what is ended or passed on when somebody really leaves
 
 
 class LeaveBlocked(ValueError):
@@ -589,6 +591,7 @@ class LeaveBlocked(ValueError):
 
 
 def leave_blockers(member) -> list:
+    """What somebody has to finish before they can leave. Asking changes nothing."""
     reasons = []
     for check in LEAVE_CHECKS:
         reasons.extend(check(member))
@@ -610,6 +613,8 @@ def leave(member):
         reasons = leave_blockers(member)
         if reasons:
             raise LeaveBlocked(reasons)
+        for step in LEAVE_STEPS:
+            step(member)
         member.status = Member.FORMER
         member.left_at = timezone.now()
         member.save(update_fields=["status", "left_at"])

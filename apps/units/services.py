@@ -484,8 +484,8 @@ def decline_turn(member, unit):
         return row
 
 
-def _leave_check(member):
-    """Leaving Unicorn hands over every responsibility at once instead of blocking."""
+def _left_unicorn(member):
+    """Whoever leaves Unicorn passes on every turn as contact person at once, and leaves every workplace."""
     from .models import Responsibility
 
     for r in Responsibility.objects.filter(member=member, ends_at__isnull=True).select_related("unit"):
@@ -493,11 +493,10 @@ def _leave_check(member):
     for m in UnitMembership.objects.filter(member=member, left_at__isnull=True):
         m.left_at = timezone.now()
         m.save()
-    return []
 
 
-if _leave_check not in member_services.LEAVE_CHECKS:
-    member_services.LEAVE_CHECKS.append(_leave_check)
+if _left_unicorn not in member_services.LEAVE_STEPS:
+    member_services.LEAVE_STEPS.append(_left_unicorn)
 
 
 # --- Opening, ending trials, going dormant, closing ---

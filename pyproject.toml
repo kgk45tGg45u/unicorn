@@ -19,6 +19,8 @@ python_files = ["test_*.py"]
 # --reuse-db keeps the test database between runs (about 50 s saved on this Mac); migrations still run if new.
 # After editing an old migration, run `pytest --create-db` once.
 addopts = "-q --reuse-db"
+# A list that is cut into pages needs a fixed order, or people miss some lines and see others twice.
+filterwarnings = ["error::django.core.paginator.UnorderedObjectListWarning"]
 
 [tool.ruff.lint.per-file-ignores]
 "apps/rules/hard_frame.py" = ["E501"]  # long rule texts, copied from docs/01

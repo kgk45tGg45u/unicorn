@@ -740,6 +740,22 @@ The owner asked for pages that people with little computer experience can use: t
 
 ---
 
+### - [x] P15.T39 — Looking at "Leave Unicorn" changes nothing
+
+*Found while the pictures of all pages were taken (P15.T35).*
+
+**Read:** P01.T08; P03.T05; P08.T11; P13.T03.
+**Files:** `apps/members/services.py`; what leaving does in `apps/units/`, `apps/bodies/` and `apps/tradefund/`; a migration in `apps/units/`; `apps/core/tests/test_every_page.py`; tests
+
+**Do:**
+1. "Leave Unicorn" and "Delete my account" ask every app what has to be finished first (`LEAVE_CHECKS`). Three of these checks did not only answer: they ended the member's places in all workplaces, passed on their turns, and ended their keeping of euros. So whoever only opened one of the two pages lost their workplaces, and nothing was written down about it. A check now only answers. What happens when somebody leaves is in a list of its own (`LEAVE_STEPS`), and only `leave()` goes through it.
+2. A migration gives back what was lost this way: a place that ended without "unit.worker_left" in the records, of a member who has not left Unicorn, with the turn as contact person and in a union when nobody took it over.
+3. The list of topics shows the newest first again, and two other lists that also count something keep their order. (Counting switched the usual order off; P15.T34, P15.T35.)
+
+**Tests:** opening the two pages changes nothing, and leaving still does all of it; no plain page writes into the database when somebody opens it, apart from rows that are made when they are first needed; the migration gives back what was lost and brings nobody back who wanted to go; a list that is cut into pages without a fixed order fails the tests.
+
+---
+
 ## Acceptance check for phase 15
 
 1. Staging and production run over HTTPS on the Virtualmin box, with static files, cron, email and backups.

@@ -189,9 +189,14 @@ def _leave_check(member):
             )
             % {"amount": money(held, holder.currency)}
         ]
-    holder.status, holder.left_at = Holder.LEFT, timezone.now()
-    holder.save(update_fields=["status", "left_at"])
     return []
+
+
+def _left_unicorn(member):
+    """Whoever leaves Unicorn keeps no euros for it any more. The check before makes sure that none are left."""
+    for holder in Holder.objects.filter(member=member).exclude(status=Holder.LEFT):
+        holder.status, holder.left_at = Holder.LEFT, timezone.now()
+        holder.save(update_fields=["status", "left_at"])
 
 
 def register():
@@ -201,6 +206,8 @@ def register():
 
     if _leave_check not in member_services.LEAVE_CHECKS:
         member_services.LEAVE_CHECKS.append(_leave_check)
+    if _left_unicorn not in member_services.LEAVE_STEPS:
+        member_services.LEAVE_STEPS.append(_left_unicorn)
     if _handover_confirmed not in payments.CONFIRMED_HOOKS:
         payments.CONFIRMED_HOOKS.append(_handover_confirmed)
 

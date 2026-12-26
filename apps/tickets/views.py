@@ -56,7 +56,8 @@ def ticket_list(request):
         tickets = tickets.filter(type=kind)
     if status:
         tickets = tickets.filter(status=status)
-    page = Paginator(tickets, 50).get_page(request.GET.get("page"))
+    # The count above switches the usual order off, so it is said here again: the newest first.
+    page = Paginator(tickets.order_by("-id"), 50).get_page(request.GET.get("page"))
     return render(
         request,
         "tickets/list.html",

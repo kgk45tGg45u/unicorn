@@ -358,10 +358,9 @@ def _worker_left(unit, member):
     hand_over_delegates_of(unit, member)
 
 
-def _leave_check(member):
+def _left_unicorn(member):
     for row in UnionDelegate.objects.filter(member=member, ends_at__isnull=True).select_related("unit"):
         hand_over_delegates_of(row.unit, member)
-    return []
 
 
 def rotate_delegates(now=None) -> int:
@@ -619,5 +618,5 @@ def register():
     actions.register("union_leave", _union_leave, need)
     if _worker_left not in unit_services.WORKER_LEFT_HOOKS:
         unit_services.WORKER_LEFT_HOOKS.append(_worker_left)
-    if _leave_check not in member_services.LEAVE_CHECKS:
-        member_services.LEAVE_CHECKS.append(_leave_check)
+    if _left_unicorn not in member_services.LEAVE_STEPS:
+        member_services.LEAVE_STEPS.append(_left_unicorn)

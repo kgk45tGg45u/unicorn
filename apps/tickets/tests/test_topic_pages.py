@@ -39,6 +39,16 @@ def test_what_do_you_want_to_do_shows_the_everyday_things_first(client):
     assert 'href="/plan/propose/"' in more  # the page that really puts a suggestion into the plan
 
 
+def test_the_newest_topics_come_first(client):
+    ada = make_member("ada@x.org", "Ada")
+    for title in ("The first one", "The second one", "The third one"):
+        services.create_ticket("question", ada, title)
+    client.force_login(ada.user)
+    for path in ("/tickets/", "/tickets/?tab=all", "/tickets/?tab=search&q=one"):
+        said = page(client, path)
+        assert said.index("The third one") < said.index("The second one") < said.index("The first one"), path
+
+
 def test_a_question_is_asked_with_an_example_and_answered(client):
     ada, bo = make_member("ada@x.org", "Ada"), make_member("bo@x.org", "Bo")
     client.force_login(ada.user)

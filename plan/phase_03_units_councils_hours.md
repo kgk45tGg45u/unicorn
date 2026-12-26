@@ -119,7 +119,7 @@
    1. the next responsible is the active council member with the fewest total days as responsible in this unit (ties: earliest `joined_at`), skipping anyone who declined this turn;
    2. end the current responsibility, start the new one, and notify both.
 4. **Declining:** a member can decline the turn on their unit page; then the next one is chosen at once.
-5. **Leaving:** when the responsible leaves the unit or Unicorn, hand over at once (`how = handover`). Add a `LEAVE_CHECKS` entry that performs this handover instead of blocking.
+5. **Leaving:** when the responsible leaves the unit or Unicorn, hand over at once (`how = handover`). It happens when they leave, instead of blocking (a `LEAVE_STEPS` entry since P15.T39: a check only answers).
 6. **`responsible(unit)`** service. The responsible's special rights (editing the unit profile, offers and recipes) are checked with `can_edit_unit(member, unit)`: the responsible, or any worker if the council rules say so (default: the responsible and any council member).
 
 **Tests:**

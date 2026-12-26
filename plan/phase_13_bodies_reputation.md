@@ -58,7 +58,7 @@
 1. **`UnionDelegate`:** `union`, `unit`, `member`, `starts_at`, `ends_at` (null while current), `how` (`first`, `rotation`, `handover`), `declined_by` (JSON).
    - The first delegate of a unit is its responsible at the time of joining. A one-person unit's delegate is its member.
    - **Job `bodies.rotate_delegates`** (in `daily`): after `governance.unions.delegate_rotation_months`, the unit's next delegate is chosen by `next_in_rotation` among its council members.
-   - Leaving the unit or Unicorn hands the role over at once (a `LEAVE_CHECKS` entry, as in P03.T05).
+   - Leaving the unit or Unicorn hands the role over at once (a `LEAVE_STEPS` entry, as in P03.T05).
 2. **`UnionDecision` and `UnionVote`:** like `CouncilDecision` and `CouncilVote`. The voters are the current delegates, one vote per member unit; counting uses `count()` with the union's rules. Kinds: `standard`, `recipe_template`, `nominate_expert`, `training`, `rules_change`, `other`.
 3. **No power over councils (HF-15, HF-20).** A union decision's action may only:
    - publish union pages and recipe templates (T04);

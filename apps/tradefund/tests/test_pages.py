@@ -70,6 +70,9 @@ def test_a_holder_without_a_holding_may_leave():
     a = make_holder("a@x.org", "A")
     assert ms.leave_blockers(a.member) == []
     a.refresh_from_db()
+    assert a.status == "active"  # asking changes nothing (P15.T39)
+    ms.leave(a.member)
+    a.refresh_from_db()
     assert a.status == "left"
 
 
