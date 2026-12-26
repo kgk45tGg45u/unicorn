@@ -1,58 +1,32 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Mediation" %} · {{ ticket.number }}{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{{ ticket.title }} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'tickets:detail' ticket.number %}">{% icon "back" %}{% translate "What members talk about" %}</a>{% endblock %}
 {% block content %}
-<p class="text-muted mb-1">{{ ticket.number }} · <a href="{% url 'tickets:detail' ticket.number %}">{% translate "See the ticket" %}</a></p>
 <h1>{{ ticket.title }}</h1>
-<p class="text-muted">{{ ticket.status_note }}</p>
-<div>{{ ticket.brief_md|linebreaks }}</div>
-{% if conversations %}
-<h2 class="h5">{% translate "Messages between the two sides" %}</h2>
-{% if is_mediator %}
-<ul class="list-unstyled">{% for c in conversations %}<li><a href="{% url 'market:conversation' c.pk %}">{% blocktranslate with item=c.offer.item.name name=c.member.display_name unit=c.offer.unit.name %}{{ name }} and {{ unit }} about {{ item }}{% endblocktranslate %}</a></li>{% endfor %}</ul>
-{% else %}
-<p class="small text-muted">{% translate "While they help you, the three members can read the messages you wrote to each other about:" %} {% for c in conversations %}{{ c.offer.item.name }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>
-{% endif %}
-{% endif %}
-<h2 class="h5">{% translate "Private thread" %}</h2>
-<p class="small text-muted">{% translate "Only the two sides and the three mediators can read this." %}</p>
-{% for m in thread %}<div class="card mb-2"><div class="card-body py-2"><div class="small text-muted">{{ m.author.display_name }} · {{ m.created_at|date:"Y-m-d H:i" }}</div>{{ m.body|linebreaks }}</div></div>
-{% empty %}<p class="text-muted">{% translate "No messages yet." %}</p>{% endfor %}
+<p class="lead reading">{% if open and is_mediator %}{% translate "Please help both sides to find a solution." %} {% endif %}{{ ticket.status_note }}{% if not open %} {{ ticket.get_status_display|capfirst }}.{% endif %}</p>
+{% if agreement %}<section class="card hours-card{% if open and is_party and not confirmed %} is-running{% endif %}"><div class="card-body"><h2 class="h4">{% if open %}{% translate "This could be the solution" %}{% else %}{% translate "The solution" %}{% endif %}</h2><p class="ws-pre-line">{{ agreement }}</p>
+  {% if open and is_party and not confirmed %}<form method="post" action="{% url 'tickets:mediation_action' ticket.number 'confirm' %}">{% csrf_token %}<button class="btn btn-primary" type="submit">{% translate "I agree" %}</button></form>
+  {% elif open and confirmed %}<p class="mb-0">{% translate "You have agreed. Now the other side is asked." %}</p>{% endif %}</div></section>{% endif %}
+<div class="reading">{{ ticket.brief_md|linebreaks }}</div>
+{% if conversations %}{% if is_mediator %}<h2>{% translate "What both sides wrote to each other" %}</h2>
+<ul class="rows narrow mb-3">{% for c in conversations %}<li><a class="row-link" href="{% url 'market:conversation' c.pk %}">{% icon "message" %}<span><b>{% blocktranslate with name=c.member.display_name unit=c.offer.unit.name %}{{ name }} and {{ unit }}{% endblocktranslate %}</b><span class="line">{% blocktranslate with item=c.offer.item.name %}about {{ item }}{% endblocktranslate %}</span></span>{% icon "next" %}</a></li>{% endfor %}</ul>
+{% else %}<p class="text-muted reading">{% translate "While they help you, the three members can read the messages you wrote to each other about:" %} {% for c in conversations %}{{ c.offer.item.name }}{% if not forloop.last %}, {% endif %}{% endfor %}.</p>{% endif %}{% endif %}
+<h2>{% translate "Talk to each other here" %}</h2>
+<p class="text-muted reading">{% translate "Only the two sides and the three members who help can read this." %}</p>
+{% for m in thread %}<div class="card narrow mb-2"><div class="card-body"><p class="text-muted mb-1"><b>{{ m.author.display_name }}</b> · {{ m.created_at|daytime }}</p><div class="said">{{ m.body|linebreaks }}</div></div></div>{% empty %}<p>{% translate "Nobody has written yet." %}</p>{% endfor %}
 {% if open %}
-<form method="post" action="{% url 'tickets:mediation_action' ticket.number 'post' %}" class="mb-4">{% csrf_token %}
-  <textarea class="form-control mb-2" name="body" rows="3" aria-label="{% translate 'Your message' %}"></textarea>
-  <button class="btn btn-primary">{% translate "Send" %}</button>
-</form>
-{% if is_party %}
-<h2 class="h5">{% translate "My position" %}</h2>
-<p class="small text-muted">{% translate "At most 300 words. The panel reads both positions if there is no agreement." %}</p>
-<form method="post" action="{% url 'tickets:mediation_action' ticket.number 'position' %}" class="mb-4">{% csrf_token %}
-  <textarea class="form-control mb-2" name="text" rows="4">{{ mine }}</textarea>
-  <button class="btn btn-outline-primary">{% translate "Save my position" %}</button>
-</form>
-{% endif %}
-<h2 class="h5">{% translate "Agreement" %}</h2>
-{% if agreement %}
-<div class="card mb-2"><div class="card-body">{{ agreement|linebreaks }}</div></div>
-{% if is_party and not confirmed %}<form method="post" action="{% url 'tickets:mediation_action' ticket.number 'confirm' %}">{% csrf_token %}<button class="btn btn-success">{% translate "I agree" %}</button></form>
-{% elif confirmed %}<p>{% translate "You agreed. Waiting for the other side." %}</p>{% endif %}
-{% else %}<p class="text-muted">{% translate "No agreement has been written yet." %}</p>{% endif %}
-{% if is_mediator %}
-<form method="post" action="{% url 'tickets:mediation_action' ticket.number 'agreement' %}" class="my-3">{% csrf_token %}
-  <label class="form-label" for="agreement">{% translate "Agreement reached" %}</label>
-  <textarea class="form-control mb-2" id="agreement" name="text" rows="4"></textarea>
-  <button class="btn btn-outline-primary">{% translate "Write the agreement" %}</button>
-</form>
-<form method="post" action="{% url 'tickets:mediation_action' ticket.number 'time' %}" class="row g-2 my-3">{% csrf_token %}
-  <div class="col-auto"><label class="visually-hidden" for="minutes">{% translate "Minutes" %}</label>
-    <input class="form-control" id="minutes" name="minutes" type="number" min="1" placeholder="{% translate 'Minutes I worked' %}"></div>
-  <div class="col-auto"><button class="btn btn-outline-secondary">{% translate "Record my time" %}</button></div>
-</form>
-{% endif %}
-{% if my_seat %}<form method="post" action="{% url 'tickets:seat_conflict' my_seat.pk %}" class="mt-4">{% csrf_token %}
-  <button class="btn btn-outline-secondary">{% translate "I cannot help here: please ask somebody else" %}</button></form>{% endif %}
-<form method="post" action="{% url 'tickets:mediation_action' ticket.number 'none' %}" class="mt-4">{% csrf_token %}
-  <button class="btn btn-outline-danger">{% translate "No agreement: ask a panel of 12 to decide" %}</button>
-</form>
+<form method="post" action="{% url 'tickets:mediation_action' ticket.number 'post' %}" class="mb-4">{% csrf_token %}<div class="ask"><label class="form-label" for="message">{% translate "Your message" %}</label><textarea class="form-control" id="message" name="body" rows="3"></textarea></div>
+  <button class="btn btn-primary" type="submit">{% translate "Send it" %}</button></form>
+{% if is_mediator %}<details class="more"{% if not agreement %} open{% endif %}><summary>{% translate "Write down a solution" %}</summary><form method="post" action="{% url 'tickets:mediation_action' ticket.number 'agreement' %}">{% csrf_token %}
+  <div class="ask"><label class="form-label" for="agreement">{% translate "What did both sides agree on?" %}</label><div class="form-text" id="agreement-hint">{% translate "Both sides read it and say whether they agree. For example: Ben comes on Friday at 10 and finishes the shelf." %}</div><textarea class="form-control" id="agreement" name="text" rows="4" aria-describedby="agreement-hint"></textarea></div>
+  <button class="btn btn-primary" type="submit">{% translate "Ask both sides" %}</button></form></details>
+<details class="more"><summary>{% translate "Write down my time" %}</summary><form method="post" action="{% url 'tickets:mediation_action' ticket.number 'time' %}">{% csrf_token %}
+  <fieldset class="ask"><legend class="form-label">{% translate "How long did you help?" %}</legend>{% how_long "help" %}</fieldset><button class="btn btn-primary" type="submit">{% translate "Write it down" %}</button></form></details>
+{% if my_seat %}<details class="more"><summary>{% translate "I cannot help here" %}</summary><p class="reading">{% translate "Then somebody else is chosen, and you cannot read this page any more." %}</p><form method="post" action="{% url 'tickets:seat_conflict' my_seat.pk %}">{% csrf_token %}<button class="btn btn-outline-primary" type="submit">{% translate "Please choose somebody else" %}</button></form></details>{% endif %}{% endif %}
+{% if is_party %}<details class="more"{% if mine %} open{% endif %}><summary>{% translate "My side of the story" %}</summary><form method="post" action="{% url 'tickets:mediation_action' ticket.number 'position' %}">{% csrf_token %}
+  <div class="ask"><label class="form-label" for="mine">{% translate "What do you want to say?" %}</label><div class="form-text" id="mine-hint">{% translate "If you do not agree in the end, 12 members read this and decide. At most 300 words." %}</div><textarea class="form-control" id="mine" name="text" rows="4" aria-describedby="mine-hint">{{ mine }}</textarea></div>
+  <button class="btn btn-primary" type="submit">{% translate "Save it" %}</button></form></details>{% endif %}
+<details class="more"><summary>{% translate "We do not find a solution" %}</summary><p class="reading">{% translate "Then 12 members chosen at random decide who is right." %}</p><form method="post" action="{% url 'tickets:mediation_action' ticket.number 'none' %}">{% csrf_token %}<button class="btn btn-outline-danger" type="submit">{% translate "Let 12 members decide" %}</button></form></details>
 {% endif %}
 {% endblock %}

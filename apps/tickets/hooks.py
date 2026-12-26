@@ -33,7 +33,7 @@ def decision_closed(decision):
     if decision.status == "approved":
         actions.approve(ticket, how="council")
     else:
-        note = _("The council did not approve it (%(yes)s yes, %(no)s no).") % {
+        note = _("The colleagues said no (%(yes)s yes, %(no)s no).") % {
             "yes": decision.result.get("yes", 0),
             "no": decision.result.get("no", 0),
         }

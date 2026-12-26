@@ -9,6 +9,7 @@ from django.utils.translation import gettext as _
 
 from apps.core import audit
 from apps.core.notify import notify
+from apps.core.words import long_hm, on_day
 from apps.members import services as member_services
 from apps.rules.services import get_param
 
@@ -17,10 +18,10 @@ from . import services as ticket_services
 from .models import Flag, Hidden, Ticket
 
 REASONS = {
-    "illegal": _("It is illegal"),
-    "wrong_data": _("The data is wrong, or it is fraud"),
-    "harassment": _("It is harassment"),
-    "privacy": _("It shows private data"),
+    "illegal": _("It is against the law"),
+    "wrong_data": _("It is not true, or somebody cheats"),
+    "harassment": _("It insults or threatens somebody"),
+    "privacy": _("It shows something private"),
     "other": _("Something else"),
 }
 TARGET_TYPES = ("offer", "comment", "ticket", "profile", "hours", "payment", "review", "guideline", "thanks")
@@ -114,12 +115,12 @@ def _describe(target_type):
     return {
         "offer": _("an offer"),
         "comment": _("a comment"),
-        "ticket": _("a ticket"),
-        "profile": _("a profile"),
-        "hours": _("an hours entry"),
+        "ticket": _("a topic"),
+        "profile": _("the page of a member"),
+        "hours": _("hours that were written down"),
         "payment": _("a payment"),
         "review": _("a review"),
-        "guideline": _("a guideline declaration"),
+        "guideline": _("a promise to customers"),
     }[target_type]
 
 
@@ -129,23 +130,23 @@ def _excerpt(target_type, obj) -> str:
     if target_type in EXTRA_TARGETS:
         return EXTRA_TARGETS[target_type].excerpt(obj)
     if target_type == "offer":
-        return _("An offer of %(item)s by the unit %(unit)s.") % {"item": obj.item.name, "unit": obj.unit.name}
+        return _("It is offered by %(unit)s: %(item)s.") % {"item": obj.item.name, "unit": obj.unit.name}
     if target_type == "comment":
         return f'"{obj.body_md[:300]}"'
     if target_type == "ticket":
         return f"{obj.number}: {obj.title}"
     if target_type == "guideline":
-        return _("The unit %(unit)s says it follows the guideline %(title)s.") % {
+        return _("%(unit)s says that it does what its customers wish: %(title)s.") % {
             "unit": obj.offer.unit.name,
             "title": obj.guideline.title,
         }
     if target_type == "profile":
-        return _("The profile of %(name)s.") % {"name": obj.display_name}
+        return _("The page of %(name)s.") % {"name": obj.display_name}
     if target_type == "hours":
-        return _("%(minutes)s minutes for the unit %(unit)s on %(date)s.") % {
-            "minutes": obj.minutes,
+        return _("%(minutes)s at %(unit)s, on %(date)s.") % {
+            "minutes": long_hm(obj.minutes),
             "unit": obj.unit.name,
-            "date": obj.date,
+            "date": on_day(obj.date),
         }
     return f'"{obj.text[:300]}"'
 
@@ -154,23 +155,23 @@ def _new_ticket(member, target_type, target_id, obj, reason, people, unit_ids):
     from .briefs import _check
 
     check = _check(
-        _("What reason was given for the report?"),
+        _("What is wrong, says the report?"),
         str(REASONS[reason]),
         [str(v) for k, v in REASONS.items() if k != reason],
         _("the first sentence"),
     )
     brief = "\n".join(
         [
-            _("A member reported %(what)s: %(reason)s.")
+            _("A member reported %(what)s. They say: %(reason)s.")
             % {"what": _describe(target_type), "reason": REASONS[reason].lower()},
             _excerpt(target_type, obj),
-            _("Should this be removed or corrected? Yes removes it from view. No lets it stay."),
+            _("Shall it be taken away? Yes means: nobody can see it any more. No means: it stays."),
         ]
     )
     return ticket_services.create_ticket(
         "flag",
         member,
-        _("Report: %(what)s") % {"what": _describe(target_type)},
+        _("A report about %(what)s") % {"what": _describe(target_type)},
         brief=brief,
         check=check,
         action_payload={
@@ -196,15 +197,15 @@ def active_ticket(target_type, target_id):
 def flag(member, target_type, target_id, reason, text=""):
     """Report something. The first flag opens a ticket; later ones join it; enough different flaggers hide the thing."""
     if target_type not in TARGET_TYPES or reason not in REASONS:
-        raise FlagError(_("Please say what you want to report and why."))
+        raise FlagError(_("Please say what is wrong."))
     if not member_services.is_verified(member):
         raise FlagError(_("Only members can report something."))
     obj = _target(target_type, target_id)
     if obj is None and target_type != "payment":
-        raise FlagError(_("This can no longer be found."))
+        raise FlagError(_("This does not exist any more."))
     people, unit_ids = _owners(target_type, obj)
     if member in people:
-        raise FlagError(_("You cannot report your own work. If it is wrong, please change or remove it yourself."))
+        raise FlagError(_("This is your own. If something is wrong, you can change it or take it away yourself."))
     with transaction.atomic():
         ticket = active_ticket(target_type, target_id)
         if ticket is None:
@@ -220,7 +221,7 @@ def flag(member, target_type, target_id, reason, text=""):
                     ticket=ticket,
                 )
         except IntegrityError:
-            raise FlagError(_("You already reported this.")) from None
+            raise FlagError(_("You have reported this already.")) from None
         audit.record(member.number, "flag.created", row, target=f"{target_type}:{target_id}", ticket=ticket.number)
         flaggers = Flag.objects.filter(ticket=ticket).values("created_by").distinct().count()
         if flaggers >= get_param("governance.flags.hide_after_flags"):
@@ -265,22 +266,25 @@ def statement_of_reasons(ticket) -> str:
     p = ticket.action_payload
     flags = Flag.objects.filter(ticket=ticket).order_by("created_at")
     lines = [
-        _("%(what)s was removed after members reported it.") % {"what": _describe(p["target_type"]).capitalize()},
-        _("The reports said:"),
+        _("%(what)s was taken away, because members reported it.") % {"what": _describe(p["target_type"]).capitalize()},
+        _("They said:"),
         *[f"- {REASONS[f.reason]}{': ' + f.text if f.text else ''}" for f in flags],
     ]
     seats = [s for c in ticket.confirmations.all() for s in c.seats.all() if s.answered]
     yes, no = sum(1 for s in seats if s.vote == "yes"), sum(1 for s in seats if s.vote == "no")
     lines.append(
-        _("Members drawn by chance looked at it: %(yes)s said it should be removed, %(no)s said it should stay.")
+        _("Members chosen at random looked at it: %(yes)s said it should be taken away, %(no)s said it should stay.")
         % {"yes": yes, "no": no}
     )
     against = [r["reason"] for r in confirm.reasons(ticket)]
     if against:
-        lines.append(_("Reasons given for keeping it:"))
+        lines.append(_("Why it should stay, they said:"))
         lines.extend(f"- {r}" for r in against)
     lines.append(
-        _("You can ask for a panel of 12 members to look at this again. Open the ticket %(number)s and choose this.")
+        _(
+            "Do you think that this was wrong? Then 12 other members can look at it again. You can ask for that "
+            "on the page of the topic %(number)s."
+        )
         % {"number": ticket.number}
     )
     return "\n".join(lines)
@@ -305,7 +309,7 @@ def _remove(ticket):
     for m in owners(p["target_type"], p["target_id"]):
         notify(
             m,
-            _("A statement of reasons about %(number)s") % {"number": ticket.number},
+            _("Something of yours was taken away. Here you can read why, and what you can do."),
             f"/tickets/{ticket.number}/",
             email=True,
         )
@@ -323,7 +327,7 @@ def _keep(ticket):
     for f in Flag.objects.filter(ticket__number=original).select_related("created_by"):
         notify(
             f.created_by,
-            _("Thank you for your report. Members looked at it and the content stays."),
+            _("Thank you for your report. Members looked at it, and it stays."),
             f"/tickets/{ticket.number}/",
         )
     return {"kept": True}
@@ -333,12 +337,18 @@ def _need_target(payload):
     return (
         []
         if payload.get("target_type") or payload.get("dispute") or payload.get("contest_of")
-        else [_("This ticket does not say what it is about.")]
+        else [_("Something is missing here: nobody can see what this is about.")]
     )
 
 
 actions.register("flag_remove", _remove, _need_target)
 actions.register("flag_keep", _keep, _need_target)
+
+
+def is_owner(ticket, member) -> bool:
+    """Whether the thing this report is about belongs to the member."""
+    p = ticket.action_payload or {}
+    return bool(member and p.get("target_type") and member in owners(p["target_type"], p.get("target_id")))
 
 
 def can_contest(ticket, member) -> bool:
@@ -358,19 +368,18 @@ def contest(ticket, member):
     from .briefs import _check
 
     if not can_contest(ticket, member):
-        raise FlagError(_("You cannot contest this, or it was already contested."))
+        raise FlagError(_("This is not possible here, or somebody has asked for it already."))
     p = ticket.action_payload
-    check = _check(
-        _("Which ticket is being contested?"), ticket.number, ["T-000000", "T-999999"], _("the first sentence")
-    )
+    check = _check(_("Which topic is it about?"), ticket.number, ["T-000000", "T-999999"], _("the first sentence"))
     brief = _(
-        "%(what)s was removed after a report (ticket %(number)s). Its author says this was wrong and asks you to "
-        "look again. Yes means the removal was wrong and it comes back. No means it stays removed."
+        "%(what)s was taken away after a report (topic %(number)s). The member it belongs to says that this "
+        "was wrong. Please look at it again. Yes means: it was wrong, and it comes back. No means: it stays "
+        "away."
     ) % {"what": _describe(p["target_type"]).capitalize(), "number": ticket.number}
     return ticket_services.create_ticket(
         "flag_contest",
         member,
-        _("Contest of %(number)s") % {"number": ticket.number},
+        _("Look again at %(number)s") % {"number": ticket.number},
         brief=brief,
         check=check,
         action_payload={**p, "contest_of": ticket.number},

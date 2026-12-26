@@ -43,7 +43,7 @@ def test_phase_07_acceptance(client):
     assert referendum.result["approved"] and ticket.status == "approved"
     client.force_login(members[3].user)
     page = client.get(reverse("votes:check"), {"code": receipts[members[3].pk]}).content.decode()
-    assert "yes" in page and "Counted in" in page
+    assert "Yes, it was counted." in page and "Your answer: <strong>yes</strong>" in page
 
     # 3. A parameter change of tier `confirm` changes the default after 4 yes votes, and the history links the ticket.
     change = ticket_services.create_parameter_change(members[10], "logistics.default_cover_radius_km", 20, "Wider area")

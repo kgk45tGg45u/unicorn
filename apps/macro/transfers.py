@@ -215,6 +215,6 @@ def shred_evidence(now=None) -> int:
 def register():
     from apps.tickets import actions
 
-    need = lambda *k: lambda p: [] if all(p.get(x) for x in k) else [_("This ticket does not say what it is about.")]  # noqa: E731
+    need = lambda *k: lambda p: [] if all(p.get(x) for x in k) else [_("This topic does not say what it is about.")]  # noqa: E731
     actions.register("record_active_month", _record_month, need("member", "month"))
     actions.register("recognise_unable_to_work", _recognise_unable, need("member"))

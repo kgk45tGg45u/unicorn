@@ -77,14 +77,14 @@ def test_a_union_with_one_unit_left_returns_to_forming_and_is_dissolved_after_90
 def test_only_the_responsible_of_a_unit_can_form_or_invite():
     a, ma = one_person_unit("woodshop-i", "i@x.org")
     stranger = one_person_unit("woodshop-j", "j@x.org")[1]
-    with pytest.raises(services.BodyError, match="responsible"):
+    with pytest.raises(services.BodyError, match="Only the contact person"):
         services.form_union(stranger, a, "Woodworkers", ["wood"])
     union = services.form_union(ma, a, "Woodworkers", ["wood"])
-    with pytest.raises(services.BodyError, match="Only members"):
+    with pytest.raises(services.BodyError, match="Only somebody who speaks for a workplace"):
         services.invite_unit(stranger, union, a)
     with pytest.raises(services.BodyError, match="name"):
         services.form_union(ma, a, " ", ["wood"])
-    with pytest.raises(services.BodyError, match="already a union"):
+    with pytest.raises(services.BodyError, match="a union with this name already"):
         services.form_union(ma, a, "woodworkers", ["wood"])
     assert Union.objects.count() == 1
 

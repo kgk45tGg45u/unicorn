@@ -5,7 +5,7 @@ from django.utils.translation import gettext_lazy as _
 class Union(models.Model):
     """Units of related trades that advise each other and the members. A union never commands (docs/05 section 7)."""
 
-    STATUSES = [("forming", _("forming")), ("active", _("active")), ("dissolved", _("dissolved"))]
+    STATUSES = [("forming", _("has just started")), ("active", _("is at work")), ("dissolved", _("has ended"))]
 
     name = models.CharField(max_length=80, unique=True)
     slug = models.SlugField(max_length=80, unique=True)
@@ -44,7 +44,11 @@ class UnionMembership(models.Model):
 class UnionRules(models.Model):
     """A union's own rules, versioned like a council's. The highest version is the current one."""
 
-    DECISION_RULES = [("consensus", _("consensus")), ("majority", _("majority")), ("two_thirds", _("two thirds"))]
+    DECISION_RULES = [
+        ("consensus", _("everybody has to agree")),
+        ("majority", _("more than half have to say yes")),
+        ("two_thirds", _("two out of three have to say yes")),
+    ]
 
     union = models.ForeignKey(Union, on_delete=models.PROTECT, related_name="rules")
     version = models.PositiveIntegerField()
@@ -69,7 +73,11 @@ class UnionRules(models.Model):
 class UnionDelegate(models.Model):
     """The member who speaks for a unit in its union. `ends_at` is empty while current."""
 
-    HOW = [("first", _("first")), ("rotation", _("rotation")), ("handover", _("handover"))]
+    HOW = [
+        ("first", _("the first one")),
+        ("rotation", _("it was their turn")),
+        ("handover", _("took over from somebody")),
+    ]
 
     union = models.ForeignKey(Union, on_delete=models.PROTECT, related_name="delegates")
     unit = models.ForeignKey("units.Unit", on_delete=models.PROTECT, related_name="union_delegates")
@@ -90,14 +98,14 @@ class UnionDecision(models.Model):
     """A decision of the union's delegates. It binds only the union's own work (HF-15, HF-20)."""
 
     KINDS = [
-        ("standard", _("trade standard")),
-        ("recipe_template", _("recipe template")),
-        ("nominate_expert", _("name an expert adviser")),
-        ("training", _("training")),
-        ("rules_change", _("change of the union's rules")),
-        ("other", _("other")),
+        ("standard", _("how to do something well")),
+        ("recipe_template", _("what people usually need for something")),
+        ("nominate_expert", _("somebody who can give advice on the plan")),
+        ("training", _("teach something")),
+        ("rules_change", _("how the union decides")),
+        ("other", _("something else")),
     ]
-    STATUSES = [("open", _("open")), ("approved", _("approved")), ("rejected", _("rejected"))]
+    STATUSES = [("open", _("you can vote now")), ("approved", _("yes")), ("rejected", _("no"))]
 
     union = models.ForeignKey(Union, on_delete=models.PROTECT, related_name="decisions")
     title = models.CharField(max_length=120)
@@ -119,7 +127,7 @@ class UnionDecision(models.Model):
 class UnionVote(models.Model):
     """One vote for each member unit, cast by its delegate."""
 
-    VOTES = [("yes", _("yes")), ("no", _("no")), ("abstain", _("abstain"))]
+    VOTES = [("yes", _("yes")), ("no", _("no")), ("abstain", _("I do not mind"))]
 
     decision = models.ForeignKey(UnionDecision, on_delete=models.PROTECT, related_name="votes")
     unit = models.ForeignKey("units.Unit", on_delete=models.PROTECT, related_name="+")
@@ -202,7 +210,7 @@ class AdviceComment(models.Model):
 class ExpertNomination(models.Model):
     """A union names a member as an expert adviser for the planning group. The member must accept (docs/05 s. 8)."""
 
-    STATUSES = [("pending", _("waiting")), ("accepted", _("accepted")), ("declined", _("declined"))]
+    STATUSES = [("pending", _("has not answered yet")), ("accepted", _("said yes")), ("declined", _("said no"))]
 
     union = models.ForeignKey(Union, on_delete=models.PROTECT, related_name="nominations")
     decision = models.ForeignKey(UnionDecision, on_delete=models.PROTECT, related_name="+")
@@ -225,12 +233,12 @@ class LocalCouncil(models.Model):
     """An open assembly of the members who live in an area (docs/05 section 7). Who belongs is computed."""
 
     LEVELS = [
-        ("district", _("district")),
-        ("town", _("town")),
-        ("region", _("region")),
-        ("country", _("country")),
+        ("district", _("a part of a town")),
+        ("town", _("a town")),
+        ("region", _("a region")),
+        ("country", _("a country")),
     ]
-    STATUSES = [("active", _("active")), ("closed", _("closed"))]
+    STATUSES = [("active", _("is at work")), ("closed", _("has ended"))]
 
     name = models.CharField(max_length=80)
     country = models.CharField(max_length=2)
@@ -266,7 +274,11 @@ class LocalVolunteer(models.Model):
 class LocalResponsibility(models.Model):
     """Who holds the council's responsibility. `ends_at` is empty while current."""
 
-    HOW = [("volunteer", _("volunteer")), ("rotation", _("rotation")), ("handover", _("handover"))]
+    HOW = [
+        ("volunteer", _("offered to do it")),
+        ("rotation", _("it was their turn")),
+        ("handover", _("took over from somebody")),
+    ]
 
     council = models.ForeignKey(LocalCouncil, on_delete=models.PROTECT, related_name="responsibilities")
     member = models.ForeignKey("members.Member", on_delete=models.PROTECT, related_name="local_responsibilities")
@@ -285,7 +297,7 @@ class LocalResponsibility(models.Model):
 class ConsumerCouncil(models.Model):
     """Members who care about one topic: food quality, accessibility. It has no special power (docs/05 section 7)."""
 
-    STATUSES = [("active", _("active")), ("closed", _("closed"))]
+    STATUSES = [("active", _("is at work")), ("closed", _("has ended"))]
 
     name = models.CharField(max_length=80, unique=True)
     topic = models.CharField(max_length=80)
@@ -317,7 +329,11 @@ class ConsumerMembership(models.Model):
 class Guideline(models.Model):
     """A guideline the council's members vote on for 7 days. Units may declare that they follow a published one."""
 
-    STATUSES = [("voting", _("being voted on")), ("published", _("published")), ("rejected", _("not adopted"))]
+    STATUSES = [
+        ("voting", _("you can vote now")),
+        ("published", _("the group wishes for this")),
+        ("rejected", _("too few said yes")),
+    ]
 
     council = models.ForeignKey(ConsumerCouncil, on_delete=models.PROTECT, related_name="guidelines")
     title = models.CharField(max_length=120)
@@ -338,7 +354,7 @@ class Guideline(models.Model):
 
 
 class GuidelineVote(models.Model):
-    VOTES = [("yes", _("yes")), ("no", _("no")), ("abstain", _("abstain"))]
+    VOTES = [("yes", _("yes")), ("no", _("no")), ("abstain", _("I do not mind"))]
 
     guideline = models.ForeignKey(Guideline, on_delete=models.PROTECT, related_name="votes")
     member = models.ForeignKey("members.Member", on_delete=models.PROTECT, related_name="+")

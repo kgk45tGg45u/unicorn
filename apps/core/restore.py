@@ -36,15 +36,15 @@ def warn_if_overdue(now=None):
     ):
         return None
     check = briefs._check(
-        _("How many days may pass between two restore tests?"),
+        _("How many days can pass between two tests of the backups?"),
         str(OVERDUE_DAYS),
         ["7", "365"],
-        _("the first sentence"),
+        _("the first line on this page"),
     )
     text = _(
-        "No restore test of the backups has worked for %(days)s days. A backup that was never restored may not work "
-        "when it is needed. Please ask the operators to run the monthly restore test."
+        "For %(days)s days nobody has tried out whether a backup works. A backup that was never tried out "
+        "may not help when we need it. Please ask the people who run this website to try one out."
     ) % {"days": OVERDUE_DAYS}
     return ticket_services.create_ticket(
-        "restore_overdue", None, _("The backups have not been tested for over a month"), text, brief=text, check=check
+        "restore_overdue", None, _("Nobody has tried out a backup for more than a month"), text, brief=text, check=check
     )

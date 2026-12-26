@@ -4,9 +4,10 @@ import pytest
 from django.utils import timezone
 
 from apps.bodies import consumers, duties, local, services
-from apps.bodies.models import ExpertNomination
+from apps.bodies.models import ExpertNomination, Union
 from apps.members.models import Member
 from apps.tickets import services as ticket_services
+from apps.tickets.models import Ticket
 from apps.units import services as unit_services
 
 from .conftest import active_union, make_member
@@ -40,7 +41,7 @@ def test_a_union_page_shows_units_delegates_decisions_advice_and_nominations(cli
     assert crew.name in page and solo.name in page
     assert people[0].display_name in page and solo_member.display_name in page  # the delegates
     assert "A standard for oak" in page and 'name="choice"' in page  # an open decision and a vote form
-    assert ticket.number in page and "Open a decision" in page
+    assert ticket.number in page and "Suggest something to the others" in page
     client.post(f"/bodies/union-decisions/{decision.pk}/vote/", {"choice": "yes"})
     assert decision.votes.count() == 1
     other = make_member("other@x.org", "Other")
@@ -54,15 +55,45 @@ def test_a_union_can_be_formed_and_invited_through_the_pages(client):
     a, ma = one_person_unit("woodshop-p", "p@x.org")
     b, mb = one_person_unit("woodshop-q", "q@x.org")
     client.force_login(ma.user)
-    assert "Form a union" in client.get("/bodies/unions/new/").content.decode()
+    assert "Start a union of workplaces" in client.get("/bodies/unions/new/").content.decode()
     response = client.post(
         "/bodies/unions/new/", {"unit": a.pk, "name": "Joiners", "trade_codes": "wood, joinery", "description": "x"}
     )
     assert response.status_code == 302
-    client.post("/bodies/unions/joiners/invite/", {"unit": b.slug})
+    page = client.get("/bodies/unions/joiners/").content.decode()
+    assert "This union has just started." in page and f'<option value="{b.name}">' in page
+    client.post("/bodies/unions/joiners/invite/", {"unit": b.name.upper()})  # by its name, as people know it
     client.force_login(mb.user)
     home = client.get("/").content.decode()
-    assert "My bodies" in home and "joins the union Joiners" in home  # an invitation waits for the responsible
+    assert "My groups" in home and f"Shall {b.name} join the union “Joiners”?" in home  # the invitation waits there
+    ticket = Ticket.objects.get(type="union_join", author=mb)
+    client.force_login(ma.user)
+    assert "Your workplace is invited" not in client.get(f"/tickets/{ticket.number}/").content.decode()
+    client.post(f"/bodies/invitations/{ticket.number}/", {"answer": "yes"})  # not theirs to answer
+    client.force_login(mb.user)
+    page = client.get(f"/tickets/{ticket.number}/").content.decode()
+    assert "Your workplace is invited" in page and "Yes, join" in page
+    page = client.post(f"/bodies/invitations/{ticket.number}/", {"answer": "yes"}, follow=True).content.decode()
+    assert "Your workplace is in the union now." in page
+    assert "is at work" == Union.objects.get(slug="joiners").get_status_display()
+
+
+def test_an_invited_workplace_with_colleagues_asks_them_or_says_no(client):
+    from .conftest import council_unit, one_person_unit
+
+    a, ma = one_person_unit("woodshop-p", "p@x.org")
+    crew, people = council_unit("crew", [f"w{i}@x.org" for i in range(3)])
+    union = services.form_union(ma, a, "Joiners", ["wood"])
+    client.force_login(people[0].user)
+    first = services.invite_unit(ma, union, crew)
+    page = client.post(f"/bodies/invitations/{first.number}/", {"answer": "no"}, follow=True).content.decode()
+    first.refresh_from_db()
+    assert first.status == "withdrawn" and "Thank you for telling us." in page and "Ask my colleagues" not in page
+    second = services.invite_unit(ma, union, crew)
+    assert "Ask my colleagues" in client.get(f"/tickets/{second.number}/").content.decode()
+    page = client.post(f"/bodies/invitations/{second.number}/", {"answer": "yes"}, follow=True).content.decode()
+    assert "Your colleagues can vote on it now." in page and crew.decisions.filter(status="open").exists()
+    assert not services.is_member_unit(union, crew)
 
 
 def test_a_local_council_page_shows_what_the_area_needs_and_who_is_responsible(client):
@@ -75,13 +106,15 @@ def test_a_local_council_page_shows_what_the_area_needs_and_who_is_responsible(c
     client.force_login(people[1].user)
     page = client.get(f"/bodies/local/{council.pk}/").content.decode()
     assert council.name in page and people[0].display_name in page
-    assert "oak chair" in page and "Pickup points" in page and "I volunteer" in page
+    assert "oak chair: looked for 3 times" in page and "Where you can pick up what you ordered" in page
+    assert "I can do it when it is my turn" in page and "You live here" in page
     client.post(f"/bodies/local/{council.pk}/volunteer/", {"do": "volunteer"})
     assert len(local.active_volunteers(council)) == 2
     outsider = residents(1, postcode="80331", prefix="o")[0]
     client.force_login(outsider.user)
-    assert "I volunteer" not in client.get(f"/bodies/local/{council.pk}/").content.decode()
-    assert "Ask for a council in my area" in client.get("/bodies/").content.decode()
+    page = client.get(f"/bodies/local/{council.pk}/").content.decode()
+    assert "I can do it when it is my turn" not in page and "Suggest something for the area" not in page
+    assert "Start a local group" in client.get("/bodies/").content.decode()
 
 
 def test_a_local_council_can_be_asked_for_through_the_page(client):
@@ -103,7 +136,8 @@ def test_a_consumers_council_page_shows_members_guidelines_and_votes(client):
     assert guideline.votes.count() == 1
     client.force_login(members[2].user)
     page = client.get(f"/bodies/consumers/{council.pk}/").content.decode()
-    assert 'name="choice"' not in page and "Join this council" in page
+    assert "Join this group" in page
+    assert 'name="choice"' not in page
     client.post(f"/bodies/consumers/{council.pk}/membership/", {"do": "join"})
     assert consumers.is_member(members[2], council)
 
@@ -118,13 +152,13 @@ def test_my_bodies_on_the_dashboard_lists_the_bodies_and_what_waits(client):
     consumers.join(residents_[2], guideline_council)
     client.force_login(people[0].user)
     home = client.get("/").content.decode()
-    assert "My bodies" in home and union.name in home and "Vote for your unit: Vote on this" in home
+    assert "My groups" in home and union.name in home and "Vote for your workplace: Vote on this" in home
     client.force_login(residents_[2].user)
     home = client.get("/").content.decode()
-    assert council.name in home and "Good food" in home and "Vote on the guideline: Fresh" in home
+    assert council.name in home and "Good food" in home and "Shall your group wish for this: Fresh?" in home
     nobody = make_member("nobody@x.org", "Nobody")
     client.force_login(nobody.user)
-    assert "You do not belong to any union or council yet." in client.get("/").content.decode()
+    assert "You are in no group yet." in client.get("/").content.decode()
 
 
 def test_an_expert_nomination_waits_on_the_nominations_page_and_on_the_dashboard(client):
@@ -144,7 +178,7 @@ def test_an_expert_nomination_waits_on_the_nominations_page_and_on_the_dashboard
     services.vote(decision, solo_member, "yes")
     client.force_login(nominee.user)
     assert union.name in client.get("/bodies/nominations/").content.decode()
-    assert "names you as an expert adviser" in client.get("/").content.decode()
+    assert "asks you to give advice on the plan" in client.get("/").content.decode()
     client.post(f"/bodies/nominations/{ExpertNomination.objects.get().pk}/answer/", {"answer": "accept"})
     assert experts.pending_for(nominee).count() == 0
     assert group.advisers.filter(member=nominee).exists()

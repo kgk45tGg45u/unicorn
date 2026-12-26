@@ -140,6 +140,7 @@ MATRIX = {
     "bodies:union_new": MEMBER,
     "bodies:union_invite": MEMBER,
     "bodies:union_leave": MEMBER,
+    "bodies:invitation_answer": MEMBER,
     "bodies:union_decide": MEMBER,
     "bodies:union_vote": MEMBER,
     "bodies:give_advice": MEMBER,

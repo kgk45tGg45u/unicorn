@@ -134,12 +134,12 @@ def next_tax_rate(period, flows) -> tuple[Decimal, dict]:
         rate = Decimal(str(get_param("economy.flat_tax.fixed_rate")))
         return rate, {**inputs, "fixed_rate": str(rate)}
     if method == "balance_yearly" and period.month != 12:
-        return current, {**inputs, "note": _("The rate is set once a year, at the December close.")}
+        return current, {**inputs, "note": _("The tax is set once a year, at the end of December.")}
     months = 12 if method == "balance_yearly" else 3
     h = expected_hours(period, flows, months)
     inputs["H"] = str(h)
     if h <= 0:
-        return current, {**inputs, "note": _("No hours were paid, so the rate stays.")}
+        return current, {**inputs, "note": _("No hours were paid, so the tax stays the same.")}
     c = expected_consumption(period, months)
     s = expected_savings_change(period)
     from . import transfers
@@ -150,8 +150,11 @@ def next_tax_rate(period, flows) -> tuple[Decimal, dict]:
 
 
 EXPLANATION = _(
-    "Each month the flat tax for the next month is set so that what members earn after tax, plus transfers, equals "
-    "what they are expected to buy plus the change in their savings: tax = 1 - (C + S - T) / H. H is the hours "
-    "expected to be paid, C the hours inside what members will buy, S the expected change in savings, T the "
-    "transfers due. Waste raises it, because hours of products nobody buys are in H but not in C."
+    "Each month the computer looks how many hours will be paid next month, how much of it members will buy, how much "
+    "they will save, and how much pensions and care need. The tax is the part that makes this fit together. When "
+    "things are made that nobody buys, the tax goes up."
+)
+FORMULA = _(
+    "tax = 1 - (C + S - T) / H. H: the hours that will be paid. C: the hours in the things that members will buy. "
+    "S: how much more members will save. T: pensions and care."
 )

@@ -1,12 +1,15 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "New ticket" %} · Unicorn{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Ask, suggest or complain" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "New ticket" %}</h1>
-<p>{% translate "What do you want to do?" %}</p>
-<div class="list-group">
-  {% for t in types %}<a class="list-group-item list-group-item-action" href="{% url 'tickets:new_form' t.key %}">{{ t.label }}</a>{% endfor %}
-  <a class="list-group-item list-group-item-action" href="{% url 'tickets:mediation_new' %}">{% translate "Ask for mediation" %}</a>
-  <a class="list-group-item list-group-item-action" href="{% url 'tickets:hard_frame_new' %}">{% translate "Change the hard frame" %}</a>
-</div>
+<h1>{% translate "What do you want to do?" %}</h1>
+<ul class="rows narrow">
+  {% for t in first %}<li><a class="row-link" href="{% url 'tickets:new_form' t.key %}">{% icon t.icon %}<span><b>{{ t.label }}</b><span class="line">{{ t.line }}</span></span>{% icon "next" %}</a></li>{% endfor %}
+  <li><a class="row-link" href="{% url 'tickets:mediation_new' %}">{% icon "people" %}<span><b>{% translate "Get help with a disagreement" %}</b><span class="line">{% translate "Three members help you and the other side to agree." %}</span></span>{% icon "next" %}</a></li>
+</ul>
+<details class="more"><summary>{% translate "Show more: decide something together" %}</summary><ul class="rows narrow">
+  {% for t in more %}<li><a class="row-link" href="{% if t.key == 'plan_proposal' %}{% url 'plan:propose' %}{% else %}{% url 'tickets:new_form' t.key %}{% endif %}">{% icon t.icon %}<span><b>{{ t.label }}</b><span class="line">{{ t.line }}</span></span>{% icon "next" %}</a></li>{% endfor %}
+  <li><a class="row-link" href="{% url 'rules:index' %}">{% icon "book" %}<span><b>{% translate "Change a rule" %}</b><span class="line">{% translate "Choose the rule on the page “The rules”." %}</span></span>{% icon "next" %}</a></li>
+  <li><a class="row-link" href="{% url 'tickets:hard_frame_new' %}">{% icon "lock" %}<span><b>{% translate "Change a basic rule" %}</b><span class="line">{% translate "Only all members together can do that." %}</span></span>{% icon "next" %}</a></li>
+</ul></details>
 {% endblock %}

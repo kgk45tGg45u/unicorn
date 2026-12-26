@@ -7,7 +7,7 @@ from apps.core.models import AppendOnlyModel
 class Petition(models.Model):
     """Signatures that force a referendum (docs/05 section 3 step 7)."""
 
-    STATUSES = [("open", _("open")), ("succeeded", _("succeeded")), ("failed", _("failed"))]
+    STATUSES = [("open", _("open")), ("succeeded", _("enough members signed")), ("failed", _("too few members signed"))]
 
     ticket = models.ForeignKey("tickets.Ticket", on_delete=models.PROTECT, related_name="petitions")
     question = models.CharField(max_length=300)
@@ -39,9 +39,12 @@ class PetitionSignature(models.Model):
 class Referendum(models.Model):
     """A vote of all members. Ballots are secret: a Ballot holds the choice and a receipt, never a member."""
 
-    METHODS = [("yes_no", _("yes or no")), ("ranked_irv", _("ranked choice"))]
-    MAJORITIES = [("simple", _("simple majority")), ("two_thirds", _("two thirds"))]
-    STATUSES = [("scheduled", _("scheduled")), ("open", _("open")), ("closed", _("closed"))]
+    METHODS = [("yes_no", _("yes or no")), ("ranked_irv", _("several choices"))]
+    MAJORITIES = [
+        ("simple", _("more people have to say yes than no")),
+        ("two_thirds", _("two out of three have to say yes")),
+    ]
+    STATUSES = [("scheduled", _("starts soon")), ("open", _("you can vote now")), ("closed", _("it is over"))]
 
     ticket = models.ForeignKey("tickets.Ticket", on_delete=models.PROTECT, related_name="referendums")
     question = models.CharField(max_length=300)
@@ -103,8 +106,11 @@ class VoterRecord(AppendOnlyModel):
 class Election(models.Model):
     """An election of members to a role for a year, by approval voting with secret ballots (P07.T09)."""
 
-    ROLES = [("auditor", _("auditor")), ("trust_review", _("trust review group"))]
-    STATUSES = [("open", _("open")), ("closed", _("closed"))]
+    ROLES = [
+        ("auditor", _("members who check the books")),
+        ("trust_review", _("members who decide about the points of euro keepers")),
+    ]
+    STATUSES = [("open", _("you can vote now")), ("closed", _("it is over"))]
 
     role = models.CharField(max_length=14, choices=ROLES)
     seats = models.PositiveSmallIntegerField()

@@ -1,17 +1,18 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Petition" %} · Unicorn{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{{ p.question }} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'votes:list' %}">{% icon "back" %}{% translate "Votes of all members" %}</a>{% endblock %}
 {% block content %}
-<p class="text-muted mb-1">{{ p.ticket.number }} · <a href="{% url 'tickets:detail' p.ticket.number %}">{% translate "See the ticket" %}</a></p>
+<p class="text-muted mb-1">{% translate "Petition" %}</p>
 <h1>{{ p.question }}</h1>
-<p class="fs-4">{% blocktranslate with n=count t=p.threshold %}{{ n }} of {{ t }} signatures{% endblocktranslate %}</p>
-<progress class="signatures mb-3" value="{{ count }}" max="{{ p.threshold }}" aria-label="{% translate 'Signatures' %}"></progress>
-{% if p.status == "open" %}<p>{% blocktranslate with d=days_left %}{{ d }} days left to sign.{% endblocktranslate %}</p>
-{% elif p.status == "succeeded" %}<div class="alert alert-success">{% translate "Enough members signed. A vote of all members is scheduled." %}</div>
-{% else %}<div class="alert alert-secondary">{% translate "This petition did not get enough signatures." %}</div>{% endif %}
-{% if p.status == "open" %}
-  {% if signed %}<p>{% translate "You signed this petition." %}</p>
-  {% else %}<form method="post" action="{% url 'votes:sign' p.pk %}">{% csrf_token %}<button class="btn btn-primary">{% translate "Sign" %}</button></form>{% endif %}
-{% endif %}
-<p class="small text-muted mt-3">{% translate "Names of signers are never shown." %}</p>
+{% if p.status == "open" %}<p class="lead reading">{% translate "When enough members sign this, all members vote on it." %}</p>
+{% elif p.status == "succeeded" %}<div class="alert alert-success">{% translate "Enough members have signed. All members vote on it." %}</div>
+{% else %}<div class="alert alert-secondary">{% translate "Too few members have signed." %}</div>{% endif %}
+<p class="mb-1"><b>{% blocktranslate with n=count t=p.threshold %}{{ n }} of {{ t }} signatures{% endblocktranslate %}</b>{% if p.status == "open" %} · {% blocktranslate count d=days_left %}{{ d }} day left{% plural %}{{ d }} days left{% endblocktranslate %}{% endif %}</p>
+<progress class="signatures narrow mb-3" value="{{ count }}" max="{{ p.threshold }}" aria-label="{% translate 'Signatures' %}"></progress>
+{% if p.status == "open" %}{% if signed %}<div class="alert alert-success">{% translate "You have signed. Thank you!" %}</div>
+{% elif request.member %}<form method="post" action="{% url 'votes:sign' p.pk %}" class="mb-3">{% csrf_token %}<button class="btn btn-primary btn-lg" type="submit">{% translate "Sign" %}</button></form>
+{% else %}<p><a class="btn btn-primary" href="{% url 'account_login' %}?next={{ request.path|urlencode }}">{% translate "Log in to sign" %}</a></p>{% endif %}
+<p class="text-muted">{% translate "Nobody can see who signed." %}</p>{% endif %}
+<p><a href="{% url 'tickets:detail' p.ticket.number %}">{% translate "Read what it is about, and what members say" %}</a></p>
 {% endblock %}

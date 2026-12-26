@@ -11,6 +11,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from apps.core import audit
+from apps.core.words import month as month_of
 from apps.ledger import services as ledger
 from apps.ledger.models import Account, Entry, Period
 
@@ -42,16 +43,21 @@ def _open_identity_ticket(period, bad):
     from apps.tickets import services as ticket_services
     from apps.tickets.briefs import _check
 
-    month = f"{period.year}-{period.month:02d}"
+    month = month_of(date(period.year, period.month, 1))
     lines = [f"- {identities.WORDS.get(k, k)} ({v})" for k, v in bad.items()]
-    check = _check(_("Which month is this about?"), month, ["1999-01", "2099-12"], _("the first sentence"))
+    check = _check(
+        _("Which month is it about?"),
+        month,
+        [month_of(date(1999, 1, 1)), month_of(date(2099, 12, 1))],
+        _("the first line on this page"),
+    )
     return ticket_services.create_ticket(
         "audit_failure",
         None,
-        _("The books of %(month)s do not add up") % {"month": month},
-        brief="\n".join([_("The monthly close of %(month)s found:") % {"month": month}, *lines]),
+        _("Something is wrong in the books of %(month)s") % {"month": month},
+        brief="\n".join([_("At the end of %(month)s the computer found:") % {"month": month}, *lines]),
         check=check,
-        action_payload={"period": month, "identities": bad},
+        action_payload={"period": f"{period.year}-{period.month:02d}", "identities": bad},
     )
 
 

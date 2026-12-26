@@ -42,9 +42,9 @@ def test_anyone_verified_can_form_join_and_leave():
     consumers.join(people[2], council)  # leaving is never final
     assert len(consumers.members(council)) == 3
     applicant = make_member("applicant@x.org", "Applicant", verified=False)
-    with pytest.raises(services.BodyError, match="verified"):
+    with pytest.raises(services.BodyError, match="as soon as you are one"):
         consumers.join(applicant, council)
-    with pytest.raises(services.BodyError, match="already"):
+    with pytest.raises(services.BodyError, match="this name already"):
         consumers.create_council(people[0], "good food", "again")
 
 
@@ -53,7 +53,7 @@ def test_a_guideline_needs_the_members_majority():
     g = consumers.propose_guideline(people[0], council, "Fresh and local", "Food is made within 100 km.")
     consumers.vote(g, people[0], "yes")
     consumers.vote(g, people[1], "no")
-    with pytest.raises(services.BodyError, match="already voted"):
+    with pytest.raises(services.BodyError, match="voted already"):
         consumers.vote(g, people[1], "yes")
     assert consumers.close_due_guidelines(timezone.now()) == 0  # seven days have not passed
     assert consumers.close_due_guidelines(timezone.now() + timedelta(days=8)) == 1
@@ -75,7 +75,7 @@ def test_a_majority_of_those_who_vote_publishes_and_only_members_vote():
     consumers.close_due_guidelines(timezone.now() + timedelta(days=8))
     again.refresh_from_db()
     assert again.version == 2 and [x.version for x in consumers.published(council)] == [2, 1]
-    with pytest.raises(services.BodyError, match="closed"):
+    with pytest.raises(services.BodyError, match="This vote is over"):
         consumers.vote(again, people[2], "yes")
 
 
@@ -91,7 +91,7 @@ def test_a_one_person_unit_declares_at_once_and_a_council_unit_votes_on_it():
     offer = _offer(solo)
     consumers.declare(solo_member, offer, guideline)
     assert [d.guideline for d in consumers.declarations_for(offer)] == [guideline]
-    with pytest.raises(services.BodyError, match="already says"):
+    with pytest.raises(services.BodyError, match="promised this already"):
         consumers.declare(solo_member, offer, guideline)
     crew, crew_people = council_unit("farm-crew", ["f0@x.org", "f1@x.org", "f2@x.org"])
     crew_offer = _offer_named(crew, "Cheese")
@@ -102,7 +102,7 @@ def test_a_one_person_unit_declares_at_once_and_a_council_unit_votes_on_it():
     for p in crew_people:
         unit_services.vote(decision, p, "yes")
     assert len(consumers.declarations_for(crew_offer)) == 1
-    with pytest.raises(services.BodyError, match="council"):
+    with pytest.raises(services.BodyError, match="Only the people who work at this workplace"):
         consumers.declare(make_member("z@x.org", "Z"), crew_offer, guideline)
 
 
@@ -136,7 +136,7 @@ def test_a_consumers_council_has_no_special_power_in_flags():
     solo, solo_member = one_person_unit("farm3", "farm3@x.org")
     offer = _offer(solo)
     first = flags.flag(people[0], "offer", offer.pk, "wrong_data")
-    with pytest.raises(flags.FlagError, match="already reported"):
+    with pytest.raises(flags.FlagError, match="reported this already"):
         flags.flag(people[0], "offer", offer.pk, "wrong_data")  # one flag per member, whatever council they sit in
     flags.flag(people[1], "offer", offer.pk, "wrong_data")
     assert Flag.objects.filter(ticket=first.ticket).count() == 2

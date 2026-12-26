@@ -15,7 +15,9 @@ from django.db.models import Sum
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
+from apps.core.words import about_months
 from apps.rules.services import get_param
+from apps.rules.words import amount
 
 ZERO = Decimal(0)
 BENCHMARK = Path(settings.BASE_DIR) / "config" / "benchmarks" / "default_world_path.csv"
@@ -220,80 +222,78 @@ def verdict(real, target):
 
 
 VERDICT_WORDS = {
-    "on_track": _("on track"),
+    "on_track": _("on a good way"),
     "behind": _("behind"),
     "far_behind": _("far behind"),
     "unknown": _("not measured yet"),
 }
+VERDICT_COLOURS = {"on_track": "green", "behind": "amber", "far_behind": "red", "unknown": "grey"}
 
 
 def on_track(real: dict, month_index: int):
-    """One row per condition: the real value, the target, the default world's value for the same month, a verdict."""
+    """One row per condition: the real value, the target, the default world's value for the same month, a verdict.
+    `now`, `wanted` and `computer` are the same numbers in words."""
     rows = benchmark_rows()
     row = rows[min(month_index, len(rows)) - 1]
     f = lambda key: Decimal(row[key])  # noqa: E731
     spec = [
         (
-            _("Outside sales per member and month (euros)"),
+            _("What each member sells to people outside in a month"),
+            "eur",
             real.get("outside_sales_per_member_eur"),
             get_param("targets.outside_sales_start_eur"),
             f("export_revenue_per_member"),
         ),
         (
-            _("Members who could live without a capitalist job"),
+            _("Members who could live without another job"),
+            "%",
             real.get("can_live_without_job_share"),
             get_param("targets.can_live_without_job_year20"),
             f("can_live_without_job"),
         ),
         (
-            _("Euro reserve (months of outgoings)"),
+            _("How long the shared euros last"),
+            "mo",
             real.get("reserve_months"),
             get_param("tradefund.reserve_target_months"),
             f("reserve_months"),
         ),
     ]
-    out = []
-    for label, value, target, benchmark in spec:
-        v = verdict(value, benchmark)
-        out.append(
-            {
-                "label": label,
-                "real": value,
-                "target": target,
-                "benchmark": benchmark,
-                "verdict": v,
-                "word": VERDICT_WORDS[v],
-            }
-        )
-    # lower is better for the unsold share and the materials per hour
-    for label, value, target, benchmark in (
-        (
-            _("Products nobody buys (share)"),
-            real.get("unsold_share"),
-            get_param("targets.unsold_share"),
-            f("unsold_share_of_hours"),
-        ),
-    ):
-        ok = value is None or Decimal(str(value)) <= Decimal(str(target))
-        v = "unknown" if value is None else "on_track" if ok else "behind"
-        out.append(
-            {
-                "label": label,
-                "real": value,
-                "target": target,
-                "benchmark": benchmark,
-                "verdict": v,
-                "word": VERDICT_WORDS[v],
-            }
-        )
-    out.append(
-        {
-            "label": _("Bought materials per hour of work (euros)"),
-            "real": real.get("materials_eur_per_hour"),
-            "target": get_param("targets.materials_share_of_german"),
-            "benchmark": f("euro_inputs_per_member"),
-            "verdict": "unknown" if real.get("materials_eur_per_hour") is None else "on_track",
-            "word": VERDICT_WORDS["unknown" if real.get("materials_eur_per_hour") is None else "on_track"],
-        }
+    out = [_condition(*s, verdict(s[2], s[4])) for s in spec]
+    # less is better for what nobody buys
+    unsold, most = real.get("unsold_share"), get_param("targets.unsold_share")
+    ok = "unknown" if unsold is None else "on_track" if Decimal(str(unsold)) <= Decimal(str(most)) else "behind"
+    name = _("Things made without an order that nobody buys")
+    out.append(_condition(name, "%", unsold, most, f("unsold_share_of_hours"), ok, less=True))
+    bought, share = real.get("materials_eur_per_hour"), get_param("targets.materials_share_of_german")
+    materials = _condition(
+        _("Materials that we buy for an hour of work"),
+        "eur",
+        bought,
+        share,
+        f("euro_inputs_per_member"),
+        "unknown" if bought is None else "on_track",
     )
+    materials["wanted"] = _("%(share)s of what companies in Germany use") % {"share": amount("%", share)}
+    out.append(materials)
     return out, row, date(int(row["year"]), 1, 1)
+
+
+def _condition(label, kind, value, target, benchmark, verdict, less=False):
+    def say(number):
+        if kind == "mo":
+            return about_months(number)
+        return amount(kind, Decimal(str(number)).quantize(Decimal("0.01" if kind != "%" else "0.001")))
+
+    return {
+        "label": label,
+        "real": value,
+        "target": target,
+        "benchmark": benchmark,
+        "verdict": verdict,
+        "word": VERDICT_WORDS[verdict],
+        "colour": VERDICT_COLOURS[verdict],
+        "now": "" if value is None else say(value),
+        "wanted": (_("not more than %(n)s") if less else _("%(n)s")) % {"n": say(target)},
+        "computer": say(benchmark),
+    }

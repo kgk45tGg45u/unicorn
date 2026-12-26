@@ -1,0 +1,2 @@
+{% load i18n ui_tags %}<p class="reading">{% translate "Before they answer, the members get a small question about your text, so that we know they have read it. Unicorn writes one. You can also write your own." %}</p>
+{% for field in form.own_check_fields %}{% if field.name == "correct" %}{% ask field css="middle" needed=True %}{% else %}{% ask field %}{% endif %}{% endfor %}

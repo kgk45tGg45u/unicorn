@@ -49,12 +49,12 @@ def test_phase_13_acceptance(client):
         "question", asker, "Is the oak chair safe for children?", action_payload={"offer_id": offer.pk}
     )
     for delegate in (crew_a[0], crew_b[0]):
-        assert Notification.objects.filter(member=delegate, text__contains="asked to advise").exists()
+        assert Notification.objects.filter(member=delegate, text__contains="Your union is asked for advice").exists()
     duties.give_advice(question, crew_b[0], union, "Round the corners and use a safe finish.")
     question.refresh_from_db()
     assert question.decision_method == "none" and duties.advice_comment_ids(question)
     client.force_login(crew_a[0].user)
-    assert "(not binding)" in client.get(f"/tickets/{question.number}/").content.decode()
+    assert "It is only advice" in client.get(f"/tickets/{question.number}/").content.decode()
 
     # 3. A local council for the postcode prefix 10 opens with random confirmers from that area and opens a
     #    pickup point.

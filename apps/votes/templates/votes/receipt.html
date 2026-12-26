@@ -1,11 +1,10 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Your receipt" %} · Unicorn{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Thank you for voting" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "Thank you for voting" %}</h1>
-<div class="alert alert-warning">
-  <p class="mb-1">{% translate "Keep this code to check your vote was counted. It is shown only once." %}</p>
-  <p class="fs-3 mb-0"><code>{{ receipt }}</code></p>
-</div>
-<p><a href="{% url 'votes:check' %}">{% translate "Check a ballot" %}</a> · <a href="{% url 'votes:list' %}">{% translate "Back to the votes" %}</a></p>
+<h1>{% translate "Thank you for voting!" %}</h1>
+<section class="card hours-card"><div class="card-body"><h2 class="h4">{% translate "Your code" %}</h2>
+  <p class="price"><code>{{ receipt }}</code></p>
+  <p class="mb-0">{% translate "Write it down or take a picture of it. With this code you can see later that your vote was counted. It is shown only now, because nobody can see how you voted, not even Unicorn." %}</p></div></section>
+<p class="d-flex flex-wrap gap-2"><a class="btn btn-primary" href="{% url 'votes:list' %}">{% translate "I have it" %}</a><a class="btn btn-outline-primary" href="{% url 'votes:check' %}">{% translate "Was my vote counted?" %}</a></p>
 {% endblock %}

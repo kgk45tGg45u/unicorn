@@ -81,13 +81,13 @@ def test_an_emergency_change_needs_the_red_light(monkeypatch):
     )
     GroupSeat.objects.create(group=group, member=member, drawn_order=1)
     changes = {"economy.outside_sales_cap_share": 0.3}
-    with pytest.raises(services.PlanError, match="red warning light"):
+    with pytest.raises(services.PlanError, match="has been “not good” for 2 months"):
         apply.propose_emergency(member, changes, "The shelves are empty")
     monkeypatch.setattr(apply, "red_months", lambda: 2)
-    with pytest.raises(services.PlanError, match="plan tier"):
+    with pytest.raises(services.PlanError, match="belong to the plan"):
         apply.propose_emergency(member, {"plan.group_size": 9}, "x")
     ticket = apply.propose_emergency(member, changes, "The shelves are empty")
-    assert ticket.type == "plan_emergency"
+    assert ticket.type == "plan_emergency" and "30% instead of 53%" in ticket.brief_md and ticket.check_question
     actions.approve(ticket, how="confirmers")
     assert float(get_param("economy.outside_sales_cap_share")) == 0.3
     assert ParameterChange.objects.filter(decided_by=ticket.number, decided_tier="plan").exists()

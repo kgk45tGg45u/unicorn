@@ -13,6 +13,7 @@ from django.utils.translation import gettext as _
 from apps.core import audit
 from apps.core.jobs import enqueue
 from apps.core.notify import notify
+from apps.core.words import on_day
 from apps.members import services as member_services
 from apps.rules.services import get_param
 
@@ -34,7 +35,7 @@ class SeatError(ValueError):
 def start_confirmers(ticket):
     """Draw the confirmers and wait for their answers."""
     if not drawing.eligible(ticket):
-        ticket_services.set_status(ticket, "open", _("Waiting until members can be drawn to look at this ticket."))
+        ticket_services.set_status(ticket, "open", _("Nobody could be chosen to look at it yet. It is tried again."))
         return None
     hours = get_param("governance.units.post_check_days") * 24 if ticket.type == "post_check_unit" else None
     confirmation = drawing.draw(ticket, "confirmers", ticket_services.seat_count(ticket), deadline_hours=hours)
@@ -52,7 +53,7 @@ def schedule_deadline_job(delay_minutes=10):
 
 def start_panel(ticket):
     if not drawing.eligible(ticket):
-        _reject(ticket, _("There were not enough members to form a panel."))
+        _reject(ticket, _("There were not enough members to look at it again."))
         return None
     confirmation = drawing.draw(ticket, "panel", get_param("governance.panel.size"))
     ticket_services.set_status(ticket, "panel", ticket.status_note)
@@ -86,7 +87,7 @@ def seat_state(seat) -> str:
 def _need_yes_no(seat):
     """A mediator helps both sides to agree. A yes or a no is never asked of them, and would end the help at once."""
     if seat.confirmation.root.round == "mediation":
-        raise SeatError(_("Nobody says yes or no here. Please help both sides to find an agreement."))
+        raise SeatError(_("Nobody says yes or no here. Please help both sides to find a solution."))
 
 
 def open_seat(seat):
@@ -101,7 +102,7 @@ def answer_check(seat, choice) -> bool:
         seat = Seat.objects.select_for_update().get(pk=seat.pk)
         _need_yes_no(seat)
         if seat_state(seat) != "check":
-            raise SeatError(_("This seat is not waiting for an answer."))
+            raise SeatError(_("There is nothing to answer here any more."))
         ticket = seat.confirmation.ticket
         try:
             right = int(choice) == ticket.check_correct
@@ -116,7 +117,7 @@ def answer_check(seat, choice) -> bool:
         seat.save(update_fields=["check_attempts"])
         audit.record(seat.member.number, "seat.check_failed", seat, attempts=seat.check_attempts)
         if seat.check_attempts >= MAX_WRONG:
-            replace_seat(seat, _("did not pass the check question"))
+            replace_seat(seat, _("the answer to the small question was not right"))
         return False
 
 
@@ -128,17 +129,17 @@ def cast(seat, vote, reason="", anonymous=False, ranking=None):
         raise SeatError(_("Please answer yes or no."))
     reason = (reason or "").strip()
     if vote == "no" and len(reason) < MIN_REASON:
-        raise SeatError(_("Please say why in at least %(n)s characters.") % {"n": MIN_REASON})
+        raise SeatError(_("Please write why, in a few words (at least %(n)s letters).") % {"n": MIN_REASON})
     with transaction.atomic():
         seat = Seat.objects.select_for_update().get(pk=seat.pk)
         _need_yes_no(seat)
         if not member_services.is_verified(seat.member):  # HF-13
-            raise SeatError(_("Only verified members can confirm."))
+            raise SeatError(_("Only members can answer here."))
         state = seat_state(seat)
         if state == "check":
-            raise SeatError(_("Please answer the check question first."))
+            raise SeatError(_("Please answer the small question first."))
         if state != "vote":
-            raise SeatError(_("This seat can no longer vote."))
+            raise SeatError(_("It is too late to answer here."))
         ranking = _checked_ranking(seat.confirmation.ticket, vote, ranking)
         seat.vote, seat.reason, seat.voted_at, seat.ranking = vote, reason, timezone.now(), ranking
         seat.answered, seat.anonymous = True, bool(anonymous)
@@ -159,28 +160,32 @@ def _checked_ranking(ticket, vote, ranking):
     except (TypeError, ValueError):
         ranking = []
     if not ranking or len(set(ranking)) != len(ranking) or not set(ranking) <= set(applicants):
-        raise SeatError(_("Please rank at least one of the applicants, best first, each only once."))
+        raise SeatError(_("Please choose at least one person, and nobody twice."))
     return ranking
+
+
+def review_minutes(seat) -> int:
+    """How much time is paid for this answer."""
+    ticket = seat.confirmation.ticket
+    if ticket.type == "one_person_check" or (ticket.type == "hours_check" and seat.confirmation.root.round != "panel"):
+        return get_param("governance.one_person_units.check_minutes")
+    if seat.confirmation.root.round == "panel":
+        return get_param("governance.panel.review_minutes")
+    return get_param("governance.confirmers.review_minutes")
 
 
 def _pay(seat):
     """Every seat that answers is paid as coordination hours (docs/05 section 3 item 8)."""
     from apps.units import services as unit_services
 
-    ticket = seat.confirmation.ticket
-    if ticket.type == "one_person_check" or (ticket.type == "hours_check" and seat.confirmation.root.round != "panel"):
-        minutes = get_param("governance.one_person_units.check_minutes")
-    elif seat.confirmation.root.round == "panel":
-        minutes = get_param("governance.panel.review_minutes")
-    else:
-        minutes = get_param("governance.confirmers.review_minutes")
+    ticket, minutes = seat.confirmation.ticket, review_minutes(seat)
     if not minutes:
         return
     try:
         entry = unit_services.record_coordination(
             seat.member,
             minutes,
-            _("Reviewed %(number)s") % {"number": ticket.number},
+            _("Looked at topic %(number)s") % {"number": ticket.number},
             ref_type="seat",
             ref_id=seat.pk,
         )
@@ -196,10 +201,10 @@ def declare_conflict(seat):
     with transaction.atomic():
         seat = Seat.objects.select_for_update().get(pk=seat.pk)
         if seat_state(seat) not in ("check", "vote"):
-            raise SeatError(_("This seat can no longer be changed."))
+            raise SeatError(_("It is too late to change this."))
         Conflict.objects.get_or_create(ticket=seat.confirmation.ticket, member=seat.member)
         audit.record(seat.member.number, "seat.conflict", seat)
-        replace_seat(seat, _("declared a conflict of interest"))
+        replace_seat(seat, _("this member should not decide about it"))
 
 
 def replace_seat(seat, why):
@@ -276,11 +281,11 @@ def evaluate(root):
             root.status = "rejected"
             root.save(update_fields=["status"])
             if root.round == "panel":
-                _reject(ticket, _("The panel did not approve it."))
+                _reject(ticket, _("Members looked at it again, and too few of them said yes."))
             elif _no_is_final(ticket, seats):
                 _reject(ticket, _("A member chosen at random said no."))
             elif ticket.type == "trust_review":  # the group's majority is final
-                _reject(ticket, _("The panel did not approve it."))
+                _reject(ticket, _("The members chosen for this said no."))
             else:
                 start_panel(ticket)
             return "rejected"
@@ -315,9 +320,11 @@ def _reject(ticket, note):
     ticket.petition_until = timezone.now() + timedelta(days=days)
     ticket.save(update_fields=["petition_until"])
     ticket_services.set_status(ticket, "rejected", note)
-    when = ticket.petition_until.strftime("%Y-%m-%d")
-    text = _("%(number)s was not approved. Anyone can start a petition for a vote of all members until %(when)s.") % {
-        "number": ticket.number,
+    when = on_day(ticket.petition_until)
+    text = _(
+        "The answer to “%(title)s” is no. Until %(when)s anybody can start a petition, so that all members vote on it."
+    ) % {
+        "title": ticket.title,
         "when": when,
     }
     people = {s.member for c in ticket.confirmations.all() for s in c.seats.all()}
@@ -358,7 +365,8 @@ def process_deadlines(now=None):
     ).select_related("confirmation", "member"):
         notify(
             seat.member,
-            _("Reminder: please answer for %(number)s within 24 hours.") % {"number": seat.confirmation.ticket.number},
+            _("Please do not forget: you were chosen to look at “%(title)s”. Your answer is needed within 24 hours.")
+            % {"title": seat.confirmation.ticket.title},
             f"/seat/{seat.pk}/",
             email=True,
         )
@@ -373,13 +381,39 @@ def process_deadlines(now=None):
     return late
 
 
+def how_it_is_decided(ticket) -> str:
+    """One or two sentences for the page of a topic: who decides, and how. Empty when nothing is decided there."""
+    if ticket.status not in ("open", "confirming", "panel") or ticket.type == "mediation":
+        return ""
+    root = ticket.confirmations.filter(parent__isnull=True).exclude(round="group").order_by("-id").first()
+    if root is None:
+        council = ticket.decision_method == "council" and ticket.scope_unit_id
+        return _("The colleagues of this workplace decide.") if council else ""
+    seats = len(active_seats(root))
+    if root.round == "panel":
+        return _("%(n)s members chosen at random look at it again. At least %(yes)s of them have to say yes.") % {
+            "n": seats,
+            "yes": needed(root, seats),
+        }
+    if ticket.type == "trust_review":
+        return _("The members chosen for this decide. More than half of them have to say yes.")
+    if seats == 1:
+        return _("One member chosen at random looks at it.")
+    if needed(root, seats) == seats:
+        return _("%(n)s members chosen at random look at it. All of them have to say yes.") % {"n": seats}
+    return _("%(n)s members chosen at random look at it. %(yes)s of them have to say yes.") % {
+        "n": seats,
+        "yes": needed(root, seats),
+    }
+
+
 def seat_rows(ticket):
     """What the ticket page shows about the deciders: 'Confirmer 1-4' until decided, then names (unless anonymous)."""
     rounds = []
     for root in ticket.confirmations.filter(parent__isnull=True):
         decided = root.status != "open"
-        title = _("Panel") if root.round == "panel" else _("Confirmers")
-        label = _("Panel member %(n)s") if root.round == "panel" else _("Confirmer %(n)s")
+        title = _("12 members chosen at random") if root.round == "panel" else _("Members chosen at random")
+        label = _("Member %(n)s") if root.round == "panel" else _("Member %(n)s")
         rows = []
         seats = Seat.objects.filter(confirmation__in=_family(root), replaced=False).select_related("member")
         for i, s in enumerate(seats.order_by("confirmation_id", "drawn_order"), start=1):

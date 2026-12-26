@@ -29,7 +29,7 @@ def test_the_amber_path_opens_the_unit_and_creates_a_review_ticket(monkeypatch):
     unit = us.open_unit(make_member("a@x.org", "Ada"), {"name": "Bakery", "kind": "production", "description": "Bread"})
     ticket = Ticket.objects.get(type="post_check_unit")
     assert unit.status == "trial" and ticket.action_payload["unit_id"] == unit.pk
-    assert "Bakeries are plentiful" in ticket.brief_md and "keep working" in ticket.brief_md
+    assert "Bakeries are plentiful" in ticket.brief_md and "Shall it go on?" in ticket.brief_md
     seat = open_seats(ticket)[0]
     assert timedelta(days=13, hours=23) < seat.deadline - timezone.now() <= timedelta(days=14)
 
@@ -71,7 +71,7 @@ def test_panel_rejection_pauses_the_unit_releases_its_orders_and_tells_the_worke
     line.hold.refresh_from_db()
     assert ticket.status == "rejected" and world.bakery_unit.status == "paused"
     assert line.status == OrderLine.CANCELLED and line.hold.status == "released"
-    note = world.baker.notifications.get(text__contains="paused")
+    note = world.baker.notifications.get(text__contains="has to stop for now")
     assert ticket.number in note.url and "petition" in note.text
 
 

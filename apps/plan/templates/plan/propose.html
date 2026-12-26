@@ -1,18 +1,19 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "File a plan proposal" %} · Unicorn{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Suggest something for the plan" %} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'plan:home' %}">{% icon "back" %}{% translate "The plan for the year" %}</a>{% endblock %}
 {% block content %}
-<h1>{% translate "File a plan proposal" %}</h1>
-{% if not window_open %}<div class="alert alert-info">{% translate "Proposals are not being collected at the moment. For something urgent, ask for a vote of all members from the ticket page." %}</div>{% endif %}
-<form class="mw-36" method="post">{% csrf_token %}
-  <div class="mb-2"><label class="form-label" for="k">{% translate "What kind of proposal is it?" %}</label><select class="form-select" id="k" name="kind">{% for k, label in kinds %}<option value="{{ k }}">{{ label }}</option>{% endfor %}</select></div>
-  <div class="mb-2"><label class="form-label" for="t">{% translate "Title" %}</label><input class="form-control" id="t" name="title"></div>
-  <div class="mb-2"><label class="form-label" for="b">{% translate "Why?" %}</label><textarea class="form-control" id="b" name="brief" rows="3"></textarea></div>
-  <div class="row g-2 mb-2"><div class="col"><label class="form-label" for="tc">{% translate "Trade code" %}</label><input class="form-control" id="tc" name="trade_code"></div>
-  <div class="col"><label class="form-label" for="e">{% translate "Euros" %}</label><input class="form-control" id="e" name="eur" inputmode="decimal"></div>
-  <div class="col"><label class="form-label" for="h">{% translate "Hours" %}</label><input class="form-control" id="h" name="hours" inputmode="decimal"></div></div>
-  <div class="row g-2 mb-3"><div class="col"><label class="form-label" for="pk">{% translate "Default to change" %}</label><input class="form-control" id="pk" name="key"></div>
-  <div class="col"><label class="form-label" for="pv">{% translate "New value" %}</label><input class="form-control" id="pv" name="value"></div></div>
-  <button class="btn btn-primary">{% translate "File the proposal" %}</button>
-</form>
+<h1>{% translate "Suggest something for the plan" %}</h1>
+{% if not window_open %}<p class="lead reading">{% blocktranslate with a=days.first b=days.last %}Suggestions are collected from {{ a }} to {{ b }}. Please come back then.{% endblocktranslate %}</p>
+<div class="tip">{% icon "bulb" %}<p>{% translate "It cannot wait? Then ask for a vote of all members now." %} <a href="{% url 'tickets:new_form' 'referendum_request' %}">{% translate "Ask for a vote" %}</a></p></div>
+{% else %}<p class="lead reading">{% translate "Members chosen at random look at all suggestions and write two or three plans. Then all members choose one." %}</p>
+{% for e in form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ e }}</div>{% endfor %}
+<form method="post" novalidate>{% csrf_token %}
+  {% ask form.kind %}{% ask form.title %}{% ask form.brief %}
+  {% ask form.category show_if="kind=budget_change" needed=True %}{% ask form.trade_code %}
+  {% translate "euros" as euros %}{% translate "hours" as hours %}{% ask form.eur show_if="kind=invest|budget_change" unit=euros %}{% ask form.hours show_if="kind=invest|budget_change" unit=hours %}
+  <datalist id="kinds-of-work">{% for work in works %}<option value="{{ work }}"></option>{% endfor %}</datalist>
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Send it" %}</button></p>
+</form>{% endif %}
+<div class="tip">{% icon "book" %}<p>{% translate "Do you want to change a rule, for example how the tax is found?" %} <a href="{% url 'rules:index' %}#changeable">{% translate "Choose the rule" %}</a></p></div>
 {% endblock %}

@@ -1,32 +1,27 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n ui_tags rule_tags %}
 {% block title %}{{ variant.name }} · Unicorn{% endblock %}
+{% block back %}{% if group %}<a class="back-link" href="{% url 'plan:group' group.pk %}">{% icon "back" %}{{ group.title }}</a>{% else %}<a class="back-link" href="{% url 'plan:home' %}">{% icon "back" %}{% translate "The plan for the year" %}</a>{% endif %}{% endblock %}
 {% block content %}
+<p class="text-muted mb-1">{% blocktranslate with years=variant.period.years %}A plan for {{ years }}{% endblocktranslate %}{% if variant.submitted %} · {% translate "finished" %}{% elif not variant.is_default %} · {% translate "is being written" %}{% endif %}</p>
 <h1>{{ variant.name }}</h1>
-<p class="text-muted">{{ variant.period }}{% if variant.submitted %} · {% translate "submitted" %}{% endif %}</p>
-{% if variant.summary_md %}<p>{{ variant.summary_md|linebreaksbr }}</p>{% endif %}
-{% if check %}<div class="alert {% if check.issues %}alert-warning{% else %}alert-success{% endif %}">
-  <p class="mb-1">{% blocktranslate with t=check.implied_tax %}Flat tax implied by this plan: {{ t }}{% endblocktranslate %}</p>
-  {% if check.issues %}<ul class="mb-0">{% for i in check.issues %}<li>{{ i }}</li>{% endfor %}</ul>{% else %}{% translate "The engine found no problems." %}{% endif %}</div>{% endif %}
-<p>{% if variant.forecast %}{% translate "A forecast is attached." %}{% else %}{% translate "No forecast yet." %}{% endif %}</p>
-<h2 class="h5">{% translate "Defaults it sets" %}</h2>
-<ul>{% for d in differences %}<li>{{ d }}</li>{% empty %}<li class="text-muted">{% translate "No change from today's defaults." %}</li>{% endfor %}</ul>
-<h2 class="h5">{% translate "Budget" %}</h2>
-<table class="table table-sm"><thead><tr><th>{% translate "Line" %}</th><th class="text-end">{% translate "Hours" %}</th><th class="text-end">{% translate "Euros" %}</th></tr></thead><tbody>{% for l in variant.budget_lines.all %}<tr><td>{{ l.get_category_display }} {{ l.trade_code }}</td><td class="text-end">{{ l.hours }}</td><td class="text-end">{{ l.eur }}</td></tr>{% endfor %}</tbody></table>
-<h2 class="h5">{% translate "Investments" %}</h2><ul>{% for i in variant.investments.all %}<li>{{ i.title }} — {{ i.eur }} € / {{ i.hours }} h</li>{% empty %}<li class="text-muted">{% translate "None." %}</li>{% endfor %}</ul>
-<h2 class="h5">{% translate "Focus" %}</h2><ul>{% for f in variant.focus_items.all %}<li>{{ f.text }}</li>{% empty %}<li class="text-muted">{% translate "None." %}</li>{% endfor %}</ul>
-<h2 class="h5">{% translate "Closures" %}</h2><ul>{% for c in variant.closures.all %}<li>{{ c }}</li>{% empty %}<li class="text-muted">{% translate "None." %}</li>{% endfor %}</ul>
-{% if others %}<p>{% translate "Compare with:" %} {% for o in others %}<a href="{% url 'plan:compare' variant.pk o.pk %}">{{ o.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
-{% if editor %}
-<h2 class="h5">{% translate "Edit this plan" %}</h2>
-<form method="post" class="row g-2 mb-2">{% csrf_token %}<input type="hidden" name="do" value="param"><div class="col"><input class="form-control" name="key" placeholder="{% translate 'Default (plan tier)' %}"></div><div class="col"><input class="form-control" name="value" placeholder="{% translate 'Value' %}"></div><div class="col-auto"><button class="btn btn-outline-primary">{% translate "Set" %}</button></div></form>
-<form method="post" class="row g-2 mb-2">{% csrf_token %}<input type="hidden" name="do" value="budget"><div class="col"><select class="form-select" name="category">{% for k, l in categories %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></div><div class="col"><input class="form-control" name="trade_code" placeholder="{% translate 'Trade' %}"></div><div class="col"><input class="form-control" name="hours" placeholder="{% translate 'Hours' %}"></div><div class="col"><input class="form-control" name="eur" placeholder="{% translate 'Euros' %}"></div><div class="col-auto"><button class="btn btn-outline-primary">{% translate "Set line" %}</button></div></form>
-<form method="post" class="row g-2 mb-2">{% csrf_token %}<input type="hidden" name="do" value="invest"><div class="col"><input class="form-control" name="title" placeholder="{% translate 'Investment' %}"></div><div class="col"><input class="form-control" name="eur" placeholder="{% translate 'Euros' %}"></div><div class="col"><input class="form-control" name="hours" placeholder="{% translate 'Hours' %}"></div><div class="col-auto"><button class="btn btn-outline-primary">{% translate "Add" %}</button></div></form>
-<form method="post" class="row g-2 mb-2">{% csrf_token %}<input type="hidden" name="do" value="focus"><div class="col"><input class="form-control" name="text" placeholder="{% translate 'Focus' %}"></div><div class="col"><input class="form-control" name="trade_code" placeholder="{% translate 'Trade' %}"></div><div class="col-auto"><button class="btn btn-outline-primary">{% translate "Add" %}</button></div></form>
-<form method="post" class="d-flex gap-2 mb-2">{% csrf_token %}<button name="do" value="check" class="btn btn-outline-secondary">{% translate "Check with the engine" %}</button><button name="do" value="submit" class="btn btn-success">{% translate "Submit this plan" %}</button></form>
-<form method="post" class="d-flex gap-2 mb-3">{% csrf_token %}<input type="hidden" name="do" value="copy"><input class="mw-16 form-control" name="name" placeholder="{% translate 'Name of the copy' %}"><button class="btn btn-outline-secondary">{% translate "Copy this plan" %}</button></form>
-{% endif %}
-<h2 class="h5">{% translate "Comments" %}</h2>
-{% for c in variant.comments.all %}<div class="card mb-2"><div class="card-body py-2"><div class="small text-muted">{{ c.member.display_name }} · {{ c.created_at|date:"Y-m-d H:i" }}</div>{{ c.body|linebreaks }}</div></div>{% empty %}<p class="text-muted">{% translate "No comments yet." %}</p>{% endfor %}
-{% if can_comment %}<form method="post" class="mt-2">{% csrf_token %}<input type="hidden" name="do" value="comment"><textarea class="form-control mb-2" name="body" rows="3" aria-label="{% translate 'Your comment' %}"></textarea><button class="btn btn-primary">{% translate "Comment" %}</button></form>{% endif %}
+{% if variant.summary_md %}<div class="lead reading">{{ variant.summary_md|linebreaks }}</div>{% endif %}
+<p class="reading"><b>{% blocktranslate %}With this plan the tax would be about {{ tax }}%.{% endblocktranslate %}</b></p>
+{% if check.issues %}<div class="alert alert-warning"><p class="mb-1"><b>{% translate "This does not fit yet:" %}</b></p><ul class="mb-0">{% for i in check.issues %}<li>{{ i }}</li>{% endfor %}</ul></div>{% elif check %}<p>{% icon "check" %} {% translate "Hours and euros fit together." %}</p>{% endif %}
+<h2>{% translate "What it changes" %}</h2>
+<ul class="reading">{% for d in differences %}<li>{{ d }}</li>{% empty %}<li>{% translate "No rule changes." %}</li>{% endfor %}</ul>
+{% if variant.focus_items.all %}<h2>{% translate "We want more of this" %}</h2><ul class="reading">{% for f in variant.focus_items.all %}<li>{{ f.text }}{% if f.trade_code %} ({{ f.trade_code }}){% endif %}{% if editor %} {% include "plan/_take_out.html" with list="focus" line=f.pk what=f.text %}{% endif %}</li>{% endfor %}</ul>{% endif %}
+{% if variant.investments.all %}<h2>{% translate "What we buy or build" %}</h2><ul class="reading">{% for i in variant.investments.all %}<li>{{ i.title }}{% if i.eur or i.hours %}: {% if i.eur %}{{ i.eur|money:"EUR" }}{% endif %}{% if i.eur and i.hours %}, {% endif %}{% if i.hours %}{% blocktranslate with h=i.hours|uniq %}{{ h }} hours{% endblocktranslate %}{% endif %}{% endif %}{% if editor %} {% include "plan/_take_out.html" with list="invest" line=i.pk what=i.title %}{% endif %}</li>{% endfor %}</ul>{% endif %}
+{% if variant.closures.all %}<h2>{% translate "What stops" %}</h2><ul class="reading">{% for c in variant.closures.all %}<li>{% blocktranslate with what=c.what when=c.from_date|day until=c.hearing_until|day %}{{ what }}, from {{ when }}. Whoever works there can say until {{ until }} what they think.{% endblocktranslate %}{% if editor %} {% include "plan/_take_out.html" with list="closure" line=c.pk what=c.what %}{% endif %}</li>{% endfor %}</ul>{% endif %}
+<h2>{% translate "Where hours and euros go" %}</h2>
+{% if lines %}<ul class="reading">{% for l in lines %}<li>{{ l.get_category_display }}{% if l.trade_code %} ({{ l.trade_code }}){% endif %}: {% if l.hours %}{% blocktranslate with h=l.hours|uniq %}{{ h }} hours{% endblocktranslate %}{% endif %}{% if l.hours and l.eur %}, {% endif %}{% if l.eur %}{{ l.eur|money:"EUR" }}{% endif %}{% if editor %} {% include "plan/_take_out.html" with list="budget" line=l.pk what=l.get_category_display %}{% endif %}</li>{% endfor %}</ul>
+{% else %}<p>{% translate "The plan does not say anything about this yet." %}</p>{% endif %}
+{% if hours_a_month or euros_a_month %}<p class="text-muted reading">{% blocktranslate with h=hours_a_month|default:0 e=euros_a_month|default:0 %}It counts on {{ h }} hours of work and {{ e }} euros each month.{% endblocktranslate %}</p>{% endif %}
+<h2>{% translate "What would happen then" %}</h2>
+<p class="reading">{% if variant.forecast %}{{ variant.forecast.note|default:"" }}{% if variant.forecast.file_id %} <a href="{% url 'members:private_file' variant.forecast.file_id %}">{% translate "Open the file" %}</a>{% endif %}{% else %}{% translate "Nobody has worked it out yet." %}{% endif %}</p>
+{% if others %}<p>{% translate "Compare this plan with:" %} {% for o in others %}<a href="{% url 'plan:compare' variant.pk o.pk %}">{{ o.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+{% if editor %}{% include "plan/_edit.html" %}{% endif %}
+<h2>{% translate "What members say about it" %}</h2>
+{% for c in variant.comments.all %}<div class="card narrow mb-2"><div class="card-body"><p class="text-muted mb-1"><b>{{ c.member.display_name }}</b> · {{ c.created_at|daytime }}</p><div class="said">{{ c.body|linebreaks }}</div></div></div>{% empty %}<p class="text-muted">{% translate "Nobody has said anything yet." %}</p>{% endfor %}
+{% if can_comment %}<form method="post" class="mt-3">{% csrf_token %}<input type="hidden" name="do" value="comment"><div class="ask"><label class="form-label" for="body">{% translate "What do you think?" %}</label><textarea class="form-control" id="body" name="body" rows="3"></textarea></div><button class="btn btn-primary" type="submit">{% translate "Send it" %}</button></form>{% endif %}
 {% endblock %}

@@ -30,7 +30,7 @@ def open_election(role, now=None) -> Election:
     now = now or timezone.now()
     with transaction.atomic():
         if Election.objects.filter(role=role, status="open").exists():
-            raise VoteError(_("There is already an election for this role."))
+            raise VoteError(_("There is an election for this already."))
         e = Election.objects.create(
             role=role,
             seats=seats_for(role),
@@ -45,19 +45,19 @@ def open_election(role, now=None) -> Election:
 def stand(election, member, statement=""):
     """Put oneself forward. Candidates for the trust review group must not hold more than the base cap."""
     if not member_services.is_verified(member):  # HF-13
-        raise VoteError(_("Only verified members can stand."))
+        raise VoteError(_("Only members can stand for this. You can do it as soon as you are one."))
     if election.status != "open" or timezone.now() >= election.closes_at:
-        raise VoteError(_("This election is closed."))
+        raise VoteError(_("This election is over."))
     if election.role == "trust_review":  # the group must not hold more than the base cap itself (docs/07 section 5)
         from apps.tradefund import books
 
         if books.holds_more_than_base_cap(member):
-            raise VoteError(_("Members who hold more than the base cap for the fund cannot stand for this group."))
+            raise VoteError(_("Whoever keeps many of the shared euros cannot decide about the points of others."))
     try:
         with transaction.atomic():
             c = Candidate.objects.create(election=election, member=member, statement=(statement or "").strip())
     except IntegrityError:
-        raise VoteError(_("You already stand in this election.")) from None
+        raise VoteError(_("You stand for this already.")) from None
     audit.record(member.number, "election.stood", c)
     return c
 
@@ -65,19 +65,19 @@ def stand(election, member, statement=""):
 def cast(election, member, approved_member_ids) -> str:
     """Approve any number of candidates, in secret. Returns the receipt (shown once)."""
     if not member_services.is_verified(member):  # HF-13
-        raise VoteError(_("Only verified members can vote."))
+        raise VoteError(_("Only members can vote. You can do it as soon as you are one."))
     ids = sorted({int(i) for i in approved_member_ids})
     with transaction.atomic():
         election = Election.objects.select_for_update().get(pk=election.pk)
         if election.status != "open" or timezone.now() >= election.closes_at:
-            raise VoteError(_("This election is closed."))
+            raise VoteError(_("This election is over."))
         if not set(ids) <= set(election.candidates.values_list("member_id", flat=True)):
-            raise VoteError(_("Please approve only people who stand."))
+            raise VoteError(_("Please choose only people who stand for this."))
         try:
             with transaction.atomic():
                 VoterRecord.objects.create(election=election, member=member, voted_on=timezone.localdate())
         except IntegrityError:
-            raise VoteError(_("You have already voted.")) from None
+            raise VoteError(_("You have voted already.")) from None
         for _attempt in range(5):
             receipt = new_receipt()
             try:

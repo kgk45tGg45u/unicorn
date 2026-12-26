@@ -34,7 +34,7 @@ def test_a_proposal_stores_its_quick_check_and_a_ticket():
 def test_only_plan_tier_defaults_can_be_proposed_and_within_bounds():
     ada = make_member("a@x.org", "Ada")
     with freeze_time("2026-07-15 10:00:00"):
-        with pytest.raises(services.PlanError, match="plan tier"):
+        with pytest.raises(services.PlanError, match="does not belong to the plan"):
             services.file_proposal(ada, "parameter_change", "t", "", {"key": "plan.group_size", "value": 20})
         with pytest.raises(services.PlanError):
             services.file_proposal(
@@ -48,7 +48,7 @@ def test_only_plan_tier_defaults_can_be_proposed_and_within_bounds():
 
 def test_unverified_members_cannot_file():
     new = make_member("n@x.org", "New", verified=False)
-    with freeze_time("2026-07-15 10:00:00"), pytest.raises(services.PlanError, match="verified"):
+    with freeze_time("2026-07-15 10:00:00"), pytest.raises(services.PlanError, match="Only members can"):
         services.file_proposal(new, "focus", "x", "", {})
 
 

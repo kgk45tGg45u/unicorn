@@ -4,6 +4,7 @@ from decimal import Decimal
 import pytest
 from django.urls import reverse
 from django.utils import timezone
+from freezegun import freeze_time
 
 from apps.rules.models import Parameter, ParameterChange
 from apps.rules.services import get_param, set_param
@@ -82,7 +83,9 @@ def test_hf16_hard_tier_refused():
     ticket = propose(members[0], "economy.uniq_per_hour", 1)
     ticket.refresh_from_db()
     assert (
-        ticket.status == "rejected" and "hard-frame change" in ticket.status_note and not ticket.confirmations.exists()
+        ticket.status == "rejected"
+        and "Change a basic rule" in ticket.status_note
+        and not ticket.confirmations.exists()
     )
     with pytest.raises(Exception):  # noqa: B017,PT011
         set_param("economy.uniq_per_hour", 1, decided_by=ticket.number, decided_tier="referendum", reason="x")
@@ -92,12 +95,17 @@ def test_a_plan_tier_default_is_sent_to_the_plan_with_two_offers():
     members = pool(6)
     ticket = propose(members[0], "economy.social_share_start", 0.05)
     ticket.refresh_from_db()
-    assert ticket.status == "rejected" and "yearly plan" in ticket.status_note and not ticket.confirmations.exists()
+    assert ticket.status == "rejected" and "together with the plan for the year" in ticket.status_note
+    assert not ticket.confirmations.exists()
     request = ts.turn_parameter_ticket(ticket, members[0], "referendum_request")
     assert request.type == "referendum_request" and request.action == "change_parameter"
     assert request.action_payload["key"] == "economy.social_share_start"
-    proposal = ts.turn_parameter_ticket(ticket, members[0], "plan_proposal")
-    assert proposal.type == "plan_proposal"
+    with freeze_time("2026-05-10 10:00:00"), pytest.raises(ts.TicketError, match="1 July to 31 August"):
+        ts.turn_parameter_ticket(ticket, members[0], "plan_proposal")
+    with freeze_time("2026-07-15 10:00:00"):
+        proposal = ts.turn_parameter_ticket(ticket, members[0], "plan_proposal")
+    # it is filed with the plan, so that the members who write the plans find it
+    assert proposal.type == "plan_proposal" and proposal.plan_proposal.kind == "parameter_change"
 
 
 def test_a_vote_on_a_plan_tier_default_changes_it_at_the_referendum_tier():
@@ -125,9 +133,11 @@ def test_the_rules_page_links_to_the_ticket_in_its_history(client):
     client.force_login(members[1].user)
     html = client.get(reverse("rules:history", args=[CONFIRM_KEY])).content.decode()
     assert f"/tickets/{ticket.number}/" in html
-    assert "Propose a change" in client.get(reverse("rules:index")).content.decode()
+    assert "At the start: 10 km" in html and "15 km instead of 10 km" in html
+    index = client.get(reverse("rules:index")).content.decode()
+    assert "How far a new workplace delivers" in index and "<strong>15 km</strong>" in index
     form = client.get(reverse("rules:propose", args=[CONFIRM_KEY])).content.decode()
-    assert "4 random members" in form and "0.5" in form  # the tier in words and the lowest allowed value
+    assert "4 members chosen at random" in form and "from 0.5 km to 1000 km" in form  # who decides, and the limits
 
 
 def test_the_propose_form_creates_the_ticket(client):

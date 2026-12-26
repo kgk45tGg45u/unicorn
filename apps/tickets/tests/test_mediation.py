@@ -101,7 +101,7 @@ def test_the_panel_decides_between_the_sides():
     for s in open_seats(ticket, "panel")[:7]:
         answer(s, "yes")
     ticket.refresh_from_db()
-    assert ticket.status == "done" and "the asking side" in ticket.action_result["text"]
+    assert ticket.status == "done" and "the side that asked for help is right" in ticket.action_result["text"]
 
 
 def test_mediator_time_is_paid_up_to_six_hours():

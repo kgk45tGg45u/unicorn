@@ -12,6 +12,7 @@ from django.utils.translation import gettext as _
 
 from apps.core import audit
 from apps.core.hashing import sha256_hex
+from apps.core.words import on_day
 from apps.members import services as member_services
 from apps.rules.services import get_param
 
@@ -51,7 +52,7 @@ def petition_threshold() -> int:
 def open_petition(ticket, member, question=""):
     """Any verified member may start a petition while the petition time of a rejected ticket runs, or for a request."""
     if not member_services.is_verified(member):  # HF-13
-        raise VoteError(_("Only verified members can start a petition."))
+        raise VoteError(_("Only members can start a petition. You can do it as soon as you are one."))
     now = timezone.now()
     with transaction.atomic():
         from apps.tickets.models import Ticket
@@ -60,9 +61,9 @@ def open_petition(ticket, member, question=""):
         after_panel = ticket.status == "rejected" and ticket.petition_until and now < ticket.petition_until
         request = ticket.type == "referendum_request" and ticket.status == "open"
         if not (after_panel or request):
-            raise VoteError(_("A petition cannot be started for this ticket now."))
+            raise VoteError(_("Nobody can start a petition about this now."))
         if ticket.petitions.filter(status="open").exists():
-            raise VoteError(_("A petition is already open for this ticket."))
+            raise VoteError(_("There is a petition about this already."))
         petition = Petition.objects.create(
             ticket=ticket,
             question=(question or ticket.title)[:300],
@@ -71,7 +72,7 @@ def open_petition(ticket, member, question=""):
             closes_at=now + timedelta(days=get_param("governance.petition.days")),
             threshold=petition_threshold(),
         )
-        ticket.status, ticket.status_note = "petition", _("A petition is collecting signatures.")
+        ticket.status, ticket.status_note = "petition", _("Members can sign it now.")
         ticket.save(update_fields=["status", "status_note"])
         audit.record(member.number, "petition.opened", petition, ticket=ticket.number)
         sign(petition, member)
@@ -81,16 +82,16 @@ def open_petition(ticket, member, question=""):
 def sign(petition, member):
     """Sign once. When the signatures reach the threshold, a referendum is scheduled."""
     if not member_services.is_verified(member):  # HF-13
-        raise VoteError(_("Only verified members can sign a petition."))
+        raise VoteError(_("Only members can sign a petition. You can do it as soon as you are one."))
     with transaction.atomic():
         petition = Petition.objects.select_for_update().get(pk=petition.pk)
         if petition.status != "open" or timezone.now() >= petition.closes_at:
-            raise VoteError(_("This petition is closed."))
+            raise VoteError(_("This petition is over."))
         try:
             with transaction.atomic():
                 PetitionSignature.objects.create(petition=petition, member=member)
         except IntegrityError:
-            raise VoteError(_("You already signed this petition.")) from None
+            raise VoteError(_("You have signed it already.")) from None
         audit.record(member.number, "petition.signed", petition)
         if petition.signatures.count() >= petition.threshold:
             petition.status = "succeeded"
@@ -113,7 +114,7 @@ def close_petitions(now=None) -> int:
             p.save(update_fields=["status"])
             from apps.tickets import services as ticket_services
 
-            ticket_services.set_status(p.ticket, "rejected", _("The petition did not get enough signatures."))
+            ticket_services.set_status(p.ticket, "rejected", _("Too few members signed the petition."))
             audit.record("system", "petition.failed", p)
             count += 1
     return count
@@ -150,7 +151,8 @@ def schedule_referendum(
         )
         ticket.decision_method = "referendum"
         ticket.save(update_fields=["decision_method"])
-        ticket_services.set_status(ticket, "referendum", _("A vote of all members is scheduled."))
+        days = {"start": on_day(opens_at), "end": on_day(referendum.closes_at)}
+        ticket_services.set_status(ticket, "referendum", _("From %(start)s to %(end)s.") % days)
         audit.record("system", "referendum.scheduled", referendum, ticket=ticket.number)
         if not against:
             for hook in AGAINST_BRIEF_HOOKS:
@@ -180,30 +182,30 @@ def new_receipt() -> str:
 def valid_choice(referendum, choice):
     if referendum.method == "yes_no":
         if choice not in ("yes", "no", "abstain"):
-            raise VoteError(_("Please answer yes, no or abstain."))
+            raise VoteError(_("Please choose yes, no or “I do not mind”."))
         return choice
     if not isinstance(choice, list) or len(set(choice)) != len(choice) or not set(choice) <= set(referendum.options):
-        raise VoteError(_("Please rank some of the options, each at most once."))
+        raise VoteError(_("Please choose at least one, and none of them twice."))
     return list(choice)
 
 
 def cast(referendum, member, choice) -> str:
     """Vote once, in secret. Returns the receipt, which is shown once (HF-13)."""
     if not member_services.is_verified(member):  # HF-13
-        raise VoteError(_("Only verified members can vote."))
+        raise VoteError(_("Only members can vote. You can do it as soon as you are one."))
     choice = valid_choice(referendum, choice)
     today = timezone.localdate()
     with transaction.atomic():
         referendum = Referendum.objects.select_for_update().get(pk=referendum.pk)
         if referendum.status != "open" or timezone.now() >= referendum.closes_at:
-            raise VoteError(_("This vote is not open."))
+            raise VoteError(_("Nobody can vote here now."))
         if member.verified_at is not None and member.verified_at > referendum.opens_at:
-            raise VoteError(_("This vote was already open before you were verified."))
+            raise VoteError(_("This vote had started before you became a member."))
         try:
             with transaction.atomic():
                 VoterRecord.objects.create(referendum=referendum, member=member, voted_on=today)
         except IntegrityError:
-            raise VoteError(_("You have already voted.")) from None
+            raise VoteError(_("You have voted already.")) from None
         for _attempt in range(5):
             receipt = new_receipt()
             try:
@@ -290,11 +292,11 @@ def finish(referendum):
         actions.approve(ticket, how="referendum")
         return
     if not result["quorum_met"]:
-        why = _("Too few members voted (%(voters)s of %(eligible)s).") % result
+        why = _("Too few members voted: %(voters)s of %(eligible)s.") % result
     elif referendum.method == "yes_no":
         why = _("%(yes)s voted yes and %(no)s voted no.") % result
     else:
-        why = _("No option won.")
+        why = _("None of the choices won.")
     ticket.petition_until = None
     ticket.save(update_fields=["petition_until"])
     ticket_services.set_status(ticket, "rejected", why)

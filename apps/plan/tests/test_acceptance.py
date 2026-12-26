@@ -32,7 +32,8 @@ def test_hf16_a_plan_sets_only_plan_tier_defaults():
     from apps.plan.models import PlanVariant
 
     v = PlanVariant.objects.create(period=period, name="X", parameters={"plan.group_size": 20})
-    assert any("not a default that a yearly plan may set" in i for i in engine.check_variant(v)["issues"])
+    issues = engine.check_variant(v)["issues"]
+    assert any(i.startswith("A plan cannot change this rule: How many members write the plans") for i in issues)
 
 
 def test_one_plan_year_from_the_first_plan_to_the_second_plans_start():

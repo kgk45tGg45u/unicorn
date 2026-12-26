@@ -60,8 +60,7 @@ def ask_for_advice(ticket):
         for delegate in services.current_delegates(union):
             notify(
                 delegate.member,
-                _("Your union is asked to advise on %(number)s: %(title)s")
-                % {"number": ticket.number, "title": ticket.title},
+                _("Your union is asked for advice: %(title)s") % {"number": ticket.number, "title": ticket.title},
                 f"/tickets/{ticket.number}/",
             )
     return asked
@@ -80,7 +79,7 @@ def give_advice(ticket, member, union, body):
     """A delegate answers for the union. The comment is marked as advice, which is never binding."""
     request = AdviceRequest.objects.filter(ticket=ticket, union=union).first()
     if request is None or services.delegate_for(member, union) is None:
-        raise services.BodyError(_("Only the delegates of an asked union can write its advice."))
+        raise services.BodyError(_("Only those who speak for a workplace in this union can write its advice."))
     with transaction.atomic():
         comment = ticket_services.add_comment(ticket, member, body)
         AdviceComment.objects.create(request=request, comment=comment)
@@ -131,16 +130,18 @@ def template_problems(payload) -> list[str]:
 
     problems = []
     if not Item.objects.filter(pk=payload.get("item_id")).exists():
-        problems.append(_("Please name the item the template is for."))
+        problems.append(_("Please choose what it is for."))
     if not (payload.get("title") or "").strip():
-        problems.append(_("Please give the template a title."))
+        problems.append(_("Please write a title."))
     for row in payload.get("inputs", []):
         try:
             ok = Decimal(str(row["quantity"])) > 0 and Item.objects.filter(pk=row["item"]).exists()
         except (KeyError, ArithmeticError, ValueError):
             ok = False
         if not ok or row.get("source", "unicorn") not in ("unicorn", "own_free", "buy_outside"):
-            problems.append(_("Every input needs an item, a quantity above zero and a suggested source."))
+            problems.append(
+                _("Please write for each thing that is needed what it is, how much of it, and where it comes from.")
+            )
             break
     for row in payload.get("tools", []):
         try:
@@ -152,7 +153,12 @@ def template_problems(payload) -> list[str]:
         except (KeyError, ArithmeticError, ValueError):
             ok = False
         if not ok or row.get("source", "unicorn_owned") not in ("unicorn_owned", "own_free", "to_buy"):
-            problems.append(_("Every tool needs an item, the uses per output, its lifetime and a suggested source."))
+            problems.append(
+                _(
+                    "Please write for each tool what it is, how often it is used, how long it lasts, and where it "
+                    "comes from."
+                )
+            )
             break
     return problems
 
@@ -214,10 +220,10 @@ def _create_task_list(decision):
     tasks = p.get("tasks") or []
     text = p.get("brief") or decision.text or decision.title
     check = briefs._check(
-        _("Which union asked for this training?"),
+        _("Which union has decided this?"),
         decision.union.name,
-        [_("The planning group"), _("One single unit")],
-        _("the first sentence"),
+        [_("The members who write the plan"), _("One workplace alone")],
+        _("the first line on this page"),
     )
     ticket = ticket_services.create_ticket(
         "task_list",
@@ -226,7 +232,7 @@ def _create_task_list(decision):
         text,
         scope="union",
         scope_union=decision.union,
-        brief=_("%(union)s decided on this training: %(text)s") % {"union": decision.union.name, "text": text},
+        brief=_("The union “%(union)s” has decided this: %(text)s") % {"union": decision.union.name, "text": text},
         check=check,
         action_payload={"tasks": tasks, "union_decision": decision.pk},
     )

@@ -55,7 +55,7 @@ def test_an_advisers_vote_is_refused_and_advisers_are_limited():
     adviser = group.volunteer_adviser(outsider, g, "I know bread", on=date(2026, 9, 5))
     seat_member = g.seats.first().member
     d = group.propose_adviser(g, seat_member, adviser)
-    with pytest.raises(services.PlanError, match="Only members of the planning group"):
+    with pytest.raises(services.PlanError, match="Only the members who write the plans"):
         group.vote(d, outsider, True)
     for s in list(g.seats.all())[:5]:
         d = GroupDecision.objects.get(pk=d.pk)
@@ -75,7 +75,7 @@ def test_hours_above_the_weekly_cap_are_not_approved():
     assert cut == 0 and entry.status == "paid"
     entry2, cut2 = group.record_hours(member, g, 120)  # only 60 minutes remain
     assert cut2 == 60 and entry2.minutes == 60
-    with pytest.raises(services.PlanError, match="limit"):
+    with pytest.raises(services.PlanError, match="as many hours as are paid in a week"):
         group.record_hours(member, g, 10)
     assert HoursEntry.objects.filter(ref_type="planning_group").count() == 2
     outsider = make_member("o@x.org", "Outsider")

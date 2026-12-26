@@ -4,6 +4,9 @@ import random
 
 from django.utils.translation import gettext as _
 
+from apps.core.words import long_hm, money, on_day
+from apps.core.words import month as month_words
+
 from .services import create_ticket
 
 
@@ -16,6 +19,35 @@ def _check(question, right, others, hint):
     return {"question": question, "choices": choices, "correct": choices.index(right), "hint": hint}
 
 
+def with_powers(text, title, powers):
+    """The brief and the check question for "Find somebody who does something for all of us": what the member wrote,
+    and what this person may do. The deciders have to see both."""
+    limit = powers.get("spend_limit_eur") or 0
+    lines = [
+        text.strip(),
+        "",
+        _("This person may spend up to %(sum)s of the shared euros.") % {"sum": money(limit)}
+        if limit
+        else _("This person may not spend shared euros."),
+        _("They may sign contracts for all of us.") if powers.get("may_sign") else "",
+        _("They may speak for all of us.") if powers.get("may_represent") else "",
+    ]
+    others = [_("A rule has to be changed"), _("Somebody has to look at hours")]
+    check = _check(_("What has to be done?"), title.strip(), others, _("the first line on this page"))
+    return "\n".join(line for i, line in enumerate(lines) if line or i == 1), check
+
+
+def with_tasks(text, tasks):
+    """The brief and the check question for a list of tasks: what the member wrote, and the tasks themselves."""
+    rows = []
+    for t in tasks:
+        more = f": {t['description']}" if t.get("description") else ""
+        rows.append(f"- {t['title']} ({long_hm(t['minutes'])}){more}")
+    n = len(tasks)
+    check = _check(_("How many tasks are on the list?"), str(n), [str(n + 1), str(n + 2)], _("the list of the tasks"))
+    return "\n".join([text.strip(), "", _("The tasks:"), *rows]), check
+
+
 def _points(result):
     return [{"color": p.color, "text": p.text} for p in result.points]
 
@@ -25,23 +57,23 @@ def open_unit(unit, member, result):
 
     kinds = {k: str(label) for k, label in Unit.KINDS if k != "coordination"}
     lines = [
-        _("%(member)s wants to open the unit %(name)s.") % {"member": member.number, "name": unit.name},
-        _("It is a %(kind)s unit.") % {"kind": kinds.get(unit.kind, unit.kind)},
+        _("%(member)s wants to open a workplace: %(name)s.") % {"member": member.number, "name": unit.name},
+        _("What it does: %(kind)s.") % {"kind": kinds.get(unit.kind, unit.kind)},
         unit.description or "",
-        _("The plan check says:"),
+        _("Compared with the plan for the year:"),
         *[f"- {p.text}" for p in result.points],
-        _("Do you agree that it should open?"),
+        _("Shall it open?"),
     ]
     check = _check(
-        _("What kind of unit is %(name)s?") % {"name": unit.name},
+        _("What does the workplace %(name)s do?") % {"name": unit.name},
         kinds.get(unit.kind, unit.kind),
         [v for k, v in kinds.items() if k != unit.kind],
-        _("the kind of unit"),
+        _("what it does"),
     )
     return create_ticket(
         "open_unit",
         member,
-        _("Open the unit %(name)s") % {"name": unit.name},
+        _("Open a workplace: %(name)s") % {"name": unit.name},
         brief="\n".join(x for x in lines if x),
         check=check,
         action_payload={"unit_id": unit.pk, "units": [unit.pk]},
@@ -51,20 +83,21 @@ def open_unit(unit, member, result):
 
 def post_check_unit(unit, member, result):
     check = _check(
-        _("What is the name of the unit under review?"),
+        _("What is the name of the workplace?"),
         unit.name,
-        [_("A different unit"), _("No unit")],
+        [_("Another workplace"), _("No workplace")],
         _("the first sentence"),
     )
     lines = [
-        _("The unit %(name)s opened at once, with these points from the plan check:") % {"name": unit.name},
+        _("The workplace %(name)s has opened. This was noticed when it was compared with the plan for the year:")
+        % {"name": unit.name},
         *[f"- {p.text}" for p in result.points if p.color != "green"],
-        _("Should this unit keep working?"),
+        _("Shall it go on?"),
     ]
     return create_ticket(
         "post_check_unit",
         None,
-        _("Review of the unit %(name)s") % {"name": unit.name},
+        _("Look at the new workplace %(name)s") % {"name": unit.name},
         brief="\n".join(lines),
         check=check,
         action_payload={"unit_id": unit.pk, "units": [unit.pk]},
@@ -74,22 +107,22 @@ def post_check_unit(unit, member, result):
 
 def offer_red_check(offer, member, result):
     check = _check(
-        _("Which item is the offer for?"),
+        _("What is offered?"),
         offer.item.name,
-        [_("Another item"), _("Nothing")],
+        [_("Something else"), _("Nothing")],
         _("the first sentence"),
     )
     lines = [
-        _("%(member)s wants to publish an offer of %(item)s for the unit %(unit)s.")
+        _("%(member)s wants to offer this in the market: %(item)s. The workplace is %(unit)s.")
         % {"member": member.number, "item": offer.item.name, "unit": offer.unit.name},
-        _("The plan check says:"),
+        _("Compared with the plan for the year:"),
         *[f"- {p.text}" for p in result.points],
-        _("Should the offer be published?"),
+        _("Shall it be in the market?"),
     ]
     return create_ticket(
         "offer_red_check",
         member,
-        _("Publish the offer of %(item)s") % {"item": offer.item.name},
+        _("A new offer for the market: %(item)s") % {"item": offer.item.name},
         brief="\n".join(lines),
         check=check,
         action_payload={"offer_id": offer.pk, "units": [offer.unit_id]},
@@ -100,19 +133,20 @@ def offer_red_check(offer, member, result):
 def verify_licence(licence):
     kinds = {k: str(label) for k, label in licence.KINDS}
     check = _check(
-        _("Which licence is to be checked?"),
+        _("Which licence is it about?"),
         kinds.get(licence.kind, licence.kind),
         [v for k, v in kinds.items() if k != licence.kind],
         _("the first sentence"),
     )
     brief = _(
-        "Member %(number)s says they hold a %(kind)s licence. Open the document on this page and check that it shows "
-        "a valid licence of that kind and that it belongs to this member. Do not share what you see."
+        "%(number)s says that they have this licence: %(kind)s. Please open the paper on this page. Is it "
+        "this licence, is it still valid, and does it belong to this member? Please do not tell anybody what "
+        "you see."
     ) % {"number": licence.member.number, "kind": kinds.get(licence.kind, licence.kind)}
     return create_ticket(
         "verify_licence",
         licence.member,
-        _("Check a %(kind)s licence") % {"kind": kinds.get(licence.kind, licence.kind)},
+        _("Look at a licence: %(kind)s") % {"kind": kinds.get(licence.kind, licence.kind)},
         brief=brief,
         check=check,
         action_payload={"licence_id": licence.pk, "document_id": licence.document_id},
@@ -135,17 +169,18 @@ def duplicate_suspected(newer, older, kind):
         "email": _("email address"),
         "phone": _("phone number"),
         "iban": _("bank account"),
-        "name_birth": _("name and birth date"),
+        "name_birth": _("name and day of birth"),
     }
     check = _check(
-        _("What do the two accounts have in common?"),
+        _("What is the same in both accounts?"),
         str(kinds.get(kind, kind)),
         [str(v) for k, v in kinds.items() if k != kind],
         _("the first sentence"),
     )
     brief = _(
-        "The accounts %(a)s and %(b)s share the same %(kind)s. Decide: do both accounts belong to the same person? "
-        "Yes means one person with two accounts, and the newer account is suspended. No means two different people."
+        "The accounts %(a)s and %(b)s have the same %(kind)s. Do both belong to the same person? Yes means: "
+        "it is one person with two accounts, and the newer account is locked. No means: they are two "
+        "different people."
     ) % {"a": older.number, "b": newer.number, "kind": kinds.get(kind, kind)}
     return create_ticket(
         "duplicate_suspected",
@@ -159,30 +194,30 @@ def duplicate_suspected(newer, older, kind):
 
 def hours_review(offer, kind, month, value, extra=""):
     what = (
-        _("The hours paid to this unit differ from the hours its output should need.")
+        _("The hours that were paid do not fit what this workplace made.")
         if kind == "hours"
-        else _("The inputs this unit received are higher than its output needs.")
+        else _("This workplace got more materials than it needs for what it made.")
     )
     check = _check(
-        _("What is this review about?"),
-        _("Hours and output") if kind == "hours" else _("Inputs and output"),
-        [_("Hours and output"), _("Inputs and output"), _("Prices")],
+        _("What is it about?"),
+        _("The hours") if kind == "hours" else _("The materials"),
+        [_("The hours"), _("The materials"), _("The prices")],
         _("the first sentence"),
     )
     brief = "\n".join(
         [
-            _("Unit %(unit)s, offer of %(item)s, month %(month)s.")
-            % {"unit": offer.unit.name, "item": offer.item.name, "month": f"{month:%Y-%m}"},
+            _("The workplace %(unit)s makes this: %(item)s. It is about %(month)s.")
+            % {"unit": offer.unit.name, "item": offer.item.name, "month": month_words(month)},
             what,
-            _("The measured gap is %(value)s.") % {"value": value},
+            _("The difference is %(value)s.") % {"value": value},
             extra,
-            _("Do the numbers look plausible to you? Yes confirms them. No sends the matter to a panel."),
+            _("Can these numbers be right? Yes means: they stay as they are. No means: 12 members look at them again."),
         ]
     )
     return create_ticket(
         "hours_review",
         None,
-        _("Review the numbers of %(unit)s for %(month)s") % {"unit": offer.unit.name, "month": f"{month:%Y-%m}"},
+        _("Look at the numbers of %(unit)s for %(month)s") % {"unit": offer.unit.name, "month": month_words(month)},
         brief=brief,
         check=check,
         action_payload={"offer_id": offer.pk, "kind": kind, "month": f"{month:%Y-%m}", "units": [offer.unit_id]},
@@ -190,15 +225,20 @@ def hours_review(offer, kind, month, value, extra=""):
 
 
 def one_person_check(unit, member, month, minutes):
-    check = _check(_("Which unit is checked?"), unit.name, [_("Another unit"), _("No unit")], _("the first sentence"))
+    check = _check(
+        _("Which workplace is it about?"),
+        unit.name,
+        [_("Another workplace"), _("No workplace")],
+        _("the first sentence"),
+    )
     brief = _(
-        "The unit %(unit)s has one worker, %(member)s. In %(month)s the worker recorded %(hours)s hours. Look at the "
-        "unit's public page and its offers. Do the hours look plausible for what the unit made?"
-    ) % {"unit": unit.name, "member": member.number, "month": f"{month:%Y-%m}", "hours": f"{minutes / 60:.1f}"}
+        "One person works at %(unit)s: %(member)s. For %(month)s they wrote down %(hours)s. Please look at "
+        "the page of the workplace and at what it offers. Can these hours be right?"
+    ) % {"unit": unit.name, "member": member.number, "month": month_words(month), "hours": long_hm(minutes)}
     return create_ticket(
         "one_person_check",
         None,
-        _("Check the hours of %(unit)s") % {"unit": unit.name},
+        _("Look at the hours of %(unit)s") % {"unit": unit.name},
         brief=brief,
         check=check,
         action_payload={"unit_id": unit.pk, "month": f"{month:%Y-%m}", "units": [unit.pk], "members": [member.number]},
@@ -214,30 +254,31 @@ def hours_check(entry, why=""):
     from apps.rules.services import get_param
 
     unit, member = entry.unit, entry.member
-    time = f"{entry.minutes // 60}:{entry.minutes % 60:02d}"
+    time = long_hm(entry.minutes)
     check = _check(
-        _("How much time is to be checked?"),
+        _("How much time is it about?"),
         time,
-        [f"{entry.minutes // 60 + 1}:{entry.minutes % 60:02d}", f"{entry.minutes // 60 + 2}:{entry.minutes % 60:02d}"],
+        [long_hm(entry.minutes + 60), long_hm(entry.minutes + 120)],
         _("the first sentence"),
     )
     lines = [
-        _("%(member)s, who works alone in the %(kind)s unit %(unit)s, typed in %(time)s hours for %(date)s.")
+        _("%(member)s works alone at %(unit)s (%(kind)s) and wrote down %(time)s for %(date)s.")
         % {
             "member": member.number,
             "kind": unit.get_kind_display(),
             "unit": unit.name,
             "time": time,
-            "date": entry.date.isoformat(),
+            "date": on_day(entry.date),
         },
-        _("Activity: %(activity)s. Note: %(note)s")
+        _("What they did: %(activity)s. In their words: %(note)s")
         % {"activity": entry.get_activity_display(), "note": entry.note or "-"},
         why,
-        _("Over the weekly limit of Unicorn hours.") if entry.needs_extra_approval else "",
+        _("It is more than usual for one week.") if entry.needs_extra_approval else "",
         _(
-            "Nobody buys this work: everyone pays it through the flat tax. Look at the unit's page and its earlier "
-            "hours. Do these hours look real? Yes pays them when the other checker agrees. One no is final: the hours "
-            "are not paid. If you say no, please write why."
+            "Nobody buys this work: all of us pay for it together, through the tax. Please look at the page "
+            "of the workplace and its earlier hours. Can this be right? If both of you say yes, the hours "
+            "are paid. If one of you says no, they are not paid, and that is final. If you say no, please "
+            "write why."
         ),
     ]
     payload = {
@@ -252,7 +293,7 @@ def hours_check(entry, why=""):
     return create_ticket(
         "hours_check",
         None,
-        _("Check %(time)s hours typed in at %(unit)s") % {"time": time, "unit": unit.name},
+        _("Look at hours that were written down: %(time)s at %(unit)s") % {"time": time, "unit": unit.name},
         brief="\n".join(line for line in lines if line),
         check=check,
         action_payload=payload,
@@ -265,16 +306,18 @@ def audit_failure(run):
     if Ticket.objects.filter(type="audit_failure").exclude(status__in=["done", "rejected", "approved"]).exists():
         return None  # one open ticket is enough; the nightly check would otherwise open one every night
     n = len(run.findings)
-    check = _check(
-        _("How many findings did the audit report?"), str(n), [str(n + 1), str(n + 2)], _("the first sentence")
-    )
+    check = _check(_("How many problems were found?"), str(n), [str(n + 1), str(n + 2)], _("the first sentence"))
     brief = "\n".join(
-        [_("The nightly check of the books found %(n)s problem(s):") % {"n": n}, *[f"- {f}" for f in run.findings[:20]]]
+        [
+            _("The books are checked every night. This time something was wrong, %(n)s in all:") % {"n": n},
+            *[f"- {f}" for f in run.findings[:20]],
+            _("Please find out what happened. Yes means: it is clear. No means: 12 members look at it."),
+        ]
     )
     return create_ticket(
         "audit_failure",
         None,
-        _("The books failed an audit"),
+        _("Something is wrong in the books"),
         brief=brief,
         check=check,
         action_payload={"audit_run": run.pk},
@@ -284,12 +327,10 @@ def audit_failure(run):
 def dispute(author, reason_label, what, unit, ref):
     # The words of the market, all three: another word for the same thing would be a wrong answer that is right.
     reasons = [_("I did not get it"), _("It is broken or spoiled"), _("It did not take place as it should")]
-    check = _check(
-        _("What did the member report?"), str(reason_label), [str(r) for r in reasons], _("the first sentence")
-    )
+    check = _check(_("What is the problem?"), str(reason_label), [str(r) for r in reasons], _("the first sentence"))
     brief = _(
-        "A member reports a problem with %(what)s from %(unit)s: %(reason)s. "
-        "The UNIQ stay reserved until it is settled."
+        "A member has a problem with %(what)s from %(unit)s: %(reason)s. The UNIQ stay set aside until the "
+        "two have settled it. Yes means: the member is right. No means: the workplace is right."
     ) % {
         "what": what,
         "unit": unit.name,
@@ -298,7 +339,7 @@ def dispute(author, reason_label, what, unit, ref):
     return create_ticket(
         "flag",
         author,
-        _("Problem with an order from %(unit)s") % {"unit": unit.name},
+        _("A problem with an order from %(unit)s") % {"unit": unit.name},
         brief=brief,
         check=check,
         action_payload={"dispute": {"reason": str(reason_label), **ref}, "units": [unit.pk]},

@@ -27,7 +27,7 @@ def period():
 
 def test_the_street_price_light_stays_grey():
     light = lights.street_price(period())
-    assert light["color"] == "grey" and "Not measured yet" in light["text"]
+    assert light["color"] == "grey" and light["word"] == "not measured yet"
 
 
 def test_unspent_uniq_thresholds():
@@ -77,7 +77,7 @@ def test_idle_shifts_are_off_while_services_are_paid_when_performed():
 def test_the_lights_have_colour_words():
     a_small_month()
     for light in lights.compute_lights(period()).values():
-        assert light["word"] in ("green", "amber", "red", "not measured")
+        assert light["word"] in ("good", "look at it", "not good", "not measured yet")
 
 
 @freeze_time("2026-11-15 12:00:00")

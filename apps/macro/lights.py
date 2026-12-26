@@ -1,19 +1,23 @@
 """The warning lights (docs/03 section 10). Each light has a value, a colour and one plain sentence.
 
-Colours: green, amber, red, and grey (not measured). The words always say the colour too, for colour-blind members.
+Colours: green, amber, red, and grey (not measured). The page puts a word before each sentence ("good", "look at it",
+"not good"), so nobody has to see the colour (P15.T35).
 """
 
-from datetime import timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 
 from django.db.models import Sum
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
+from apps.core.words import about_months, plain
+from apps.core.words import month as month_of
 from apps.rules.services import get_param
+from apps.rules.words import amount
 
 GREEN, AMBER, RED, GREY = "green", "amber", "red", "grey"
-COLOUR_WORDS = {GREEN: _("green"), AMBER: _("amber"), RED: _("red"), GREY: _("not measured")}
+COLOUR_WORDS = {GREEN: _("good"), AMBER: _("look at it"), RED: _("not good"), GREY: _("not measured yet")}
 
 
 def _light(value, color, text):
@@ -52,15 +56,16 @@ def unspent_uniq(period):
     )
     average = spent / len(periods)
     if average <= 0:
-        return _light(None, GREY, _("Not measured yet: nothing was spent in the last months."))
+        return _light(None, GREY, _("UNIQ that nobody spends: we can say it when members have bought something."))
     months = (balance / average).quantize(Decimal("0.01"))
     amber = _p("alarms.unspent_uniq_amber_months")
     red = amber * _p("alarms.unspent_uniq_red_multiple")
     color = RED if months > red else AMBER if months > amber else GREEN
-    text = _("Unspent UNIQ equal %(months)s months of spending (%(color)s above %(amber)s).") % {
-        "months": months,
-        "color": COLOUR_WORDS[color],
-        "amber": amber,
+    text = _(
+        "With the UNIQ they have saved, members can go on buying for %(months)s. More than %(amber)s would be too much."
+    ) % {
+        "months": about_months(months),
+        "amber": amount("mo", amber),
     }
     return _light(months, color, text)
 
@@ -93,14 +98,13 @@ def shelves(period):
     waiting = WaitingListEntry.objects.filter(created_at__year=period.year, created_at__month=period.month).count()
     total = len(lines) + waiting
     if total == 0:
-        return _light(None, GREY, _("Not measured yet: nothing was due this month."))
+        return _light(None, GREY, _("Orders in time: we can say it when orders were due this month."))
     share = (Decimal(_served(lines)) / total).quantize(Decimal("0.0001"))
     color = RED if share < _p("alarms.shelves_red") else AMBER if share < _p("alarms.shelves_amber") else GREEN
     return _light(
         share,
         color,
-        _("Members got %(share)s%% of what they ordered in time (%(color)s).")
-        % {"share": (share * 100).quantize(Decimal("1")), "color": COLOUR_WORDS[color]},
+        _("%(share)s%% of what members ordered came in time.") % {"share": (share * 100).quantize(Decimal("1"))},
     )
 
 
@@ -121,14 +125,14 @@ def unsold(period):
         Decimal(0),
     )
     if made <= 0:
-        return _light(None, GREY, _("Not measured yet: no products were made ahead."))
+        return _light(None, GREY, _("Things that nobody buys: we can say it when something was made without an order."))
     share = (waste / made).quantize(Decimal("0.0001"))
     color = RED if share > _p("alarms.unsold_red") else AMBER if share > _p("alarms.unsold_amber") else GREEN
     return _light(
         share,
         color,
-        _("%(share)s%% of the products made ahead were written off (%(color)s).")
-        % {"share": (share * 100).quantize(Decimal("1")), "color": COLOUR_WORDS[color]},
+        _("%(share)s%% of what was made without an order was never sold.")
+        % {"share": (share * 100).quantize(Decimal("1"))},
     )
 
 
@@ -137,7 +141,7 @@ def euro_reserve(period):
 
     months = allocation.reserve_months()
     if months is None:
-        return _light(None, GREY, _("Not measured yet: the trade fund has paid nothing out so far."))
+        return _light(None, GREY, _("Shared euros: we can say how long they last when the first ones are spent."))
     color = (
         RED
         if months < _p("alarms.euro_reserve_red_months")
@@ -148,8 +152,7 @@ def euro_reserve(period):
     return _light(
         months,
         color,
-        _("The trade fund holds %(months)s months of outgoings (%(color)s).")
-        % {"months": months, "color": COLOUR_WORDS[color]},
+        _("The shared euros last for %(months)s.") % {"months": about_months(months)},
     )
 
 
@@ -157,25 +160,30 @@ def idle_shifts(period):
     from apps.market.models import ServiceSlot
 
     if get_param("economy.services.pay_rule") == "when_performed":
-        return _light(None, GREY, _("Not used: services are paid only when they are performed."))
+        return _light(
+            None,
+            GREY,
+            _("Shifts without customers: we do not look at this, because services are paid only when they were done."),
+        )
     slots = ServiceSlot.objects.filter(status="done", starts_at__year=period.year, starts_at__month=period.month)
     session = sum(((s.ends_at - s.starts_at).total_seconds() / 60 for s in slots), 0)
     if session <= 0:
-        return _light(None, GREY, _("Not measured yet: no sessions this month."))
+        return _light(None, GREY, _("Shifts without customers: there were no shifts this month."))
     share = (Decimal(sum(s.idle_minutes for s in slots)) / Decimal(session)).quantize(Decimal("0.0001"))
     color = RED if share > _p("alarms.idle_shifts_red") else AMBER if share > _p("alarms.idle_shifts_amber") else GREEN
     return _light(
         share,
         color,
-        _("%(share)s%% of paid shift time had no customers (%(color)s).")
-        % {"share": (share * 100).quantize(Decimal("1")), "color": COLOUR_WORDS[color]},
+        _("In %(share)s%% of the paid shift time nobody came.") % {"share": (share * 100).quantize(Decimal("1"))},
     )
 
 
 def street_price(period):
     if not get_param("alarms.street_price_enabled"):
-        return _light(None, GREY, _("Not measured yet: members have not decided what it is based on."))
-    return _light(None, GREY, _("The street price is switched on, but its basis is not decided."))
+        return _light(
+            None, GREY, _("What people outside would give for a UNIQ: members have not decided yet how to find out.")
+        )
+    return _light(None, GREY, _("What people outside would give for a UNIQ: nobody has decided yet how to find out."))
 
 
 def compute_lights(period) -> dict:
@@ -247,13 +255,13 @@ def credit_line_check(period, hours_paid):
     from apps.units.models import Unit
 
     top = [Unit.objects.get(pk=u).name for g, u in sorted(grown, reverse=True)[:5] if g > 0]
-    month = f"{period.year}-{period.month:02d}"
+    month = month_of(date(period.year, period.month, 1))
     ticket = ticket_services.create_ticket(
         "question",
         None,
         _("More hours were paid than planned in %(month)s") % {"month": month},
-        body=_("%(paid)s hours were paid. The plan expected %(planned)s. The units whose hours grew most: %(units)s.")
-        % {"paid": hours_paid, "planned": planned, "units": ", ".join(top) or "-"},
+        body=_("%(paid)s hours were paid. The plan counted on %(planned)s. The hours grew most here: %(units)s.")
+        % {"paid": plain(hours_paid), "planned": plain(planned), "units": ", ".join(top) or "-"},
         scope="all",
     )
     for member in current_members("auditor"):

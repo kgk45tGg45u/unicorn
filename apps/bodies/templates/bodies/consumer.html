@@ -1,38 +1,24 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n ui_tags %}
 {% block title %}{{ council.name }} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'bodies:index' %}">{% icon "back" %}{% translate "Groups that help others" %}</a>{% endblock %}
 {% block content %}
+<p class="text-muted mb-1">{% translate "Group of customers" %} · {{ council.topic }}</p>
 <h1>{{ council.name }}</h1>
-<p class="text-muted">{{ council.topic }}</p>
-{% if council.description %}<p>{{ council.description }}</p>{% endif %}
-{% if request.member %}
-<form method="post" action="{% url 'bodies:consumer_membership' council.pk %}">{% csrf_token %}
-  {% if is_member %}<button class="btn btn-sm btn-outline-secondary" name="do" value="leave">{% translate "Leave this council" %}</button>
-  {% else %}<button class="btn btn-sm btn-primary" name="do" value="join">{% translate "Join this council" %}</button>{% endif %}</form>
-{% endif %}
-
-<h2 class="h5 mt-3">{% translate "Members" %}</h2>
-<p>{% for m in members %}{{ m.display_name }}{% if not forloop.last %}, {% endif %}{% empty %}{% translate "Nobody yet." %}{% endfor %}</p>
-
-<h2 class="h5">{% translate "Guidelines" %}</h2>
-{% for g in published %}<details class="mb-2"><summary>{{ g.title }} <span class="text-muted small">{% blocktranslate with v=g.version %}version {{ v }}{% endblocktranslate %}</span></summary><div>{{ g.body_md|linebreaks }}</div></details>
-{% empty %}<p class="text-muted">{% translate "No guidelines yet." %}</p>{% endfor %}
-
-{% if open_votes %}<h3 class="h6">{% translate "Being voted on" %}</h3>
-<ul class="list-group mb-3">{% for row in open_votes %}<li class="list-group-item"><strong>{{ row.guideline.title }}</strong> <span class="text-muted">{% blocktranslate with n=row.votes d=row.guideline.closes_at|date:"Y-m-d" %}{{ n }} votes so far, open until {{ d }}{% endblocktranslate %}</span>
-  <div>{{ row.guideline.body_md|linebreaks }}</div>
-  {% if row.can_vote %}<form method="post" action="{% url 'bodies:guideline_vote' row.guideline.pk %}" class="d-flex gap-2">{% csrf_token %}
-    <button class="btn btn-sm btn-success" name="choice" value="yes">{% translate "Yes" %}</button>
-    <button class="btn btn-sm btn-outline-danger" name="choice" value="no">{% translate "No" %}</button>
-    <button class="btn btn-sm btn-outline-secondary" name="choice" value="abstain">{% translate "Abstain" %}</button></form>{% endif %}</li>{% endfor %}</ul>{% endif %}
-{% if is_member %}
-<details class="mb-3"><summary>{% translate "Propose a guideline" %}</summary>
-  <form method="post" action="{% url 'bodies:guideline_propose' council.pk %}" class="mt-2">{% csrf_token %}
-    <div class="mb-2"><label class="form-label" for="title">{% translate "Title" %}</label><input class="form-control" id="title" name="title" required></div>
-    <div class="mb-2"><label class="form-label" for="text">{% translate "Text" %}</label><textarea class="form-control" id="text" name="text" rows="4" required></textarea></div>
-    <button class="btn btn-primary">{% translate "Start the vote (7 days)" %}</button></form></details>
-{% endif %}
-
-<h2 class="h5">{% translate "Tickets by its members" %}</h2>
-<ul>{% for t in tickets %}<li><a href="{% url 'tickets:detail' t.number %}">{{ t.number }} {{ t.title }}</a></li>{% empty %}<li class="text-muted">{% translate "None." %}</li>{% endfor %}</ul>
+{% if council.description %}<p class="lead reading">{{ council.description }}</p>{% endif %}
+{% if request.member and not is_member %}<form method="post" action="{% url 'bodies:consumer_membership' council.pk %}" class="mb-3">{% csrf_token %}<button class="btn btn-primary btn-lg" name="do" value="join" type="submit">{% translate "Join this group" %}</button></form>{% endif %}
+{% if open_votes %}<h2>{% translate "What the group decides now" %}</h2>
+{% for row in open_votes %}<div class="card hours-card{% if row.can_vote %} is-running{% endif %}"><div class="card-body"><h3 class="h4">{% blocktranslate with title=row.guideline.title %}Shall we wish for this: {{ title }}?{% endblocktranslate %}</h3><div class="said">{{ row.guideline.body_md|linebreaks }}</div>
+  <p class="text-muted">{% blocktranslate count n=row.votes %}{{ n }} member has voted{% plural %}{{ n }} members have voted{% endblocktranslate %} · {% blocktranslate with when=row.guideline.closes_at|day %}until {{ when }}{% endblocktranslate %}</p>
+  {% if row.can_vote %}<form method="post" action="{% url 'bodies:guideline_vote' row.guideline.pk %}" class="other-answers">{% csrf_token %}<button class="btn btn-primary" name="choice" value="yes" type="submit">{% translate "Yes" %}</button><button class="btn btn-outline-secondary" name="choice" value="no" type="submit">{% translate "No" %}</button><button class="btn btn-outline-secondary" name="choice" value="abstain" type="submit">{% translate "I do not mind" %}</button></form>{% endif %}</div></div>{% endfor %}{% endif %}
+<h2>{% translate "What we wish for" %}</h2><p class="text-muted reading">{% translate "Workplaces can promise to do this. Then you see it beside what they offer." %}</p>
+{% for g in published %}<details class="more"><summary>{{ g.title }}</summary><div class="reading">{{ g.body_md|linebreaks }}</div></details>{% empty %}<p>{% translate "The group has not written a wish yet." %}</p>{% endfor %}
+{% if is_member %}<details class="more"><summary>{% translate "Write a wish" %}</summary><form method="post" action="{% url 'bodies:guideline_propose' council.pk %}">{% csrf_token %}
+  <div class="ask"><label class="form-label" for="title">{% translate "What do you wish for?" %}</label><div class="form-text">{% translate "For example: fresh and from near here" %}</div><input class="form-control" id="title" name="title" maxlength="120"></div>
+  <div class="ask"><label class="form-label" for="text">{% translate "What does that mean exactly?" %}</label><div class="form-text">{% translate "For example: everything comes from less than 100 km away." %}</div><textarea class="form-control" id="text" name="text" rows="4"></textarea></div>
+  <p class="reading">{% translate "The group votes on it for 7 days." %}</p><button class="btn btn-primary" type="submit">{% translate "Ask the group" %}</button></form></details>{% endif %}
+{% if tickets %}<h2>{% translate "What members of the group have written" %}</h2><ul class="rows narrow">{% for t in tickets %}<li><a class="row-link" href="{% url 'tickets:detail' t.number %}">{% icon "message" %}<span><b>{{ t.title }}</b><span class="line">{{ t.type_label }} · {{ t.get_status_display }}</span></span>{% icon "next" %}</a></li>{% endfor %}</ul>{% endif %}
+<h2>{% translate "Who is in this group" %}</h2>
+<p class="reading">{% for m in members %}{{ m.display_name }}{% if not forloop.last %}, {% endif %}{% empty %}{% translate "Nobody yet." %}{% endfor %}</p>
+{% if is_member %}<form method="post" action="{% url 'bodies:consumer_membership' council.pk %}">{% csrf_token %}<button class="btn btn-outline-secondary" name="do" value="leave" type="submit">{% translate "Leave this group" %}</button></form>{% endif %}
 {% endblock %}

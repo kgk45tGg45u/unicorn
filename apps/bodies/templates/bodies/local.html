@@ -1,42 +1,28 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n ui_tags %}
 {% block title %}{{ council.name }} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'bodies:index' %}">{% icon "back" %}{% translate "Groups that help others" %}</a>{% endblock %}
 {% block content %}
+<p class="text-muted mb-1">{% translate "Local group" %}</p>
 <h1>{{ council.name }}</h1>
-<p class="text-muted">{{ council.get_level_display }} · {{ council.country }} {{ council.postcode_prefix }} · {% blocktranslate with n=member_count %}{{ n }} members live here{% endblocktranslate %}</p>
-<p class="small text-muted">{% translate "Local matters are decided by random members who live in this area. Who belongs is worked out from each member's postcode, so moving house changes it at once." %}</p>
-
-<h2 class="h5">{% translate "The responsible" %}</h2>
-{% if responsible %}<p>{{ responsible.member.display_name }} <span class="text-muted">{% blocktranslate with d=responsible.starts_at|date:"Y-m-d" %}since {{ d }}{% endblocktranslate %}</span></p>
-{% else %}<p class="text-muted">{% translate "Nobody is the responsible yet. A member of the area can volunteer." %}</p>{% endif %}
-{% if belongs %}
-<form method="post" action="{% url 'bodies:local_volunteer' council.pk %}">{% csrf_token %}
-  {% if i_volunteer %}<button class="btn btn-sm btn-outline-secondary" name="do" value="withdraw">{% translate "Stop volunteering" %}</button>
-  {% else %}<button class="btn btn-sm btn-outline-primary" name="do" value="volunteer">{% translate "I volunteer to be the responsible in turn" %}</button>{% endif %}</form>
-{% endif %}
-<p class="small text-muted">{% blocktranslate with n=volunteers|length %}{{ n }} volunteers{% endblocktranslate %}</p>
-
-<h2 class="h5">{% translate "What the area needs" %}</h2>
-<ul>
-  {% for m in needs.misses %}<li>{% blocktranslate with text=m.text n=m.count %}Members searched for "{{ text }}" and found nothing ({{ n }} times){% endblocktranslate %}</li>{% endfor %}
-  {% for w in needs.wanted %}<li>{% blocktranslate with item=w.offer.item.name %}{{ item }} is wanted{% endblocktranslate %}</li>{% endfor %}
-  {% if not needs.misses and not needs.wanted %}<li class="text-muted">{% translate "Nothing yet." %}</li>{% endif %}
-</ul>
-
-<h2 class="h5">{% translate "Pickup points" %}</h2>
-<ul>{% for p in points %}<li>{{ p.name }} · {{ p.address_public }}, {{ p.postcode }}</li>{% empty %}<li class="text-muted">{% translate "None yet." %}</li>{% endfor %}</ul>
-
-<h2 class="h5">{% translate "Helpers for members without a device" %}</h2>
-<ul>{% for h in helpers %}<li>{{ h.display_name }}</li>{% empty %}<li class="text-muted">{% translate "None yet." %}</li>{% endfor %}</ul>
-
-<h2 class="h5">{% translate "Local matters" %}</h2>
-<ul>{% for t in tickets %}<li><a href="{% url 'tickets:detail' t.number %}">{{ t.number }} {{ t.title }}</a> <span class="text-muted">{{ t.get_status_display }}</span></li>{% empty %}<li class="text-muted">{% translate "No local tickets yet." %}</li>{% endfor %}</ul>
-{% if task_lists %}<h3 class="h6">{% translate "Local task lists" %}</h3><ul>{% for t in task_lists %}<li><a href="{% url 'tickets:detail' t.number %}">{{ t.title }}</a></li>{% endfor %}</ul>{% endif %}
-{% if belongs %}
-<details class="mb-3"><summary>{% translate "Propose something for the area" %}</summary>
-  <form method="post" action="{% url 'bodies:local_decide' council.pk %}" class="mt-2">{% csrf_token %}
-    <div class="mb-2"><label class="form-label" for="title">{% translate "Title" %}</label><input class="form-control" id="title" name="title" required></div>
-    <div class="mb-2"><label class="form-label" for="text">{% translate "What should happen, and why?" %}</label><textarea class="form-control" id="text" name="text" rows="4" required></textarea></div>
-    <button class="btn btn-primary">{% translate "Send to random members of the area" %}</button></form></details>
-{% endif %}
+<p class="lead reading">{% blocktranslate with prefix=council.postcode_prefix %}For all members whose postcode starts with {{ prefix }}.{% endblocktranslate %} {% blocktranslate count n=member_count %}{{ n }} member lives here.{% plural %}{{ n }} members live here.{% endblocktranslate %}</p>
+{% if belongs %}<p><b>{% translate "You live here, so you are part of this group." %}</b></p>
+<details class="more"><summary>{% translate "Suggest something for the area" %}</summary><form method="post" action="{% url 'bodies:local_decide' council.pk %}">{% csrf_token %}
+  <div class="ask"><label class="form-label" for="title">{% translate "What do you suggest?" %}</label><div class="form-text">{% translate "For example: a bench in front of the workshop" %}</div><input class="form-control" id="title" name="title" maxlength="160"></div>
+  <div class="ask"><label class="form-label" for="text">{% translate "What should happen, and why?" %}</label><textarea class="form-control" id="text" name="text" rows="4"></textarea></div>
+  <p class="reading">{% translate "Members who live here, chosen at random, decide about it." %}</p><button class="btn btn-primary" type="submit">{% translate "Send it" %}</button></form></details>{% endif %}
+<h2>{% translate "What people here talk about" %}</h2>
+<ul class="rows narrow">{% for t in tickets %}<li><a class="row-link" href="{% url 'tickets:detail' t.number %}">{% icon "message" %}<span><b>{{ t.title }}</b><span class="line">{{ t.get_status_display }}</span></span>{% icon "next" %}</a></li>{% empty %}<li>{% translate "Nothing yet." %}</li>{% endfor %}</ul>
+{% if task_lists %}<h2>{% translate "What there is to do" %}</h2><ul class="rows narrow">{% for t in task_lists %}<li><a class="row-link" href="{% url 'tickets:detail' t.number %}">{% icon "check" %}<span><b>{{ t.title }}</b></span>{% icon "next" %}</a></li>{% endfor %}</ul>{% endif %}
+<h2>{% translate "What people here are looking for" %}</h2>
+{% if needs.misses or needs.wanted %}<ul class="reading">{% for m in needs.misses %}<li>{% blocktranslate count n=m.count with text=m.text %}{{ text }}: {{ n }} person looked for it and found nothing{% plural %}{{ text }}: looked for {{ n }} times, and nothing was found{% endblocktranslate %}</li>{% endfor %}{% for w in needs.wanted %}<li>{% blocktranslate with item=w.offer.item.name %}{{ item }}: there is too little of it{% endblocktranslate %}</li>{% endfor %}</ul>
+<p><a class="btn btn-outline-primary" href="{% url 'catalogue:offer_work' %}">{% translate "I can offer something" %}</a></p>{% else %}<p>{% translate "Nothing is missing at the moment." %}</p>{% endif %}
+<h2>{% translate "Where you can pick up what you ordered" %}</h2>
+{% if points %}<ul class="reading">{% for p in points %}<li><b>{{ p.name }}</b>, {{ p.address_public }}, {{ p.postcode }}</li>{% endfor %}</ul>{% else %}<p>{% translate "There is no such place here yet." %}</p>{% endif %}
+<h2>{% translate "Who can help you with this website" %}</h2>
+{% if helpers %}<ul class="reading">{% for h in helpers %}<li>{{ h.display_name }}</li>{% endfor %}</ul>{% else %}<p>{% translate "Nobody here has offered this yet." %}</p>{% endif %}
+<h2>{% translate "The contact person" %}</h2>
+<p class="reading">{% if responsible %}<b>{{ responsible.member.display_name }}</b>, {% blocktranslate with when=responsible.starts_at|day %}since {{ when }}{% endblocktranslate %}.{% else %}{% translate "Nobody yet. Whoever lives here can offer to do it." %}{% endif %} {% blocktranslate count n=volunteers|length %}{{ n }} member does it in turn.{% plural %}{{ n }} members do it in turn.{% endblocktranslate %}</p>
+{% if belongs %}<form method="post" action="{% url 'bodies:local_volunteer' council.pk %}">{% csrf_token %}{% if i_volunteer %}<button class="btn btn-outline-secondary" name="do" value="withdraw" type="submit">{% translate "I do not want to do it any more" %}</button>{% else %}<button class="btn btn-outline-primary" name="do" value="volunteer" type="submit">{% translate "I can do it when it is my turn" %}</button>{% endif %}</form>{% endif %}
+<p class="text-muted reading mt-3">{% translate "Who belongs to this group follows from the postcode. If you move, it changes by itself." %}</p>
 {% endblock %}

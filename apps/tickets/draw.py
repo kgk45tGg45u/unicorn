@@ -9,6 +9,7 @@ from django.utils.translation import gettext as _
 from apps.core import audit
 from apps.core.hashing import sha256_hex
 from apps.core.notify import notify
+from apps.core.words import at_time
 from apps.members.models import Member, SiteState
 from apps.rules.services import get_param
 
@@ -152,12 +153,11 @@ def draw(
         seat.notified_at = timezone.now()
         seat.save(update_fields=["notified_at"])
         if "mediation" in (round, getattr(parent, "round", "")):  # nobody votes there: straight to the two sides
-            text, url = _("Can you help with a disagreement? %(title)s"), f"/tickets/{ticket.number}/mediation/"
+            text, url = _("Can you help two sides to agree? %(title)s"), f"/tickets/{ticket.number}/mediation/"
         else:
-            text = _("You were drawn to look at %(number)s: %(title)s. Please answer by %(when)s.")
+            text = _("You were chosen at random to look at “%(title)s”. Please answer until %(when)s.")
             url = f"/seat/{seat.pk}/"
-        words = {"number": ticket.number, "title": ticket.title, "when": deadline.strftime("%Y-%m-%d %H:%M")}
-        notify(m, text % words, url, email=True)
+        notify(m, text % {"title": ticket.title, "when": at_time(deadline)}, url, email=True)
     audit.record(
         "system",
         "ticket.draw",
@@ -168,7 +168,7 @@ def draw(
         eligible=len(members),
     )
     if len(chosen) < k and round != "replacement":
-        ticket.status_note = _("Only %(n)s members could be drawn.") % {"n": len(chosen)}
+        ticket.status_note = _("Only %(n)s members could be chosen.") % {"n": len(chosen)}
         ticket.save(update_fields=["status_note"])
     return confirmation
 
@@ -177,5 +177,5 @@ def reproduce(confirmation, member_numbers) -> list[str]:
     """Repeat a draw from the list of numbers an auditor was given. Returns the numbers drawn, in order."""
     numbers = sorted(member_numbers)
     if sha256_hex(",".join(numbers)) != confirmation.eligible_hash or len(numbers) != confirmation.eligible_count:
-        raise ValueError(_("This list is not the list the draw used."))
+        raise ValueError(_("This is not the list that was used."))
     return random.Random(int(confirmation.seed, 16)).sample(numbers, min(confirmation.size, len(numbers)))

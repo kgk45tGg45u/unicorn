@@ -12,6 +12,7 @@ from django.utils.translation import gettext as _
 
 from apps.core import audit
 from apps.core.notify import notify
+from apps.core.words import on_day
 
 from . import services as ticket_services
 from . import types
@@ -64,20 +65,29 @@ def approve(ticket, how=""):
             return ticket
         if action is None:
             # The part of the app that carries this out is not built yet; the approval stays on record.
-            ticket.action_result = {"pending": str(_("Nothing carries this out yet."))}
+            ticket.action_result = {"pending": str(_("Unicorn cannot do this by itself yet."))}
             ticket.save(update_fields=["action_result"])
             return ticket
         try:
             with transaction.atomic():
                 result = action.execute(ticket)
         except Exception as e:  # noqa: BLE001  any failure must leave the ticket in a readable state
-            message = str(e) if isinstance(e, ValueError) else _("Something went wrong while carrying this out.")
+            message = (
+                str(e)
+                if isinstance(e, ValueError)
+                else _(
+                    "The answer is yes, but something went wrong when it should be done. The people who run this "
+                    "site look at it."
+                )
+            )
             audit.record("system", "ticket.action_failed", ticket, action=ticket.action, error=repr(e)[:200])
             ticket.action_result = {"error": str(message)}
             ticket_services.set_status(ticket, "in_action", str(message))
             ticket.save(update_fields=["action_result"])
             _tell_operators(
-                ticket, _("%(number)s was approved but could not be carried out.") % {"number": ticket.number}
+                ticket,
+                _("%(number)s: the answer is yes, but it could not be done. Please look at it.")
+                % {"number": ticket.number},
             )
             return ticket
         ticket.action_result = result or {}
@@ -107,7 +117,11 @@ def reject(ticket):
 
 def _need(*keys):
     def validate(payload):
-        return [] if all(payload.get(k) for k in keys) else [_("This ticket does not say what it is about.")]
+        return (
+            []
+            if all(payload.get(k) for k in keys)
+            else [_("Something is missing here: nobody can see what this is about.")]
+        )
 
     return validate
 
@@ -171,7 +185,7 @@ def _hours_correct(ticket):
 
     p = ticket.action_payload
     entry = HoursEntry.objects.get(pk=p["entry_id"])
-    reason = _("Correction decided in %(number)s: %(title)s") % {"number": ticket.number, "title": ticket.title}
+    reason = _("Put right, as decided in %(number)s: %(title)s") % {"number": ticket.number, "title": ticket.title}
     entry = unit_services.correct_hours(entry, int(p["minutes"]), reason)
     return {"entry": entry.pk, "minutes": entry.minutes}
 
@@ -221,12 +235,14 @@ def _pause_unit(ticket):
     from . import confirm
 
     unit = _unit_of(ticket)
-    unit_services.pause_unit(unit, _("paused after a review (%(number)s)") % {"number": ticket.number})
+    unit_services.pause_unit(
+        unit, _("stopped for now, because members looked at it and said no (%(number)s)") % {"number": ticket.number}
+    )
     reasons = [r["reason"] for r in confirm.reasons(ticket)]
-    when = ticket.petition_until.strftime("%Y-%m-%d") if ticket.petition_until else ""
+    when = on_day(ticket.petition_until)
     text = _(
-        "The unit %(unit)s was paused after members reviewed it (%(number)s). "
-        "Anyone can start a petition for a vote of all members until %(when)s. Reasons given: %(reasons)s."
+        "%(unit)s has to stop for now: members looked at it and said no (%(number)s). "
+        "Until %(when)s anybody can start a petition, so that all members vote on it. Why they said no: %(reasons)s."
     ) % {"unit": unit.name, "number": ticket.number, "reasons": "; ".join(reasons) or "-", "when": when}
     for w in unit_services.workers(unit):
         notify(w.member, text, f"/tickets/{ticket.number}/", email=True)
@@ -251,9 +267,9 @@ def _change_parameter_problems(payload):
 
     p = Parameter.objects.filter(key=payload.get("key", "")).first()
     if p is None:
-        return [_("This default does not exist.")]
+        return [_("We do not know this rule.")]
     if not (payload.get("reason") or "").strip():
-        return [_("Please say why the default should change.")]
+        return [_("Please write why the rule should change.")]
     try:
         validate_value(
             key=p.key, type=p.type, value=payload.get("new_value"), min_value=p.min_value, max_value=p.max_value,
@@ -285,5 +301,10 @@ register("hours_correct", _hours_correct, _need("entry_id", "minutes"))
 register("suspend_member", _suspend_member, _need("newer"))
 register("pause_unit", _pause_unit, _need("unit_id"))
 register("change_parameter", _change_parameter, _change_parameter_problems)
-register("await_release", _await_release, finishes=False, note=_("Waiting for a new release of the code."))
+register(
+    "await_release",
+    _await_release,
+    finishes=False,
+    note=_("It comes with the next version of the program. Until then the old rule stays."),
+)
 register("none", _none)

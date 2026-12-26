@@ -86,8 +86,8 @@ def test_a_forced_inconsistency_is_detected_and_blocks_the_close():
     period.refresh_from_db()
     assert period.status == "closing"
     assert any(Decimal(v) != 0 for v in snap.identities.values())
-    ticket = Ticket.objects.get(type="audit_failure", title__contains=f"{year}-{month:02d}")
-    assert "do not add up" in ticket.title
+    ticket = Ticket.objects.get(type="audit_failure", action_payload__period=f"{year}-{month:02d}")
+    assert "Something is wrong in the books of" in ticket.title
     from apps.members.models import Member
 
     auditor = Member.objects.first()

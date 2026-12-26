@@ -29,8 +29,8 @@ def test_a_variant_over_the_euro_limit_has_an_issue(work):
     _fit(member, v)
     variants.set_budget_line(member, v, "tools", hours=10, eur=50000)  # 50,000 against 24,000 expected
     result = engine.check_variant(v)
-    assert any("expects only" in i for i in result["issues"])
-    with pytest.raises(services.PlanError, match="expects only"):
+    assert any("only 24000 euros will come in" in i for i in result["issues"])
+    with pytest.raises(services.PlanError, match="will come in"):
         variants.submit_variant(member, v)
 
 
@@ -39,7 +39,7 @@ def test_hours_over_the_planned_hours_are_an_issue(work):
     v = variants.create_variant(member, period, "Plan A")
     _fit(member, v)
     variants.set_budget_line(member, v, "social_security", hours=5000)
-    assert any("hours are planned" in i or "hours but only" in i for i in engine.check_variant(v)["issues"])
+    assert any("it counts on only 1200 hours" in i for i in engine.check_variant(v)["issues"])
 
 
 def test_a_parameter_outside_its_bounds_is_refused(work):
@@ -47,7 +47,7 @@ def test_a_parameter_outside_its_bounds_is_refused(work):
     v = variants.create_variant(member, period, "Plan A")
     with pytest.raises(services.PlanError):
         variants.set_parameter(member, v, "economy.outside_sales_cap_share", 5)
-    with pytest.raises(services.PlanError, match="plan tier"):
+    with pytest.raises(services.PlanError, match="rules that belong to it"):
         variants.set_parameter(member, v, "plan.group_size", 10)
     variants.set_parameter(member, v, "economy.outside_sales_cap_share", 0.4)
     assert v.parameters["economy.outside_sales_cap_share"] == 0.4
@@ -80,12 +80,12 @@ def test_fewer_than_two_variants_cannot_be_submitted(work):
 def test_only_the_group_edits_and_a_submitted_plan_is_frozen(work):
     period, g, member, members = work
     outsider = next(m for m in members if not g.seats.filter(member=m).exists())
-    with pytest.raises(services.PlanError, match="planning group"):
+    with pytest.raises(services.PlanError, match="Only the members who write the plans"):
         variants.create_variant(outsider, period, "Mine")
     v = variants.create_variant(member, period, "Plan A")
     _fit(member, v)
     variants.submit_variant(member, v)
-    with pytest.raises(services.PlanError, match="already submitted"):
+    with pytest.raises(services.PlanError, match="This plan is finished"):
         variants.set_budget_line(member, v, "tools", eur=1)
     assert make_member and Ticket
 

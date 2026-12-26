@@ -1,30 +1,38 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "The planning group" %} · Unicorn{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{{ group.title }} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'plan:home' %}">{% icon "back" %}{% translate "The plan for the year" %}</a>{% endblock %}
 {% block content %}
-<h1>{{ group }}</h1>
-{% if seat and seat.accepted is None %}
-<div class="alert alert-info"><p class="mb-2">{% translate "You were drawn for this group. Please accept or decline." %}</p>
-<form method="post" class="d-flex gap-2">{% csrf_token %}<button name="do" value="accept" class="btn btn-primary">{% translate "I accept" %}</button><button name="do" value="decline" class="btn btn-outline-secondary">{% translate "I decline" %}</button></form></div>
-{% endif %}
-<h2 class="h5">{% translate "Members" %}</h2>
-<ul>{% for s in seats %}<li>{{ s.member.number }} {% if s.accepted %}✓{% endif %}</li>{% endfor %}</ul>
-<p class="small text-muted">{% translate "The draw can be repeated by anyone: see the draw on the ticket." %}</p>
-<h2 class="h5">{% translate "Expert advisers" %}</h2>
-<ul>{% for a in advisers %}<li>{{ a.member.number }}{% if a.approved %} ✓{% endif %} — {{ a.statement }}
-  {% if is_seat and not a.approved %}<form method="post" class="d-inline">{% csrf_token %}<input type="hidden" name="adviser" value="{{ a.pk }}"><button name="do" value="approve_adviser" class="btn btn-sm btn-outline-primary">{% translate "Propose to approve" %}</button></form>{% endif %}</li>{% empty %}<li class="text-muted">{% translate "None yet." %}</li>{% endfor %}</ul>
-{% if not is_seat %}<form method="post" class="mw-32 mb-3">{% csrf_token %}<input type="hidden" name="do" value="volunteer"><label class="form-label" for="st">{% translate "Offer to advise the group" %}</label><textarea class="form-control mb-2" id="st" name="statement" rows="2"></textarea><button class="btn btn-outline-primary">{% translate "Offer" %}</button></form>{% endif %}
-<h2 class="h5">{% translate "Decisions" %}</h2>
-<ul>{% for d in decisions %}<li>{{ d.subject }} — {{ d.status }}
-  {% if is_seat and d.status == "open" %}<form method="post" class="d-inline">{% csrf_token %}<input type="hidden" name="do" value="vote"><input type="hidden" name="decision" value="{{ d.pk }}"><button name="answer" value="yes" class="btn btn-sm btn-success">{% translate "Yes" %}</button> <button name="answer" value="no" class="btn btn-sm btn-outline-danger">{% translate "No" %}</button></form>{% endif %}</li>{% empty %}<li class="text-muted">{% translate "No decisions yet." %}</li>{% endfor %}</ul>
-<h2 class="h5">{% translate "The whole plans" %}</h2>
-<ul>{% for v in variants %}<li><a href="{% url 'plan:variant' v.pk %}">{{ v.name }}</a>{% if v.submitted %} ({% translate "submitted" %}){% endif %}</li>{% endfor %}</ul>
-{% if is_seat %}<form method="post" class="d-flex gap-2 mb-3">{% csrf_token %}<input type="hidden" name="do" value="new_variant"><input class="mw-16 form-control" name="name" placeholder="{% translate 'Name of a new plan' %}"><button class="btn btn-outline-primary">{% translate "Start a plan from the default" %}</button></form>
-<h2 class="h5">{% translate "Proposals" %}</h2>
-<ul>{% for p in proposals %}<li>{{ p.ticket.title }} — {{ p.get_status_display }}
-  <form method="post" class="d-inline-flex gap-1">{% csrf_token %}<input type="hidden" name="proposal" value="{{ p.pk }}">
-  <select class="form-select form-select-sm" name="variant">{% for v in variants %}<option value="{{ v.pk }}">{{ v.name }}</option>{% endfor %}</select><button name="do" value="include" class="btn btn-sm btn-outline-primary">{% translate "Include" %}</button>
-  <input class="form-control form-control-sm" name="reason" placeholder="{% translate 'Reason, if left out' %}"><button name="do" value="leave_out" class="btn btn-sm btn-outline-secondary">{% translate "Leave out" %}</button></form></li>{% endfor %}</ul>
-<h2 class="h5">{% translate "Record planning hours" %}</h2>
-<form method="post" class="d-flex gap-2">{% csrf_token %}<input type="hidden" name="do" value="hours"><input class="mw-8 form-control" name="minutes" placeholder="{% translate 'Minutes' %}"><input class="form-control" name="note" placeholder="{% translate 'Note' %}"><button class="btn btn-outline-primary">{% translate "Record" %}</button></form>{% endif %}
+<h1>{{ group.title }}</h1>
+<p class="lead reading">{% translate "These members were chosen at random. They look at all suggestions and write two or three plans. Then all members choose one." %}</p>
+{% if seat and seat.accepted is None %}<div class="card hours-card is-running"><div class="card-body"><h2 class="h4">{% translate "You were chosen. Do you take part?" %}</h2>
+  <p>{% blocktranslate with when=ready_by|day %}You work on the plans with the others until {{ when }}. Up to {{ hours_most }} hours a week are paid. You do not need to know anything about it before.{% endblocktranslate %}{% if group.accept_until %} {% blocktranslate with when=group.accept_until|day %}Please answer until {{ when }}.{% endblocktranslate %}{% endif %}</p>
+  <form method="post" class="other-answers">{% csrf_token %}<button name="do" value="accept" class="btn btn-primary" type="submit">{% translate "Yes, I take part" %}</button><button name="do" value="decline" class="btn btn-outline-secondary" type="submit">{% translate "No, not this time" %}</button></form></div></div>{% endif %}
+{% if to_decide or is_seat %}<h2>{% translate "What we decide" %}</h2>
+{% for d, mine in to_decide %}<div class="card hours-card{% if is_seat and not mine %} is-running{% endif %}"><div class="card-body"><h3 class="h5">{{ d.title }}</h3><p>{% blocktranslate with y=d.answers.yes n=d.answers.no %}{{ y }} say yes, {{ n }} say no. More than half of the group has to say yes.{% endblocktranslate %}{% if mine == "yes" %} {% translate "You said yes." %}{% elif mine %} {% translate "You said no." %}{% endif %}</p>
+  {% if is_seat %}<form method="post" class="other-answers">{% csrf_token %}<input type="hidden" name="do" value="vote"><input type="hidden" name="decision" value="{{ d.pk }}"><button name="answer" value="yes" class="btn btn-primary" type="submit">{% translate "Yes" %}</button><button name="answer" value="no" class="btn btn-outline-secondary" type="submit">{% translate "No" %}</button></form>{% endif %}</div></div>
+{% empty %}<p>{% translate "Nothing to decide at the moment." %}</p>{% endfor %}{% endif %}
+{% if is_seat and proposals %}<h2>{% translate "What members suggest" %}</h2>
+<ul class="rows narrow mb-3">{% for p in proposals %}<li class="need"><span><b><a href="{% url 'tickets:detail' p.ticket.number %}">{{ p.ticket.title }}</a></b><span class="line">{{ p.get_kind_display }} · {{ p.get_status_display }}{% if p.left_out_reason %}: {{ p.left_out_reason }}{% endif %}</span></span>
+  <details class="more"><summary>{% translate "Decide about it" %}</summary>
+  {% if open_variants %}<form method="post">{% csrf_token %}<input type="hidden" name="proposal" value="{{ p.pk }}"><div class="ask"><label class="form-label" for="into-{{ p.pk }}">{% translate "Take it into which plan?" %}</label><select class="form-select middle" id="into-{{ p.pk }}" name="variant">{% for v in open_variants %}<option value="{{ v.pk }}">{{ v.name }}</option>{% endfor %}</select></div><button name="do" value="include" class="btn btn-primary mb-3" type="submit">{% translate "Ask the others" %}</button></form>{% else %}<p>{% translate "First start a plan. Then you can take suggestions into it." %}</p>{% endif %}
+  <form method="post">{% csrf_token %}<input type="hidden" name="proposal" value="{{ p.pk }}"><div class="ask"><label class="form-label" for="why-{{ p.pk }}">{% translate "Or take it into no plan. Why?" %}</label><input class="form-control" id="why-{{ p.pk }}" name="reason"></div><button name="do" value="leave_out" class="btn btn-outline-secondary" type="submit">{% translate "Leave it out" %}</button></form></details></li>{% endfor %}</ul>{% endif %}
+<h2>{% translate "The plans" %}</h2>
+<ul class="rows narrow mb-3">{% for v in variants %}<li><a class="row-link" href="{% url 'plan:variant' v.pk %}">{% icon "book" %}<span><b>{{ v.name }}</b><span class="line">{% if v.submitted %}{% translate "finished" %}{% elif v.is_default %}{% translate "to start from" %}{% else %}{% translate "is being written" %}{% endif %}</span></span>{% icon "next" %}</a></li>{% endfor %}</ul>
+{% if is_seat %}<p class="reading">{% blocktranslate with a=plans_wanted.a b=plans_wanted.b when=ready_by|day %}There have to be {{ a }} or {{ b }} finished plans until {{ when }}.{% endblocktranslate %}</p>
+<form method="post" class="ask">{% csrf_token %}<input type="hidden" name="do" value="new_variant"><label class="form-label" for="new-plan">{% translate "Start a new plan. What is its name?" %}</label><div class="form-text">{% translate "It starts with everything as it is now. For example: More time for repairs" %}</div><div class="with-unit"><input class="form-control middle" id="new-plan" name="name" maxlength="60"><button class="btn btn-outline-primary" type="submit">{% translate "Start it" %}</button></div></form>
+<h2>{% translate "My hours for the plan" %}</h2>
+<p class="reading">{% blocktranslate with done=hours_done|long_hm %}This week you have entered {{ done }}. Up to {{ hours_most }} hours a week are paid.{% endblocktranslate %}</p>
+<form method="post">{% csrf_token %}<input type="hidden" name="do" value="hours"><fieldset class="ask"><legend class="form-label">{% translate "How long did you work on it?" %}</legend>{% how_long "plan" %}</fieldset>
+  <div class="ask"><label class="form-label" for="note">{% translate "What did you do?" %} <span class="optional">{% translate "(you can leave this empty)" %}</span></label><input class="form-control" id="note" name="note"></div><button class="btn btn-primary" type="submit">{% translate "Enter my hours" %}</button></form>{% endif %}
+<h2>{% translate "Who takes part" %}</h2>
+<ul class="reading">{% for s in seats %}<li>{{ s.member.display_name }}{% if s.accepted is None %} ({% translate "has not answered yet" %}){% endif %}</li>{% endfor %}</ul>
+{% if advisers or can_advise or is_seat %}<h2>{% translate "Members who give advice" %}</h2>
+<p class="text-muted reading">{% translate "They know a lot about a kind of work. They answer questions, but they do not decide." %}</p>
+<ul class="rows narrow">{% for a in advisers %}<li class="need"><span><b>{{ a.member.display_name }}</b><span class="line">{{ a.statement }}{% if a.approved %} · {% translate "gives advice" %}{% else %} · {% translate "not decided yet" %}{% endif %}</span></span>
+  {% if is_seat and not a.approved %}<form method="post">{% csrf_token %}<input type="hidden" name="adviser" value="{{ a.pk }}"><button name="do" value="approve_adviser" class="btn btn-outline-primary" type="submit">{% translate "Ask the others about it" %}</button></form>{% endif %}</li>{% empty %}<li>{% translate "Nobody yet." %}</li>{% endfor %}</ul>{% endif %}
+{% if can_advise %}<form method="post" class="mt-3">{% csrf_token %}<input type="hidden" name="do" value="volunteer"><div class="ask"><label class="form-label" for="st">{% translate "Do you want to give advice? What do you know a lot about?" %}</label><div class="form-text">{% translate "For example: I have worked as a baker for ten years." %}</div><textarea class="form-control" id="st" name="statement" rows="2"></textarea></div><button class="btn btn-outline-primary" type="submit">{% translate "Offer my advice" %}</button></form>{% endif %}
+<details class="more"><summary>{% translate "Show more: what was decided, and how these members were chosen" %}</summary>
+<ul class="reading">{% for d, mine in decided %}<li>{{ d.title }}: {% if d.status == "approved" %}{% translate "yes" %}{% else %}{% translate "no" %}{% endif %}</li>{% empty %}<li>{% translate "Nothing was decided yet." %}</li>{% endfor %}</ul>
+<p class="reading">{% translate "The computer chose them at random. Everybody can check that:" %} <a href="{% url 'tickets:detail' group.ticket.number %}">{% translate "see the topic of this group" %}</a>. {% translate "The group can also talk there." %}</p></details>
 {% endblock %}

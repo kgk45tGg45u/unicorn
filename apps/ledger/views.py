@@ -1,4 +1,5 @@
 import csv
+from datetime import date
 from zoneinfo import ZoneInfo
 
 from django.contrib.auth.decorators import login_required
@@ -9,6 +10,8 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
 from apps.core.decorators import sensitive_action
+from apps.core.words import month
+from apps.rules.words import amount
 
 from . import services
 from .models import Account, Entry
@@ -109,10 +112,30 @@ def _period_totals(period):
         "spent": total("purchase", "fund1") + total("rent", "fund1"),
         "tax_rate": period.tax_rate,
         "status": period.status,
+        "month": _month_name(period),
+        "tax_percent": amount("%", period.tax_rate),
+    }
+
+
+def _month_name(period) -> str:
+    return month(date(period.year, period.month, 1))
+
+
+def _in_words(snapshot):
+    """One closed month with its shares in percent, for the exact table."""
+    return {
+        "s": snapshot,
+        "month": _month_name(snapshot.period),
+        "tax": amount("%", snapshot.tax_rate_used),
+        "next_tax": amount("%", snapshot.tax_rate_next) if snapshot.tax_rate_next is not None else "–",
     }
 
 
 def open_books(request):
+    from apps.core import restore
+    from apps.macro import tax
+    from apps.macro.models import MacroSnapshot
+
     from .models import AuditRun, DailyFingerprint, Period
 
     current = services.current_period()
@@ -126,11 +149,10 @@ def open_books(request):
             "closed": [_period_totals(p) for p in Period.objects.filter(status=Period.CLOSED)[:24]],
             "fingerprints": DailyFingerprint.objects.all()[:30],
             "audit": AuditRun.objects.first(),
-            "restore": __import__("apps.core.restore", fromlist=["last_ok"]).last_ok(),
-            "snapshots": __import__(
-                "apps.macro.models", fromlist=["MacroSnapshot"]
-            ).MacroSnapshot.objects.select_related("period")[:24],
-            "tax_explanation": __import__("apps.macro.tax", fromlist=["EXPLANATION"]).EXPLANATION,
+            "restore": restore.last_ok(),
+            "snapshots": [_in_words(s) for s in MacroSnapshot.objects.select_related("period")[:24]],
+            "tax_explanation": tax.EXPLANATION,
+            "tax_formula": tax.FORMULA,
         },
     )
 

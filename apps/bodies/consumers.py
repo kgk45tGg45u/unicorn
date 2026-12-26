@@ -38,12 +38,14 @@ def is_member(member, council) -> bool:
 
 def create_council(member, name, topic, description=""):
     if not member_services.is_verified(member):  # HF-13
-        raise services.BodyError(_("Only verified members can form a consumers' council."))
+        raise services.BodyError(
+            _("Only members can start a group of customers. You can do it as soon as you are one.")
+        )
     name, topic = (name or "").strip(), (topic or "").strip()
     if not name or not topic:
-        raise services.BodyError(_("Please give the council a name and a topic."))
+        raise services.BodyError(_("Please write the name of the group and what it is about."))
     if ConsumerCouncil.objects.filter(name__iexact=name).exists():
-        raise services.BodyError(_("There is already a consumers' council with this name."))
+        raise services.BodyError(_("There is a group with this name already."))
     with transaction.atomic():
         council = ConsumerCouncil.objects.create(name=name, topic=topic, description=description, created_by=member)
         ConsumerMembership.objects.create(council=council, member=member, joined_at=timezone.now())
@@ -53,9 +55,9 @@ def create_council(member, name, topic, description=""):
 
 def join(member, council):
     if not member_services.is_verified(member):  # HF-13
-        raise services.BodyError(_("Only verified members can join a consumers' council."))
+        raise services.BodyError(_("Only members can join a group. You can do it as soon as you are one."))
     if council.status != "active":
-        raise services.BodyError(_("This council is closed."))
+        raise services.BodyError(_("This group has ended."))
     with transaction.atomic():
         row, created = ConsumerMembership.objects.get_or_create(
             council=council, member=member, left_at=None, defaults={"joined_at": timezone.now()}
@@ -77,9 +79,9 @@ def leave(member, council):
 
 def propose_guideline(member, council, title, body):
     if not is_member(member, council):
-        raise services.BodyError(_("Only members of the council can propose a guideline."))
+        raise services.BodyError(_("Only members of the group can write a wish."))
     if not (title or "").strip() or not (body or "").strip():
-        raise services.BodyError(_("A guideline needs a title and a text."))
+        raise services.BodyError(_("Please write the wish in a few words, and what it means."))
     now = timezone.now()
     with transaction.atomic():
         guideline = Guideline.objects.create(
@@ -96,15 +98,15 @@ def propose_guideline(member, council, title, body):
 
 def vote(guideline, member, choice):
     if choice not in ("yes", "no", "abstain"):
-        raise services.BodyError(_("Please answer yes, no or abstain."))
+        raise services.BodyError(_("Please choose yes, no or “I do not mind”."))
     with transaction.atomic():
         guideline = Guideline.objects.select_for_update().get(pk=guideline.pk)
         if guideline.status != "voting" or timezone.now() >= guideline.closes_at:
-            raise services.BodyError(_("This vote is closed."))
+            raise services.BodyError(_("This vote is over."))
         if not is_member(member, guideline.council):
-            raise services.BodyError(_("Only members of the council can vote."))
+            raise services.BodyError(_("Only members of the group can vote."))
         if GuidelineVote.objects.filter(guideline=guideline, member=member).exists():
-            raise services.BodyError(_("You have already voted."))
+            raise services.BodyError(_("You have voted already."))
         GuidelineVote.objects.create(guideline=guideline, member=member, vote=choice)
         audit.record(member.number, "consumers.guideline_voted", guideline)
         everyone = {m.pk for m in members(guideline.council)}
@@ -157,18 +159,16 @@ def declare(member, offer, guideline):
     """A unit says it follows a guideline: its council decides, a one-person unit's member decides at once."""
     unit = offer.unit
     if guideline.status != "published" or guideline.council.status != "active":
-        raise services.BodyError(_("This guideline is not published."))
+        raise services.BodyError(_("The group has not decided on this wish yet."))
     if not member_services.is_verified(member) or not unit_services.can_decide_joins(member, unit):
-        raise services.BodyError(
-            _("Only the unit's council, or the single worker of a one-person unit, can declare this.")
-        )
+        raise services.BodyError(_("Only the people who work at this workplace can promise this."))
     if GuidelineDeclaration.objects.filter(offer=offer, guideline=guideline, withdrawn_at__isnull=True).exists():
-        raise services.BodyError(_("This offer already says it follows this guideline."))
+        raise services.BodyError(_("You have promised this already."))
     return unit_services.open_decision(
         member,
         unit,
-        _("We follow the guideline %(title)s") % {"title": guideline.title},
-        _("The unit says on its offer %(item)s that it follows the guideline %(title)s of %(council)s.")
+        _("Shall we promise this: %(title)s?") % {"title": guideline.title},
+        _("The page of %(item)s will then say that we do what “%(council)s” wishes for: %(title)s.")
         % {"item": offer.item.name, "title": guideline.title, "council": guideline.council.name},
         kind="guideline",
         payload={"guideline": guideline.pk, "offer": offer.pk},
@@ -192,7 +192,7 @@ def _declare_action(decision):
 
 def withdraw_declaration(member, declaration):
     if not unit_services.can_edit_unit(member, declaration.offer.unit):
-        raise services.BodyError(_("Only the unit's responsible or council can take this down."))
+        raise services.BodyError(_("Only the people who work at this workplace can take this away."))
     declaration.withdrawn_at = timezone.now()
     declaration.save(update_fields=["withdrawn_at"])
     audit.record(member.number, "consumers.declaration_withdrawn", declaration.offer)

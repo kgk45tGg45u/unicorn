@@ -6,6 +6,8 @@ from django.core.exceptions import ValidationError
 from django.db.models import Sum
 from django.utils.translation import gettext as _
 
+from apps.core.words import euros
+from apps.rules import words
 from apps.rules.models import Parameter
 from apps.rules.services import get_param, validate_value
 
@@ -46,14 +48,14 @@ def _bound_issues(variant):
     for key, value in sorted(variant.parameters.items()):
         p = known.get(key)
         if p is None or p.tier != "plan":
-            issues.append(_("%(key)s is not a default that a yearly plan may set.") % {"key": key})
+            issues.append(_("A plan cannot change this rule: %(name)s.") % {"name": words.name(key)})
             continue
         try:
             validate_value(
                 key=key, type=p.type, value=value, min_value=p.min_value, max_value=p.max_value, choices=p.choices
             )
         except ValidationError as e:
-            issues.append(_("%(key)s: %(why)s") % {"key": key, "why": " ".join(e.messages)})
+            issues.extend(e.messages)
     return issues
 
 
@@ -66,13 +68,16 @@ def check_variant(variant) -> dict:
     invest_hours = variant.investments.aggregate(t=Sum("hours"))["t"] or D(0)
     if budget_hours + invest_hours > planned and (budget_hours + invest_hours) > 0:
         issues.append(
-            _("The plan uses %(used)s hours but only %(planned)s hours are planned.")
+            _("The plan needs %(used)s hours of work, but it counts on only %(planned)s hours.")
             % {"used": (budget_hours + invest_hours).quantize(D("1")), "planned": planned.quantize(D("1"))}
         )
     trend = expected_hours_per_month()
     if trend is not None and months and planned > trend * months * D("1.5"):
         issues.append(
-            _("The plan expects %(planned)s hours, far above what members offer now (about %(trend)s a year).")
+            _(
+                "The plan counts on %(planned)s hours of work. That is far more than members do now (about "
+                "%(trend)s hours in the same time)."
+            )
             % {"planned": planned.quantize(D("1")), "trend": (trend * months).quantize(D("1"))}
         )
     euros_out = (variant.budget_lines.aggregate(t=Sum("eur"))["t"] or D(0)) + (
@@ -82,19 +87,21 @@ def check_variant(variant) -> dict:
     inflow = defaults.trailing_euro_inflow()
     if euros_out > euros_in:
         issues.append(
-            _("The plan spends %(out)s euros but expects only %(in_)s euros to come in.")
-            % {"out": euros_out.quantize(D("1")), "in_": euros_in.quantize(D("1"))}
+            _("The plan spends %(out)s, but only %(in_)s will come in.")
+            % {"out": euros(euros_out.quantize(D("1"))), "in_": euros(euros_in.quantize(D("1")))}
         )
     if inflow > 0 and euros_in > inflow * 2:
         issues.append(
-            _("The plan expects %(in_)s euros, more than twice what came in during the last 12 months (%(past)s).")
-            % {"in_": euros_in.quantize(D("1")), "past": inflow.quantize(D("1"))}
+            _("The plan counts on %(in_)s. That is more than twice as much as in the last 12 months (%(past)s).")
+            % {"in_": euros(euros_in.quantize(D("1"))), "past": euros(inflow.quantize(D("1")))}
         )
     p = variant.parameters
     start = D(str(p.get("economy.social_share_start", get_param("economy.social_share_start"))))
     end = D(str(p.get("economy.social_share_end", get_param("economy.social_share_end"))))
     if start > end:
-        issues.append(_("The social share cannot shrink: its start is above its end."))
+        issues.append(
+            _("The part for free social services cannot become smaller: at the start it is higher than later.")
+        )
     tax = implied_flat_tax(variant)
     result = {
         "issues": [str(i) for i in issues],

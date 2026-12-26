@@ -1,18 +1,25 @@
+from datetime import timedelta
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from apps.core.decorators import sensitive_action
+from apps.core.fields import read_duration
 from apps.core.models import AuditEvent
 from apps.core.ratelimit import rate_limited
+from apps.core.words import plain
 from apps.members.assist import assist_allowed
+from apps.rules.services import get_param
+from apps.units import services as unit_services
 
-from . import confirm, flags, mediation, routing, services, types
+from . import confirm, flags, mediation, routing, services, types, waiting
 from .forms import DisagreementForm, TicketForm
 from .models import Comment, Notification, Seat, Ticket
 
@@ -29,14 +36,14 @@ def _status_history(ticket):
 def ticket_list(request):
     member = request.member
     tab = request.GET.get("tab", "me")
-    tickets = Ticket.objects.select_related("author", "scope_unit")
-    seats = []
+    tickets = Ticket.objects.select_related("author", "scope_unit").annotate(answers=Count("comments", distinct=True))
+    here = []
     if tab == "me":
         from apps.units.models import UnitMembership
 
         units = UnitMembership.objects.filter(member=member, left_at__isnull=True).values_list("unit_id", flat=True)
         tickets = tickets.filter(Q(author=member) | Q(scope_unit_id__in=list(units))).distinct()
-        seats = services.my_open_seats(member)
+        here = [*waiting.seats(member), *waiting.disagreements(member)]
     elif tab == "search":
         q = request.GET.get("q", "").strip()
         tickets = (
@@ -56,7 +63,7 @@ def ticket_list(request):
         {
             "tab": tab,
             "page": page,
-            "seats": seats,
+            "waiting": here,
             "q": request.GET.get("q", ""),
             "kind": kind,
             "status": status,
@@ -85,7 +92,9 @@ def ticket_detail(request, number):
                     "comment": c,
                     "depth": depth,
                     "marks": len(c.marks.all()),
+                    "marked": any(m.member_id == request.member.pk for m in c.marks.all()),
                     "mine": mine,
+                    "can_change": mine and timezone.now() - c.created_at < timedelta(minutes=services.EDIT_MINUTES),
                     "hidden": hidden,
                     "reasons": flags.reasons_for("comment", c.pk) if hidden and mine else [],
                 }
@@ -101,6 +110,8 @@ def ticket_detail(request, number):
     ]
     flat = [r for r in flat if r["comment"].pk not in advice_by_comment]
     plan = ticket.plan_check or {}
+    result = ticket.action_result or {}
+    can_contest = flags.can_contest(ticket, request.member)
     return render(
         request,
         "tickets/detail.html",
@@ -114,7 +125,18 @@ def ticket_detail(request, number):
             "plan_color": plan.get("color", ""),
             "now": timezone.now(),
             "hidden": flags.is_hidden("ticket", ticket.pk) and ticket.author_id != request.member.pk,
-            "can_contest": flags.can_contest(ticket, request.member),
+            "can_contest": can_contest,
+            # an invited workplace answers here (P13.T02); with colleagues they vote, alone it is decided at once
+            "invited": ticket.type == "union_join"
+            and ticket.status == "draft"
+            and ticket.author_id == request.member.pk,
+            "with_colleagues": bool(ticket.scope_unit_id) and unit_services.has_council(ticket.scope_unit),
+            # why something of theirs was taken away, for the members it belongs to (Digital Services Act)
+            "why_removed": result.get("statement", "") if flags.is_owner(ticket, request.member) else "",
+            "my_seat": next((s for s in services.my_open_seats(request.member) if _is_open(s, ticket)), None),
+            "help_page": ticket.type == "mediation" and mediation._may_see(request.member, ticket),
+            "is_question": ticket.type == "question",
+            "how": confirm.how_it_is_decided(ticket),
             "petition": ticket.petitions.filter(status="open").first(),
             "can_petition": (
                 ticket.status == "rejected" and ticket.petition_until and ticket.petition_until > timezone.now()
@@ -133,9 +155,13 @@ def ticket_detail(request, number):
     )
 
 
+def _is_open(seat, ticket) -> bool:
+    return seat.confirmation.ticket_id == ticket.pk and seat.confirmation.root.round != "mediation"
+
+
 @login_required
 def new_ticket(request):
-    return render(request, "tickets/new.html", {"types": types.creatable_types()})
+    return render(request, "tickets/new.html", {"first": types.starts("say"), "more": types.starts("decide")})
 
 
 @assist_allowed("tickets")
@@ -145,12 +171,13 @@ def new_ticket_form(request, key):
     info = types.TYPES.get(key)
     if info is None or not info.creatable:
         return redirect("tickets:new")
-    form = TicketForm(request.POST or None, info=info)
-    if request.method == "POST" and form.is_valid():
+    form = TicketForm(request.POST or None, info=info, member=request.member, initial=_from_workplace(request, info))
+    if form.is_valid():
         d = form.cleaned_data
         unit = d.get("unit")
         payload = {"unit_id": unit.pk} if unit else {}
         payload.update(form.extra_payload())
+        brief, check = form.brief_and_check()
         try:
             ticket = services.create_ticket(
                 key,
@@ -159,15 +186,24 @@ def new_ticket_form(request, key):
                 d.get("body", ""),
                 scope="unit" if unit else "all",
                 scope_unit=unit,
-                brief=d.get("brief", ""),
-                check=form.check(),
+                brief=brief,
+                check=check,
                 action_payload=payload,
             )
         except services.TicketError as e:
-            messages.error(request, str(e))
+            form.add_error(None, str(e))
         else:
             return redirect("tickets:detail", number=ticket.number)
-    return render(request, "tickets/new_form.html", {"form": form, "info": info})
+    return render(request, "tickets/new_form.html", {"form": form, "info": info, "words": form.words})
+
+
+def _from_workplace(request, info) -> dict:
+    """The workplace somebody came from ("Close this workplace"), or the only one where they work."""
+    if not info.unit_scope:
+        return {}
+    mine = [m.unit for m in request.member.unit_memberships.filter(left_at__isnull=True).select_related("unit")]
+    chosen = [u for u in mine if u.slug == request.GET.get("unit")] or (mine if len(mine) == 1 else [])
+    return {"unit": chosen[0].pk} if chosen else {}
 
 
 @assist_allowed("comments")
@@ -246,15 +282,18 @@ def seat_page(request, pk):
             messages.error(request, str(e))
         else:
             if right:
-                messages.success(request, _("Right. Now you can answer yes or no."))
+                messages.success(request, _("That is right. Now please say yes or no."))
             else:
                 seat.refresh_from_db()
                 if seat.replaced or seat.vote:
-                    messages.warning(request, _("That was not right twice, so another member takes this seat."))
+                    messages.warning(
+                        request, _("That was not right. Somebody else looks at it now. Thank you for trying.")
+                    )
                 else:
-                    hint = ticket.check_hint or _("the brief")
+                    hint = ticket.check_hint or _("the text")
                     messages.error(
-                        request, _("That was not right. Read the part about %(hint)s and try again.") % {"hint": hint}
+                        request,
+                        _("That was not right. Please read this again: %(hint)s. Then try once more.") % {"hint": hint},
                     )
         return redirect("tickets:seat", pk=seat.pk)
     seat.refresh_from_db()
@@ -274,6 +313,8 @@ def seat_page(request, pk):
             "ticket": ticket,
             "applicants": applicants,
             "document": _licence_document(ticket),
+            "documents": _papers(ticket) if state in ("check", "vote") else [],
+            "minutes": confirm.review_minutes(seat),
             "state": state,
             "choices": [(i, ticket.check_choices[i]) for i in order],
             "min_reason": confirm.MIN_REASON,
@@ -288,7 +329,7 @@ def seat_vote(request, pk):
     seat = _my_seat(request, pk)
     vote, reason = request.POST.get("vote"), request.POST.get("reason", "")
     if vote == "none":  # "none of them" counts as a no (docs/05 section 5)
-        vote, reason = "no", _("None of the applicants is the right person.")
+        vote, reason = "no", _("None of these people is the right one.")
     try:
         confirm.cast(
             seat,
@@ -297,7 +338,7 @@ def seat_vote(request, pk):
             anonymous=bool(request.POST.get("anonymous")),
             ranking=[x for x in request.POST.getlist("rank") if x],
         )
-        messages.success(request, _("Thank you. Your answer was recorded."))
+        messages.success(request, _("Thank you for your answer!"))
     except confirm.SeatError as e:
         messages.error(request, str(e))
     return redirect("tickets:seat", pk=seat.pk)
@@ -309,7 +350,7 @@ def seat_conflict(request, pk):
     seat = _my_seat(request, pk)
     try:
         confirm.declare_conflict(seat)
-        messages.success(request, _("Thank you. Another member takes your seat."))
+        messages.success(request, _("Thank you for telling us. Somebody else does it."))
     except confirm.SeatError as e:
         messages.error(request, str(e))
     return redirect("tickets:list")
@@ -332,7 +373,7 @@ def flag_view(request):
             request.POST.get("reason", ""),
             request.POST.get("text", ""),
         )
-        messages.success(request, _("Thank you. Members will look at your report."))
+        messages.success(request, _("Thank you. Members look at it now."))
     except flags.FlagError as e:
         messages.error(request, str(e))
     target = request.POST.get("next", "")
@@ -350,7 +391,7 @@ def contest_view(request, number):
     except flags.FlagError as e:
         messages.error(request, str(e))
         return redirect("tickets:detail", number=number)
-    messages.success(request, _("A panel of 12 members will look at this again."))
+    messages.success(request, _("12 other members look at it again."))
     return redirect("tickets:detail", number=new.number)
 
 
@@ -363,7 +404,6 @@ def mediation_new(request):
     from apps.catalogue.models import Offer
     from apps.market import conversations
     from apps.members.models import Member
-    from apps.units.models import Unit
 
     p = request.POST if request.method == "POST" else request.GET
     offer = (
@@ -379,15 +419,17 @@ def mediation_new(request):
         d = form.cleaned_data
         other = (d.get("other") or "").strip()
         member = None if with_unit else Member.objects.filter(number=other.upper(), deleted=False).first()
-        unit = offer.unit if with_unit else (Unit.objects.filter(slug=other).first() if member is None else None)
+        unit = offer.unit if with_unit else (unit_services.called(other) if member is None else None)
         try:
             if member is None and unit is None:
-                raise mediation.MediationError(_("We could not find that member number or unit."))
+                raise mediation.MediationError(
+                    _("We do not know this member number or workplace. Please look at it again.")
+                )
             ticket = mediation.ask_for_help(
                 request.member, d["happened"], d.get("wish", ""), other_member=member, other_unit=unit, offer=offer
             )
         except (mediation.MediationError, services.TicketError) as e:
-            messages.error(request, str(e))
+            form.add_error("other" if "other" in form.fields else None, str(e))
         else:
             return redirect("tickets:mediation", number=ticket.number)
     talked = offer is not None and conversations.conversation_for(request.member, offer) is not None
@@ -445,12 +487,14 @@ def mediation_action(request, number, action):
         elif action == "none":
             mediation.no_agreement(ticket, member)
         elif action == "time":
-            mediation.record_time(ticket, member, int(post.get("minutes") or 0))
+            mediation.record_time(ticket, member, read_duration(post) or int(post.get("minutes") or 0))
         else:
             raise mediation.MediationError(_("This is not possible."))
         messages.success(request, _("Done."))
-    except (mediation.MediationError, ValueError) as e:
+    except mediation.MediationError as e:
         messages.error(request, str(e))
+    except (ValueError, ValidationError):
+        messages.error(request, _("Please write how long you worked, for example 1 hour 30 minutes."))
     return redirect("tickets:mediation", number=number)
 
 
@@ -459,6 +503,11 @@ def _licence_document(ticket):
     if ticket.type == "verify_licence":
         return ticket.action_payload.get("document_id")
     return None
+
+
+def _papers(ticket) -> list:
+    """The papers of a request for help with bills. Only its seats may open them, and only while they decide."""
+    return (ticket.action_payload or {}).get("document_ids") or [] if ticket.type == "benefit_claim" else []
 
 
 # --- Changing the hard frame (P07.T06) ---
@@ -483,14 +532,15 @@ def hard_frame_new(request):
                 d["code_change"],
                 d["authors"],
                 forecast,
-                check=form.check(),
+                check=form.own_check(),
                 brief=d.get("brief", ""),
             )
         except (services.TicketError, member_services.FileRejected) as e:
-            messages.error(request, str(e))
+            form.add_error(None, str(e))
         else:
             return redirect("tickets:detail", number=ticket.number)
-    return render(request, "tickets/hard_frame.html", {"form": form})
+    days, quorum = (get_param(f"governance.hard_frame_change.{k}") for k in ("days", "quorum"))
+    return render(request, "tickets/hard_frame.html", {"form": form, "days": days, "quorum": plain(quorum * 100)})
 
 
 @login_required
@@ -499,7 +549,7 @@ def release_view(request, number):
     ticket = get_object_or_404(Ticket, number=number)
     try:
         services.record_release(ticket, request.member, request.POST.get("tag", ""), request.POST.get("commit", ""))
-        messages.success(request, _("The release was recorded."))
+        messages.success(request, _("The new version is written down."))
     except services.TicketError as e:
         messages.error(request, str(e))
     return redirect("tickets:detail", number=number)

@@ -58,9 +58,9 @@ def failures(result) -> dict[str, str]:
 
 
 WORDS = {
-    "households": _("What members earned does not equal what they kept, spent and paid in tax."),
-    "fund2": _("Fund 2's issues and takings do not add up."),
-    "fund1": _("Fund 1 did not receive what members spent."),
-    "fund1_after_close": _("Fund 1 is not zero after the close."),
-    "conservation": _("The UNIQ outstanding do not equal the sum of the accounts."),
+    "households": _("What members got is not the same as what they kept, spent and paid as tax."),
+    "fund2": _("The UNIQ that were paid out and taken back do not fit together."),
+    "fund1": _("Something is missing in what members have spent."),
+    "fund1_after_close": _("Spent UNIQ were not used up at the end of the month."),
+    "conservation": _("All UNIQ together are not the same as all accounts together."),
 }

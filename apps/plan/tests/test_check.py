@@ -26,7 +26,7 @@ def test_worst_colour_wins():
 def test_a_closure_list_trade_is_red():
     running_plan(closures=["B-10"])
     result = check({"type": "open_unit", "kind": "production", "trade_code": "B-10"})
-    assert result.color == "red" and any("closes" in p.text for p in result.points)
+    assert result.color == "red" and any("The plan stops this from" in p.text for p in result.points)
     assert check({"type": "open_unit", "trade_code": "X-99"}).color == "green"
 
 
@@ -53,13 +53,13 @@ def test_a_request_that_fits_with_a_low_reserve_is_amber(monkeypatch):
 def test_a_focus_trade_gets_a_green_point():
     running_plan(focus=["F-20"])
     result = check({"type": "open_unit", "trade_code": "F-20"})
-    assert any("focus" in p.text for p in result.points) and result.color == "green"
+    assert any("The plan wants more of it." in p.text for p in result.points) and result.color == "green"
 
 
 def test_a_service_without_visible_demand_is_amber():
     running_plan()
     result = check({"type": "open_unit", "kind": "service", "name": "Haircut"})
-    assert any("No visible demand" in p.text for p in result.points) and result.color == "amber"
+    assert any("Nobody has asked for it yet." in p.text for p in result.points) and result.color == "amber"
 
 
 def test_hf15_check_never_rejects_and_changes_nothing():

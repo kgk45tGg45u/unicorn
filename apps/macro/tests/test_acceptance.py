@@ -10,6 +10,7 @@ from apps.ledger.models import Period
 from apps.macro import close, transfers
 from apps.macro.models import ActiveMonth
 from apps.members import services as ms
+from apps.rules.words import amount
 from apps.units.tests.conftest import make_member
 
 from .test_accounts import a_small_month
@@ -42,8 +43,8 @@ def test_phase_09_acceptance(client, monkeypatch):
     assert {"H", "C", "S", "T"} <= set(snap.tax_inputs)
     # the open books show it with its inputs; the lights show and the street light is grey
     page = client.get("/open-books/").content.decode()
-    assert str(snap.tax_rate_next) in page and "(H " in page
+    assert amount("%", snap.tax_rate_next) in page and "(H " in page
     assert snap.lights["street_price"]["color"] == "grey"
     # "Are we on track?" compares with the default world's month 1
     response = client.get("/on-track/")
-    assert response.status_code == 200 and b"Default world, month 1" in response.content
+    assert response.status_code == 200 and b"in month 1." in response.content

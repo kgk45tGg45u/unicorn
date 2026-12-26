@@ -1,18 +1,12 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Check my ballot" %} · Unicorn{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Was my vote counted?" %} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'votes:list' %}">{% icon "back" %}{% translate "Votes of all members" %}</a>{% endblock %}
 {% block content %}
-<h1>{% translate "Check my ballot" %}</h1>
-<form method="get" class="row g-2 mb-3">
-  <div class="col-sm-6"><input class="form-control" name="code" value="{{ code }}" aria-label="{% translate 'Your receipt code' %}" placeholder="{% translate 'Receipt code' %}"></div>
-  <div class="col-auto"><button class="btn btn-primary">{% translate "Check" %}</button></div>
-</form>
-{% if code %}
-  {% if ballot %}
-  <div class="alert alert-success">
-    <p class="mb-1">{% blocktranslate with q=ballot.referendum.question|default:ballot.election %}Counted in: {{ q }}{% endblocktranslate %}</p>
-    <p class="mb-0">{% translate "Your ballot says:" %} <strong>{{ choice|default:"-" }}</strong></p>
-  </div>
-  {% else %}<div class="alert alert-danger">{% translate "No ballot has this code. Please check that you copied it exactly." %}</div>{% endif %}
-{% endif %}
+<h1>{% translate "Was my vote counted?" %}</h1>
+{% if code %}{% if ballot %}<div class="alert alert-success"><p class="mb-1"><b>{% translate "Yes, it was counted." %}</b></p>
+  <p class="mb-1">{% blocktranslate with q=ballot.referendum.question|default:ballot.election %}It was about: {{ q }}{% endblocktranslate %}</p><p class="mb-0">{% translate "Your answer:" %} <strong>{{ choice|default:"-" }}</strong></p></div>
+{% else %}<div class="alert alert-danger" role="alert">{% translate "We do not know this code. Please look whether you have written it exactly as it was shown." %}</div>{% endif %}{% endif %}
+<form method="get"><div class="ask"><label class="form-label" for="code">{% translate "Your code" %}</label><div class="form-text" id="code-hint">{% translate "You got it when you voted. It has 12 letters and numbers." %}</div><input class="form-control middle" id="code" name="code" value="{{ code }}" autocomplete="off" aria-describedby="code-hint"></div>
+  <button class="btn btn-primary" type="submit">{% translate "Look it up" %}</button></form>
 {% endblock %}

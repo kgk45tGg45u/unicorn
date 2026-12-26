@@ -1,115 +1,50 @@
 {% extends "base.html" %}
-{% load i18n ticket_tags macro_tags testworld_tags %}
-{% block title %}{{ ticket.number }} · Unicorn{% endblock %}
+{% load i18n ui_tags macro_tags testworld_tags %}
+{% block title %}{{ ticket.title }} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'tickets:list' %}">{% icon "back" %}{% translate "What members talk about" %}</a>{% endblock %}
 {% block content %}
-<p class="text-muted mb-1">{{ ticket.number }} · {{ ticket.type_label }}</p>
+<p class="text-muted mb-1">{{ ticket.type_label }} · {{ ticket.number }}{% if ticket.scope_unit %} · {{ ticket.scope_unit.name }}{% endif %}</p>
 <h1>{{ ticket.title }}</h1>
-<p>
-  <span class="badge text-bg-secondary">{{ ticket.get_status_display }}</span>
-  {% if ticket.scope_unit %}<span class="badge text-bg-light">{{ ticket.scope_unit.name }}</span>{% endif %}
-  {% if ticket.author %}<span class="text-muted small">{% blocktranslate with name=ticket.author.display_name %}by {{ name }}{% endblocktranslate %}{% test_mark ticket.author %}{% if ticket.acted_by %} · {% blocktranslate with helper=ticket.acted_by.display_name number=ticket.acted_by.number %}placed by {{ helper }} ({{ number }}) on their behalf{% endblocktranslate %}{% endif %}</span>{% endif %}
-</p>
-{% if ticket.status_note %}<div class="alert alert-info">{{ ticket.status_note }}</div>{% endif %}
-{% if ticket.status == "rejected" and ticket.petition_until %}
-<div class="alert alert-warning">{% blocktranslate with when=ticket.petition_until|date:"Y-m-d" %}Anyone can start a petition for a vote of all members until {{ when }}.{% endblocktranslate %}</div>
-{% endif %}
-{% if hidden %}
-<div class="alert alert-secondary">{% translate "Hidden while members review a report" %}</div>
-{% else %}
-{% if ticket.brief_md %}<h2 class="h5">{% translate "Brief" %}</h2><div>{{ ticket.brief_md|linebreaks }}</div>{% endif %}
-{% show_forecasts ticket %}
-{% if ticket.body_md %}<div>{{ ticket.body_md|linebreaks }}</div>{% endif %}
-{% include "partials/flag_button.html" with target_type="ticket" target_id=ticket.pk %}
-{% endif %}
-{% if referendum %}<p><a href="{% url 'votes:referendum' referendum.pk %}">{% translate "See the vote of all members" %}</a></p>{% endif %}
-{% if petition %}<p><a href="{% url 'votes:petition' petition.pk %}">{% translate "See the petition" %}</a></p>
-{% elif can_petition %}
-<form method="post" action="{% url 'votes:open_petition' ticket.number %}" class="my-2">{% csrf_token %}
-  <p class="mb-1">{% translate "Any member can start a petition. With enough signatures, all members vote on it." %}</p>
-  <button class="btn btn-outline-primary btn-sm">{% translate "Start a petition" %}</button></form>
-{% endif %}
-{% if has_tasks %}<p><a href="{% url 'tasks:ticket' ticket.number %}">{% translate "Delegates and tasks" %}</a></p>{% endif %}
-{% if is_staff and ticket.status == "in_action" and ticket.type == "hard_frame_change" %}
-<form method="post" action="{% url 'tickets:release' ticket.number %}" class="row g-2 my-2">{% csrf_token %}
-  <div class="col-auto"><input class="form-control" name="tag" placeholder="{% translate 'Release tag' %}" aria-label="{% translate 'Release tag' %}"></div>
-  <div class="col-auto"><input class="form-control" name="commit" placeholder="{% translate 'Commit' %}" aria-label="{% translate 'Commit' %}"></div>
-  <div class="col-auto"><button class="btn btn-outline-secondary">{% translate "Record the release" %}</button></div>
-</form>
-{% endif %}
-{% if can_contest %}
-<form method="post" action="{% url 'tickets:contest' ticket.number %}" class="my-2">{% csrf_token %}
-  <p class="mb-1">{% translate "You can ask a panel of 12 members to look at this again." %}</p>
-  <button class="btn btn-outline-primary btn-sm">{% translate "Contest this" %}</button></form>
-{% endif %}
-{% if plan_points %}
-<h2 class="h5">{% translate "Plan check" %}</h2>
-<ul class="list-unstyled">{% for p in plan_points %}<li><span class="badge text-bg-{% if p.color == 'red' %}danger{% elif p.color == 'amber' %}warning{% else %}success{% endif %}">{{ p.color }}</span> {{ p.text }}</li>{% endfor %}</ul>
-{% endif %}
-{% if suggested %}
-<h2 class="h5">{% translate "Members who might know" %}</h2>
-<ul>{% for m in suggested %}<li>{{ m.display_name }}</li>{% endfor %}</ul>
-{% endif %}
+{% if ticket.author %}<p class="text-muted">{% blocktranslate with name=ticket.author.display_name day=ticket.created_at|day %}{{ name }}, {{ day }}{% endblocktranslate %}{% test_mark ticket.author %}{% if ticket.acted_by %} ({% blocktranslate with helper=ticket.acted_by.display_name number=ticket.acted_by.number %}written by {{ helper }}, {{ number }}, for them{% endblocktranslate %}){% endif %}</p>{% endif %}
+{% if my_seat %}<div class="card hours-card is-running"><div class="card-body"><h2 class="h4">{% translate "You were chosen to look at this" %}</h2>
+  <p>{% blocktranslate with when=my_seat.deadline|daytime %}Please read it and answer until {{ when }}.{% endblocktranslate %}</p><a class="btn btn-primary" href="{% url 'tickets:seat' my_seat.pk %}">{% translate "Answer" %}</a></div></div>{% endif %}
+{% if invited %}<div class="card hours-card is-running"><div class="card-body"><h2 class="h4">{% translate "Your workplace is invited" %}</h2><p>{% if with_colleagues %}{% translate "If you like it, your colleagues vote on it." %}{% else %}{% translate "You can join at once." %}{% endif %}</p>
+  <form method="post" action="{% url 'bodies:invitation_answer' ticket.number %}" class="other-answers">{% csrf_token %}<button class="btn btn-primary" name="answer" value="yes" type="submit">{% if with_colleagues %}{% translate "Ask my colleagues" %}{% else %}{% translate "Yes, join" %}{% endif %}</button><button class="btn btn-outline-secondary" name="answer" value="no" type="submit">{% translate "No, thank you" %}</button></form></div></div>{% endif %}
+{% if ticket.type == "parameter_change" and ticket.status == "rejected" and ticket.decision_method == "plan" %}<p><a class="btn btn-primary" href="{% url 'rules:propose' ticket.action_payload.key %}">{% translate "Suggest it for the plan, or ask for a vote" %}</a></p>{% endif %}
+{% if help_page %}<p><a class="btn btn-primary" href="{% url 'tickets:mediation' ticket.number %}">{% translate "Go to the page of both sides" %}</a></p>{% endif %}
+{% if ticket.status != "open" or ticket.status_note or how %}<p class="lead reading">{% if how %}{{ how }}{% elif ticket.status != "open" %}{{ ticket.get_status_display|capfirst }}.{% endif %} {{ ticket.status_note }}</p>{% endif %}
+{% if hidden %}<div class="alert alert-secondary">{% translate "Somebody reported this. Nobody can read it while members look at it." %}</div>
+{% else %}{% if ticket.brief_md %}<div class="reading">{{ ticket.brief_md|linebreaks }}</div>{% if ticket.body_md and ticket.body_md != ticket.brief_md %}<details class="more"><summary>{% translate "Show more: the longer text" %}</summary><div class="reading">{{ ticket.body_md|linebreaks }}</div></details>{% endif %}{% elif ticket.body_md %}<div class="reading">{{ ticket.body_md|linebreaks }}</div>{% endif %}
+{% show_forecasts ticket %}{% endif %}
+{% if why_removed %}<section class="card narrow mb-3"><div class="card-body"><h2 class="h4">{% translate "Why it was taken away" %}</h2><p class="ws-pre-line mb-0">{{ why_removed }}</p></div></section>{% endif %}
+{% if can_contest %}<form method="post" action="{% url 'tickets:contest' ticket.number %}" class="mb-3">{% csrf_token %}<p class="reading">{% translate "Do you think that this was wrong? Then 12 other members can look at it again." %}</p><button class="btn btn-outline-primary" type="submit">{% translate "Ask them to look again" %}</button></form>{% endif %}
+{% if reasons %}<h2>{% translate "Why some said no" %}</h2><ul class="reading">{% for r in reasons %}<li>{{ r.reason }}{% if r.name %} ({{ r.name }}){% endif %}</li>{% endfor %}</ul>{% endif %}
+{% if referendum or petition or has_tasks %}<ul class="rows narrow my-3">
+  {% if referendum %}<li><a class="row-link" href="{% url 'votes:referendum' referendum.pk %}">{% icon "decide" %}<span><b>{% translate "The vote of all members" %}</b><span class="line">{{ referendum.get_status_display|capfirst }}</span></span>{% icon "next" %}</a></li>{% endif %}
+  {% if petition %}<li><a class="row-link" href="{% url 'votes:petition' petition.pk %}">{% icon "pen" %}<span><b>{% translate "The petition" %}</b><span class="line">{% translate "Read it and sign, if you want all members to vote on it." %}</span></span>{% icon "next" %}</a></li>{% endif %}
+  {% if has_tasks %}<li><a class="row-link" href="{% url 'tasks:ticket' ticket.number %}">{% icon "check" %}<span><b>{% translate "Who does it" %}</b><span class="line">{% translate "The tasks, and the people who do them." %}</span></span>{% icon "next" %}</a></li>{% endif %}
+</ul>{% endif %}
+{% if can_petition and not petition %}<form method="post" action="{% url 'votes:open_petition' ticket.number %}" class="card narrow mb-3">{% csrf_token %}<div class="card-body"><h2 class="h4">{% translate "Should all members vote on this?" %}</h2>
+  <p>{% translate "Then start a petition. When enough members sign it, all of them vote." %}{% if ticket.petition_until %} {% blocktranslate with day=ticket.petition_until|day %}You can start it until {{ day }}.{% endblocktranslate %}{% endif %}</p><button class="btn btn-outline-primary" type="submit">{% translate "Start a petition" %}</button></div></form>{% endif %}
+{% if suggested %}<div class="tip">{% icon "bulb" %}<p>{% translate "Perhaps they know the answer:" %} {% for m in suggested %}{{ m.display_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p></div>{% endif %}
 {% block ticket_extra %}{% endblock %}
-{% include "tickets/_decision.html" %}
-<h2 class="h5">{% translate "History" %}</h2>
-<ul class="small text-muted">{% for when, what in history %}<li>{{ when|date:"Y-m-d H:i" }} · {{ what }}</li>{% endfor %}</ul>
-{% if advice_rows or can_advise %}
-<h2 class="h5">{% translate "Advice from unions" %}</h2>
-<p class="small text-muted">{% translate "A union is asked because the ticket is about its trade. Its advice does not bind anyone and does not change how the ticket is decided." %}</p>
-{% for row in advice_rows %}
-<div class="card mb-2 border-info" id="c{{ row.comment.pk }}">
-  <div class="card-body py-2">
-    <div class="small text-muted">{% blocktranslate with union=row.union %}Advice from {{ union }} (not binding){% endblocktranslate %} · {{ row.comment.author.display_name }} · {{ row.comment.created_at|date:"Y-m-d H:i" }}</div>
-    <div>{{ row.comment.body_md|linebreaks }}</div>
-  </div>
-</div>
-{% endfor %}
-{% for union in can_advise %}
-<form method="post" action="{% url 'bodies:give_advice' ticket.number union.pk %}" class="mb-3">{% csrf_token %}
-  <label class="form-label" for="advice-{{ union.pk }}">{% blocktranslate with union=union.name %}Write the advice of {{ union }}{% endblocktranslate %}</label>
-  <textarea class="form-control mb-2" id="advice-{{ union.pk }}" name="body" rows="3"></textarea>
-  <button class="btn btn-outline-primary">{% translate "Send advice" %}</button>
-</form>
-{% endfor %}
-{% endif %}
-<h2 class="h5">{% translate "Comments" %}</h2>
-{% for row in comments %}
-<div class="indent-{{ row.depth }} card mb-2" id="c{{ row.comment.pk }}">
-  <div class="card-body py-2">
-    <div class="small text-muted">{{ row.comment.author.display_name }}{% test_mark row.comment.author %}{% if row.comment.acted_by %} ({% blocktranslate with helper=row.comment.acted_by.display_name number=row.comment.acted_by.number %}written by {{ helper }} ({{ number }}) on their behalf{% endblocktranslate %}){% endif %} · {{ row.comment.created_at|date:"Y-m-d H:i" }}{% if row.comment.edited_at %} · {% translate "edited" %}{% endif %}</div>
-    {% if row.hidden and not row.mine %}
-    <div class="text-muted"><em>{% translate "Hidden while members review a report" %}</em></div>
-    {% else %}
-    <div>{{ row.comment.body_md|linebreaks }}</div>
-    {% if row.hidden %}<div class="small text-danger">{% translate "This is hidden from others while members review a report:" %}
-      <ul class="mb-0">{% for reason in row.reasons %}<li>{{ reason }}</li>{% endfor %}</ul></div>{% endif %}
-    {% endif %}
-    <div class="d-flex gap-2 align-items-center">
-      <form method="post" action="{% url 'tickets:helpful' row.comment.pk %}">{% csrf_token %}
-        <button class="btn btn-sm btn-outline-secondary" {% if row.mine %}disabled{% endif %}>{% translate "Helpful" %} ({{ row.marks }})</button></form>
-      {% include "partials/flag_button.html" with target_type="comment" target_id=row.comment.pk %}
-    </div>
-    {% if can_comment %}
-    <details class="mt-1"><summary class="small">{% translate "Reply" %}</summary>
-      <form method="post" action="{% url 'tickets:comment' ticket.number %}">{% csrf_token %}
-        <input type="hidden" name="parent" value="{{ row.comment.pk }}">
-        <textarea class="form-control mb-1" name="body" rows="2" aria-label="{% translate 'Your reply' %}"></textarea>
-        <button class="btn btn-sm btn-primary">{% translate "Reply" %}</button></form></details>
-    {% endif %}
-    {% if row.mine %}
-    <details class="mt-1"><summary class="small">{% translate "Change my comment" %}</summary>
-      <form method="post" action="{% url 'tickets:comment_edit' row.comment.pk %}">{% csrf_token %}
-        <textarea class="form-control mb-1" name="body" rows="2">{{ row.comment.body_md }}</textarea>
-        <button class="btn btn-sm btn-outline-primary">{% translate "Save" %}</button></form></details>
-    {% endif %}
-  </div>
-</div>
-{% empty %}<p class="text-muted">{% translate "No comments yet." %}</p>{% endfor %}
-{% if can_comment %}
-<form method="post" action="{% url 'tickets:comment' ticket.number %}" class="mt-3">{% csrf_token %}
-  <label class="form-label" for="body">{% translate "Write a comment" %}</label>
-  <textarea class="form-control mb-2" id="body" name="body" rows="3"></textarea>
-  <button class="btn btn-primary">{% translate "Send" %}</button>
-</form>
-{% endif %}
+{% if advice_rows or can_advise %}<h2>{% translate "What the unions of workplaces say" %}</h2>
+<p class="text-muted reading">{% translate "They are asked because it is about their trade. It is only advice: it does not change who decides." %}</p>
+{% for row in advice_rows %}<div class="card narrow mb-2" id="c{{ row.comment.pk }}"><div class="card-body"><p class="text-muted mb-1"><b>{{ row.union }}</b> · {{ row.comment.author.display_name }} · {{ row.comment.created_at|daytime }}</p><div class="said">{{ row.comment.body_md|linebreaks }}</div></div></div>{% endfor %}
+{% for union in can_advise %}<form method="post" action="{% url 'bodies:give_advice' ticket.number union.pk %}" class="mb-3">{% csrf_token %}
+  <div class="ask"><label class="form-label" for="advice-{{ union.pk }}">{% blocktranslate with union=union.name %}What does {{ union }} advise?{% endblocktranslate %}</label><textarea class="form-control" id="advice-{{ union.pk }}" name="body" rows="3"></textarea></div>
+  <button class="btn btn-outline-primary" type="submit">{% translate "Send the advice" %}</button></form>{% endfor %}{% endif %}
+<h2>{% if is_question %}{% translate "Answers" %}{% else %}{% translate "What members say" %}{% endif %}</h2>
+{% for row in comments %}{% include "tickets/_comment.html" %}{% empty %}<p class="text-muted">{% if is_question %}{% translate "Nobody has answered yet." %}{% else %}{% translate "Nobody has said anything yet." %}{% endif %}</p>{% endfor %}
+{% if can_comment %}<form method="post" action="{% url 'tickets:comment' ticket.number %}" class="mt-3">{% csrf_token %}
+  <div class="ask"><label class="form-label" for="body">{% if is_question %}{% translate "Do you know the answer?" %}{% else %}{% translate "What do you think?" %}{% endif %}</label><textarea class="form-control" id="body" name="body" rows="3"></textarea></div>
+  <button class="btn btn-primary" type="submit">{% translate "Send it" %}</button></form>{% endif %}
+{% if rounds %}<details class="more"><summary>{% translate "Show more: who decides, and what they say" %}</summary>{% include "tickets/_decision.html" %}</details>{% endif %}
+{% if plan_points %}<details class="more"><summary>{% translate "Show more: compared with the plan for the year" %}</summary><ul class="reading">{% for p in plan_points %}<li><b>{% if p.color == "red" %}{% translate "It does not fit:" %}{% elif p.color == "amber" %}{% translate "Look at this:" %}{% else %}{% translate "It fits:" %}{% endif %}</b> {{ p.text }}</li>{% endfor %}</ul></details>{% endif %}
+<details class="more"><summary>{% translate "Show more: what happened so far" %}</summary><ul class="reading">{% for when, what in history %}<li>{{ when|daytime|capfirst }}: {{ what }}</li>{% endfor %}</ul>
+{% if is_staff and ticket.status == "in_action" and ticket.type == "hard_frame_change" %}<form method="post" action="{% url 'tickets:release' ticket.number %}" class="narrow">{% csrf_token %}<h3 class="h5">{% translate "For the people who run this site: which version has the new rule?" %}</h3>
+  <div class="ask"><label class="form-label" for="tag">{% translate "The tag of the version" %}</label><input class="form-control middle" id="tag" name="tag"></div>
+  <div class="ask"><label class="form-label" for="commit">{% translate "The commit" %}</label><input class="form-control middle" id="commit" name="commit"></div>
+  <button class="btn btn-outline-primary" type="submit">{% translate "Write it down" %}</button></form>{% endif %}</details>
+{% if not hidden %}{% include "partials/flag_button.html" with target_type="ticket" target_id=ticket.pk %}{% endif %}
 {% endblock %}

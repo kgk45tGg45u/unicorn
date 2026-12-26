@@ -1,0 +1,3 @@
+{% load i18n ui_tags %}{% with row=rows.0 %}<h2 class="h4">{% blocktranslate with n=row.n %}Task {{ n }}{% endblocktranslate %}</h2>
+{% translate "wash the windows" as what %}{% ask row.title needed=True example=what %}{% ask row.time needed=True %}{% ask row.more %}{% endwith %}
+{% if rows|length > 1 %}<details class="more"{% if rows.1.open %} open{% endif %}><summary>{% translate "One more task" %}</summary>{% include "tickets/_task_rows.html" with rows=rows|slice:"1:" %}</details>{% endif %}

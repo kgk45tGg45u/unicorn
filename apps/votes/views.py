@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
@@ -6,6 +8,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from apps.core.decorators import sensitive_action
+from apps.core.words import plain
 from apps.tickets.models import Ticket
 
 from . import services
@@ -41,7 +44,14 @@ def referendum_page(request, pk):
     return render(
         request,
         "votes/referendum.html",
-        {"r": r, "voted": voted, "can_vote": open_now and not voted and member is not None, "now": timezone.now()},
+        {
+            "r": r,
+            "voted": voted,
+            "open_now": open_now,
+            "can_vote": open_now and not voted and member is not None,
+            "quorum": plain(r.quorum_share * 100),
+            "turnout": plain(round(Decimal(r.result["turnout"]) * 100, 1)) if r.result else "",
+        },
     )
 
 
@@ -50,7 +60,7 @@ def referendum_page(request, pk):
 @require_POST
 def cast_vote(request, pk):
     r = get_object_or_404(Referendum, pk=pk)
-    choice = request.POST.get("choice")
+    choice = request.POST.get("choice", "")
     if r.method == "ranked_irv":
         choice = [o for o in request.POST.getlist("rank") if o]
     try:
@@ -68,7 +78,8 @@ def check_receipt(request):
         ballot = services.check_receipt(code)
     if ballot is not None:
         choice = ", ".join(str(x) for x in ballot.choice) if isinstance(ballot.choice, list) else str(ballot.choice)
-    return render(request, "votes/check.html", {"code": code, "ballot": ballot, "choice": choice})
+    words = {"yes": _("yes"), "no": _("no"), "abstain": _("I do not mind")}
+    return render(request, "votes/check.html", {"code": code, "ballot": ballot, "choice": words.get(choice, choice)})
 
 
 def petition_page(request, pk):
@@ -89,7 +100,7 @@ def sign_petition(request, pk):
     p = get_object_or_404(Petition, pk=pk)
     try:
         services.sign(p, request.member)
-        messages.success(request, _("Thank you. Your signature was added."))
+        messages.success(request, _("Thank you. You have signed."))
     except services.VoteError as e:
         messages.error(request, str(e))
     return redirect("votes:petition", pk=p.pk)

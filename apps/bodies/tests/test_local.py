@@ -32,7 +32,7 @@ def open_council(people, prefix="10", name="Berlin Mitte", level="district"):
 
 def test_a_council_cannot_open_with_fewer_members_than_the_minimum():
     people = residents(5)
-    with pytest.raises(services.BodyError, match="Not enough members live here yet: 5 of the 10"):
+    with pytest.raises(services.BodyError, match="Not enough members live here yet: 5 of 10"):
         local.propose_council(people[0], "Berlin Mitte", "10", "district")
     assert not Ticket.objects.filter(type="local_council_open").exists()
 
@@ -57,7 +57,7 @@ def test_only_a_member_of_the_area_can_ask_and_an_area_has_one_council():
     with pytest.raises(services.BodyError, match="live in the area"):
         local.propose_council(outsider, "Berlin Mitte", "10", "district")
     open_council(people)
-    with pytest.raises(services.BodyError, match="already a council"):
+    with pytest.raises(services.BodyError, match="a group for this area already"):
         local.propose_council(people[1], "Again", "10", "district")
 
 
@@ -151,7 +151,7 @@ def test_the_responsible_can_decline_a_turn():
     local.volunteer(people[1], council)
     row = local.decline_turn(people[0], council)
     assert row.member == people[1]
-    with pytest.raises(services.BodyError, match="not the responsible"):
+    with pytest.raises(services.BodyError, match="not the contact person"):
         local.decline_turn(people[0], council)
 
 

@@ -94,8 +94,11 @@ def _join_ticket(union, unit, author, open_now=True):
     return ticket_services.create_ticket(
         "union_join",
         author,
-        _("%(unit)s joins the union %(union)s") % {"unit": unit.name, "union": union.name},
-        _("The council of %(unit)s decides whether the unit joins %(union)s.")
+        _("Shall %(unit)s join the union “%(union)s”?") % {"unit": unit.name, "union": union.name},
+        _(
+            "Everybody who works at %(unit)s can vote on this. The union “%(union)s” brings together workplaces "
+            "that do the same kind of work."
+        )
         % {"unit": unit.name, "union": union.name},
         scope="unit",
         scope_unit=unit,
@@ -111,13 +114,13 @@ def form_union(member, unit, name, trade_codes, description=""):
     if not name:
         raise BodyError(_("Please give the union a name."))
     if not codes:
-        raise BodyError(_("Please name at least one trade the union is about."))
+        raise BodyError(_("Please write at least one kind of work."))
     if not member_services.is_verified(member) or not unit_services.can_edit_unit(member, unit):
-        raise BodyError(_("Only the responsible of a unit can form a union for it."))
+        raise BodyError(_("Only the contact person of a workplace can start a union for it."))
     if unit.status in ("closed", "merged"):
-        raise BodyError(_("This unit is closed."))
+        raise BodyError(_("This workplace is closed."))
     if Union.objects.filter(name__iexact=name).exists():
-        raise BodyError(_("There is already a union with this name."))
+        raise BodyError(_("There is a union with this name already."))
     with transaction.atomic():
         union = Union.objects.create(
             name=name,
@@ -151,7 +154,7 @@ def add_unit(union, unit, ticket=None):
     with transaction.atomic():
         union = Union.objects.select_for_update().get(pk=union.pk)
         if union.status == "dissolved":
-            raise BodyError(_("This union was dissolved."))
+            raise BodyError(_("This union has ended."))
         if UnionMembership.objects.filter(union=union, unit=unit, left_at__isnull=True).exists():
             return union
         UnionMembership.objects.create(union=union, unit=unit, joined_at=timezone.now(), ticket=ticket)
@@ -187,20 +190,20 @@ UNIT_LEFT_HOOKS: list = []
 def invite_unit(member, union, unit):
     """A member of the union invites another unit. Its responsible gets a draft ticket to open or withdraw."""
     if not can_act_for(member, union):
-        raise BodyError(_("Only members who speak for a unit of this union can invite another unit."))
+        raise BodyError(_("Only somebody who speaks for a workplace in this union can invite another one."))
     if union.status == "dissolved":
-        raise BodyError(_("This union was dissolved."))
+        raise BodyError(_("This union has ended."))
     if is_member_unit(union, unit):
-        raise BodyError(_("This unit is already in the union."))
+        raise BodyError(_("This workplace is in the union already."))
     invited = _unit_responsible_member(unit)
     if invited is None:
-        raise BodyError(_("This unit has nobody who could answer."))
+        raise BodyError(_("There is nobody at this workplace who could answer."))
     with transaction.atomic():
         ticket = _join_ticket(union, unit, invited, open_now=False)
         audit.record(member.number, "union.invited", union, unit=unit.slug, ticket=ticket.number)
         notify(
             invited,
-            _("%(union)s invites %(unit)s to join. Open the request when your council wants to decide.")
+            _("The union “%(union)s” invites %(unit)s to join. Please read it and say what you want to do.")
             % {"union": union.name, "unit": unit.name},
             f"/tickets/{ticket.number}/",
             email=True,
@@ -211,29 +214,28 @@ def invite_unit(member, union, unit):
 def accept_invitation(ticket, member):
     """The invited unit's responsible opens the draft ticket, and the unit's council decides."""
     if ticket.type != "union_join" or ticket.status != "draft" or ticket.author_id != member.pk:
-        raise BodyError(_("This invitation is not yours to answer."))
+        raise BodyError(_("This invitation is not for you."))
     return ticket_services.open_ticket(ticket)
 
 
 def decline_invitation(ticket, member):
     if ticket.type != "union_join" or ticket.status != "draft" or ticket.author_id != member.pk:
-        raise BodyError(_("This invitation is not yours to answer."))
-    ticket_services.set_status(ticket, "withdrawn", _("The unit declined the invitation."))
+        raise BodyError(_("This invitation is not for you."))
+    ticket_services.set_status(ticket, "withdrawn", _("The workplace said no to the invitation."))
     return ticket
 
 
 def leave_union(member, union, unit):
     """The unit's council decides to leave. A one-person unit decides at once."""
     if not member_services.is_verified(member) or not unit_services.can_edit_unit(member, unit):
-        raise BodyError(_("Only the responsible of a unit can ask to leave a union."))
+        raise BodyError(_("Only the contact person of a workplace can ask to leave a union."))
     if not is_member_unit(union, unit):
-        raise BodyError(_("This unit is not in the union."))
+        raise BodyError(_("This workplace is not in the union."))
     return ticket_services.create_ticket(
         "union_leave",
         member,
-        _("%(unit)s leaves the union %(union)s") % {"unit": unit.name, "union": union.name},
-        _("The council of %(unit)s decides whether the unit leaves %(union)s.")
-        % {"unit": unit.name, "union": union.name},
+        _("Shall %(unit)s leave the union “%(union)s”?") % {"unit": unit.name, "union": union.name},
+        _("Everybody who works at %(unit)s can vote on this.") % {"unit": unit.name, "union": union.name},
         scope="unit",
         scope_unit=unit,
         action_payload={"union_id": union.pk, "unit_id": unit.pk},
@@ -320,7 +322,7 @@ def _hand_over_delegate(union, unit, how, exclude, declined_by=None):
     row = _start_delegate(union, unit, chosen, how, declined_by)
     notify(
         chosen,
-        _("You are now the delegate of %(unit)s in the union %(union)s.") % {"unit": unit.name, "union": union.name},
+        _("You now speak for %(unit)s in the union “%(union)s”.") % {"unit": unit.name, "union": union.name},
         f"/bodies/unions/{union.slug}/",
     )
     return row
@@ -390,11 +392,11 @@ def decline_delegate_turn(member, union, unit):
     with transaction.atomic():
         row = UnionDelegate.objects.select_for_update().filter(union=union, unit=unit, ends_at__isnull=True).first()
         if row is None or row.member_id != member.pk:
-            raise BodyError(_("You are not the delegate of this unit."))
+            raise BodyError(_("You do not speak for this workplace at the moment."))
         declined = list(row.declined_by) + [member.pk]
         new = _hand_over_delegate(union, unit, "rotation", exclude={member.pk}, declined_by=declined)
         if new is None:
-            raise BodyError(_("Nobody else in the unit can take the role."))
+            raise BodyError(_("Nobody else at this workplace can take over."))
         return new
 
 
@@ -417,7 +419,7 @@ EXTRA_PROBLEMS: dict = {}  # decision kind -> function(payload) -> list of probl
 
 def register_action(name, fn):
     if name not in ALLOWED_ACTIONS:
-        raise BodyError(_("A union decision may not do this: %(action)s.") % {"action": name})
+        raise BodyError(_("A union cannot decide this: %(action)s.") % {"action": name})
     ACTIONS[name] = fn
 
 
@@ -425,7 +427,8 @@ def _action_for(kind, payload):
     name = (payload or {}).get("action") or KIND_ACTIONS.get(kind)
     if name is not None and name not in ALLOWED_ACTIONS:
         raise BodyError(
-            _("A union only advises and decides its own work. It cannot do this: %(action)s.") % {"action": name}
+            _("A union gives advice and decides about its own work. It cannot decide this: %(action)s.")
+            % {"action": name}
         )
     return name
 
@@ -433,26 +436,26 @@ def _action_for(kind, payload):
 def open_decision(member, union, title, text="", kind="other", payload=None):
     """A delegate opens a decision of the union."""
     if kind not in KIND_ACTIONS:
-        raise BodyError(_("This kind of decision does not exist."))
+        raise BodyError(_("Please choose what it is about."))
     if union.status != "active":
-        raise BodyError(_("The union can decide once enough units have joined."))
+        raise BodyError(_("The union can decide something when enough workplaces have joined."))
     if not member_services.is_verified(member) or delegate_for(member, union) is None:
-        raise BodyError(_("Only the delegates of the union can open a decision."))
+        raise BodyError(_("Only those who speak for a workplace in this union can suggest something."))
     if not (title or "").strip():
-        raise BodyError(_("Please give the decision a title."))
+        raise BodyError(_("Please write in a few words what you suggest."))
     payload = dict(payload or {})
     _action_for(kind, payload)  # refuses anything outside the allow-list before a vote is wasted
     problems = []
     if kind == "rules_change":
         problems = rule_problems(payload)
     elif kind == "standard" and not ((payload.get("title") or "").strip() and (payload.get("body_md") or "").strip()):
-        problems = [_("A standard needs a title and a text.")]
+        problems = [_("Please write a title and a text.")]
     elif kind == "recipe_template":
         from . import duties
 
         problems = duties.template_problems(payload)
     elif kind == "training" and not payload.get("tasks"):
-        problems = [_("A training needs at least one task.")]
+        problems = [_("Please write at least one task.")]
     elif kind in EXTRA_PROBLEMS:
         problems = EXTRA_PROBLEMS[kind](payload)
     if problems:
@@ -478,16 +481,16 @@ def open_decision(member, union, title, text="", kind="other", payload=None):
 
 def vote(decision, member, choice):
     if choice not in ("yes", "no", "abstain"):
-        raise BodyError(_("Please answer yes, no or abstain."))
+        raise BodyError(_("Please choose yes, no or “I do not mind”."))
     with transaction.atomic():
         decision = UnionDecision.objects.select_for_update().get(pk=decision.pk)
         if decision.status != "open" or timezone.now() >= decision.closes_at:
-            raise BodyError(_("This decision is closed."))
+            raise BodyError(_("This is decided already."))
         row = delegate_for(member, decision.union) if member_services.is_verified(member) else None
         if row is None:
-            raise BodyError(_("Only the delegates of the union can vote."))
+            raise BodyError(_("Only those who speak for a workplace in this union can vote."))
         if UnionVote.objects.filter(decision=decision, unit=row.unit).exists():
-            raise BodyError(_("Your unit has already voted."))
+            raise BodyError(_("Your workplace has voted already."))
         UnionVote.objects.create(decision=decision, unit=row.unit, member=member, vote=choice)
         audit.record(member.number, "union.decision_voted", decision)
         voted = set(decision.votes.values_list("unit_id", flat=True))
@@ -551,12 +554,12 @@ def rule_problems(values) -> list[str]:
 
     problems = []
     if values.get("decision_rule", "majority") not in ("consensus", "majority", "two_thirds"):
-        problems.append(_("The decision rule must be consensus, majority or two thirds."))
+        problems.append(_("Please choose how many have to say yes."))
     try:
         if not Decimal("0") <= Decimal(str(values.get("quorum", "0.5"))) <= Decimal("1"):
-            problems.append(_("The quorum must be between 0 and 1."))
+            problems.append(_("Please write how many have to take part as a number from 0 to 1."))
     except InvalidOperation:
-        problems.append(_("The quorum must be a number."))
+        problems.append(_("Please write how many have to take part as a number from 0 to 1."))
     for key, top in (("vote_days", 60), ("rotation_months", 36)):
         try:
             if not 1 <= int(values.get(key, 1)) <= top:

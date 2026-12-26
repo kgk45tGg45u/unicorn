@@ -114,10 +114,10 @@ def suggest_answerers(ticket) -> list:
 
 
 PLAN_WORDS = _t(
-    "This is decided in the yearly plan (docs/05 section 8), or by a referendum. "
-    "You can turn it into a request for a vote of all members, or into a proposal for the yearly plan."
+    "This is decided together with the plan for the year, or by a vote of all members. "
+    "You can suggest it for the plan, or ask for a vote of all members."
 )
-HARD_WORDS = _t("This needs a hard-frame change. See the procedure for changing the hard frame.")
+HARD_WORDS = _t("This is a basic rule. Only all members together can change it, on the page “Change a basic rule”.")
 
 
 def _route_parameter(ticket):

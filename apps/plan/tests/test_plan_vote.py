@@ -46,7 +46,7 @@ def test_comments_are_open_to_members_after_drafting_and_the_brief_shows_the_tax
     c = vote.comment(v, members[0], "I like it")
     assert PlanComment.objects.get() == c
     brief = vote.brief_for(v)
-    assert "Implied flat tax" in brief and "no forecast" in brief
+    assert "The tax would be about 5%." in brief and "nobody has worked it out yet" in brief
     with pytest.raises(services.PlanError, match="write"):
         vote.comment(v, members[0], " ")
 

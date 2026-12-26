@@ -53,7 +53,7 @@ def test_after_35_days_without_a_successful_test_a_warning_ticket_goes_to_the_au
     with freeze_time("2027-02-07 10:00:00"):  # 37 days later
         ticket = restore.warn_if_overdue()
         assert ticket is not None and ticket.type == "restore_overdue"
-        assert "restore test" in ticket.body_md
+        assert "nobody has tried out whether a backup works" in ticket.body_md
         assert restore.warn_if_overdue() is None  # one warning at a time
         assert Ticket.objects.filter(type="restore_overdue").count() == 1
 
@@ -68,10 +68,10 @@ def test_the_daily_job_is_registered_and_runs():
 
 
 def test_the_open_books_page_shows_the_last_successful_restore_test(client):
-    assert "No backup has been restored as a test yet" in client.get("/open-books/").content.decode()
+    assert "Nobody has tried one out yet." in client.get("/open-books/").content.decode()
     run("--ok", "--backup-date", "2027-03-01")
     page = client.get("/open-books/").content.decode()
-    assert "2027-03-01" in page and "restored successfully" in page
+    assert "The copy of Mon 1 Mar 2027 was tried out, and it works" in page
 
 
 def test_the_fingerprints_are_published_as_data_and_compared_with_a_restored_database(client):

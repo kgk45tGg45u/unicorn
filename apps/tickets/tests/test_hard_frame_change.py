@@ -62,7 +62,7 @@ def test_every_field_is_required():
 def test_the_referendum_uses_21_days_25_percent_and_two_thirds():
     members = pool(14)
     ticket = proposal(members[0])
-    assert ticket.decision_method == "confirmers" and "complete and understandable" in ticket.decision_question
+    assert ticket.decision_method == "confirmers" and "You are not asked whether you agree" in ticket.decision_question
     for s in open_seats(ticket):
         answer(s, "yes")
     ticket.refresh_from_db()
@@ -84,7 +84,7 @@ def test_hf16_hard_change_needs_release():
         votes.cast(r, m, "yes")
     votes.close_referendums(now=timezone.now() + timedelta(days=40))
     ticket.refresh_from_db()
-    assert ticket.status == "in_action" and "release" in ticket.status_note
+    assert ticket.status == "in_action" and "next version of the program" in ticket.status_note
     assert get_param("economy.uniq_per_hour") == Decimal("1")  # approval alone changes nothing
     assert not ParameterChange.objects.filter(decided_by__startswith="T-").exists()
 

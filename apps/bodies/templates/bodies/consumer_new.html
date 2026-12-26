@@ -1,13 +1,13 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Form a consumers' council" %} · Unicorn{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Start a group of customers" %} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'bodies:index' %}">{% icon "back" %}{% translate "Groups that help others" %}</a>{% endblock %}
 {% block content %}
-<h1>{% translate "Form a consumers' council" %}</h1>
-<p>{% translate "Any members can form one around a topic. It has no special power: it files tickets and reports like any member, and proposes guidelines that units may choose to follow." %}</p>
-<form method="post">{% csrf_token %}
-  <div class="mb-3"><label class="form-label" for="name">{% translate "Name" %}</label><input class="form-control" id="name" name="name" required></div>
-  <div class="mb-3"><label class="form-label" for="topic">{% translate "Topic" %}</label><input class="form-control" id="topic" name="topic" required placeholder="{% translate 'for example food quality or accessibility' %}"></div>
-  <div class="mb-3"><label class="form-label" for="description">{% translate "What do you want to look after?" %}</label><textarea class="form-control" id="description" name="description" rows="3"></textarea></div>
-  <button class="btn btn-primary">{% translate "Form the council" %}</button>
-</form>
+<h1>{% translate "Start a group of customers" %}</h1>
+<p class="lead reading">{% translate "Together you say what you wish for. Workplaces can promise to do it. The group cannot tell anybody what to do." %}</p>
+<form method="post" novalidate>{% csrf_token %}
+  <div class="ask"><label class="form-label" for="name">{% translate "What is its name?" %}</label><div class="form-text">{% translate "For example: Good bread" %}</div><input class="form-control middle" id="name" name="name" maxlength="80" value="{{ typed.name }}"></div>
+  <div class="ask"><label class="form-label" for="topic">{% translate "What is it about?" %}</label><div class="form-text">{% translate "In two or three words. For example: fresh food, or shops without steps" %}</div><input class="form-control middle" id="topic" name="topic" maxlength="80" value="{{ typed.topic }}"></div>
+  <div class="ask"><label class="form-label" for="description">{% translate "What do you want to do together?" %} <span class="optional">{% translate "(you can leave this empty)" %}</span></label><textarea class="form-control" id="description" name="description" rows="3">{{ typed.description }}</textarea></div>
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Start the group" %}</button></p></form>
 {% endblock %}

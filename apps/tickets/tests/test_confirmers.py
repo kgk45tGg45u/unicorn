@@ -87,9 +87,9 @@ def test_reminders_go_out_24_hours_before_the_deadline():
     members, t = setup_ticket()
     soon = timezone.now() + timedelta(hours=60)
     confirm.process_deadlines(now=soon)
-    assert Notification.objects.filter(text__startswith="Reminder").count() == 4
+    assert Notification.objects.filter(text__contains="Your answer is needed within 24 hours").count() == 4
     confirm.process_deadlines(now=soon)
-    assert Notification.objects.filter(text__startswith="Reminder").count() == 4
+    assert Notification.objects.filter(text__contains="Your answer is needed within 24 hours").count() == 4
 
 
 def test_each_vote_creates_a_paid_30_minute_coordination_entry():

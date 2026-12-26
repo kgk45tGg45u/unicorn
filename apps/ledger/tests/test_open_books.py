@@ -48,9 +48,9 @@ def test_the_page_shows_the_last_audit_result_and_no_member_numbers(client):
     run_audit()
     make_fingerprint(timezone.localdate())
     html = client.get(reverse("ledger:open_books")).content.decode()
-    assert "Books checked on" in html
+    assert "The computer checked the books: today. Everything is right." in html
     assert m.number not in html and "Secret Name" not in html and "secret-person" not in html
-    assert "UNIQ outstanding" in html
+    assert "All members have together" in html
 
 
 def test_a_failed_audit_lights_a_red_banner(client):
@@ -59,7 +59,7 @@ def test_a_failed_audit_lights_a_red_banner(client):
 
     ChainHead.objects.filter(name="uniq").update(last_hash="f" * 64)
     run_audit(full=True)
-    assert "found problems" in client.get(reverse("ledger:open_books")).content.decode()
+    assert "Something is wrong in the books." in client.get(reverse("ledger:open_books")).content.decode()
 
 
 def test_period_csv(client):

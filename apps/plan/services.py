@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from django.db import transaction
 from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.translation import gettext as _
 
 from apps.core import audit
@@ -57,16 +58,18 @@ def start_first_plan(on=None) -> PlanPeriod:
     on = on or today()
     with transaction.atomic():
         if PlanPeriod.objects.exists():
-            raise PlanError(_("A plan already exists."))
+            raise PlanError(_("There is a plan already."))
         period = PlanPeriod.objects.create(starts_on=on, ends_on=period_end(on), status="voting")
-        variant = defaults.build_default_variant(period)
+        variant = defaults.build_default_variant(
+            period, _("The first plan"), _("The numbers that worked best when we tried it out on the computer.")
+        )
         ticket = ticket_services.create_ticket(
             "plan_adoption",
             None,
-            _("Adopt the default plan from the simulation?"),
+            _("Shall we start with this plan?"),
             body=_(
-                "The first yearly plan is the default plan: the most successful world of the simulation. "
-                "Everything in it can be changed by later plans."
+                "This is our first plan. It uses the numbers that worked best when we tried it out on the "
+                "computer. Every later plan can change all of it."
             ),
             action_payload={"period": period.pk, "variant": variant.pk},
             open_now=False,
@@ -91,11 +94,18 @@ def proposals_open(on=None) -> bool:
 
 def _window_words(on) -> str:
     return _(
-        "Plan proposals are collected from %(a)s to %(b)s. For something urgent, ask for a vote of all members."
+        "Suggestions for the plan are collected from %(a)s to %(b)s. If it cannot wait, ask for a vote of all members."
     ) % {
-        "a": calendar.on("proposals_open", on.year).strftime("%-d %B"),
-        "b": calendar.on("proposals_close", on.year).strftime("%-d %B"),
+        "a": suggestion_days(on)["first"],
+        "b": suggestion_days(on)["last"],
     }
+
+
+def suggestion_days(on=None) -> dict:
+    """The first and the last day for suggestions, in words: "1 July" and "31 August"."""
+    year = (on or today()).year
+    days = {"first": "proposals_open", "last": "proposals_close"}
+    return {name: date_format(calendar.on(key, year), "j F") for name, key in days.items()}
 
 
 KINDS = {k for k, _label in PlanProposal.KINDS}
@@ -132,15 +142,15 @@ def file_proposal(member, kind, title, brief, payload, on=None) -> PlanProposal:
 
     on = on or today()
     if not member_services.is_verified(member):  # HF-13
-        raise PlanError(_("Only verified members can file plan proposals."))
+        raise PlanError(_("Only members can make a suggestion for the plan. You can do it as soon as you are one."))
     if kind not in KINDS:
-        raise PlanError(_("Please choose what kind of proposal this is."))
+        raise PlanError(_("Please choose what kind of suggestion it is."))
     if not proposals_open(on):
         raise PlanError(_window_words(on))
     if not (title or "").strip():
-        raise PlanError(_("Please give the proposal a title."))
+        raise PlanError(_("Please write in a few words what you suggest."))
     payload = dict(payload or {})
-    if kind == "parameter_change":
+    if kind in ("parameter_change", "share_change"):
         problems = _parameter_problems(payload)
         if problems:
             raise PlanError(problems)
@@ -162,7 +172,7 @@ def _parameter_problems(payload) -> str:
 
     p = Parameter.objects.filter(key=payload.get("key", "")).first()
     if p is None or p.tier != "plan":
-        return _("Only defaults of the plan tier can be changed by the yearly plan.")
+        return _("This rule does not belong to the plan. You can suggest a change on the page of the rule.")
     try:
         validate_value(
             key=p.key,
@@ -193,3 +203,16 @@ def proposals_by_kind(period):
 
 def add_days(d, n):
     return d + timedelta(days=n)
+
+
+def kinds_of_work() -> list[str]:
+    """The kinds of work that are written somewhere already, to choose from while typing."""
+    from apps.bodies.models import Union
+    from apps.catalogue.models import Item
+    from apps.members.models import Skill
+    from apps.units.models import Unit
+
+    found = {c for codes in Union.objects.values_list("trade_codes", flat=True) for c in codes}
+    for model in (Unit, Item, Skill):
+        found |= set(model.objects.exclude(trade_code="").values_list("trade_code", flat=True).distinct())
+    return sorted(found, key=str.lower)

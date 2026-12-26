@@ -64,7 +64,7 @@ def test_a_failed_quorum_rejects_the_ticket_with_the_counts():
     assert (
         not r.result["quorum_met"]
         and ticket.status == "rejected"
-        and "Too few members voted (2 of 14)" in ticket.status_note
+        and "Too few members voted: 2 of 14." in ticket.status_note
     )
     assert unit.status == "paused"
 

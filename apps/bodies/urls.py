@@ -11,6 +11,7 @@ urlpatterns = [
     path("bodies/unions/<slug:slug>/invite/", views.union_invite, name="union_invite"),
     path("bodies/unions/<slug:slug>/leave/<slug:unit_slug>/", views.union_leave, name="union_leave"),
     path("bodies/unions/<slug:slug>/decide/", views.union_decide, name="union_decide"),
+    path("bodies/invitations/<str:number>/", views.invitation_answer, name="invitation_answer"),
     path("bodies/union-decisions/<int:pk>/vote/", views.union_vote, name="union_vote"),
     path("tickets/<str:number>/advice/<int:union_pk>/", views.give_advice, name="give_advice"),
     path("bodies/nominations/", views.nominations, name="nominations"),

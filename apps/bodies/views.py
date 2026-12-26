@@ -7,6 +7,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
+from apps.plan import services as plan_services
 from apps.rules.services import get_param
 from apps.tickets.models import Ticket
 from apps.units import services as unit_services
@@ -70,7 +71,12 @@ def union_page(request, slug):
     for d in union.decisions.filter(status="open"):
         voted = set(d.votes.values_list("unit_id", flat=True))
         open_decisions.append(
-            {"decision": d, "votes": d.votes.count(), "can_vote": bool(my_row) and my_row.unit_id not in voted}
+            {
+                "decision": d,
+                "votes": d.votes.count(),
+                "can_vote": bool(my_row) and my_row.unit_id not in voted,
+                "text": d.text if d.kind != "standard" else d.payload.get("body_md", d.text),
+            }
         )
         voted_units |= voted
     my_units = [u for u in services.member_units(union) if me and unit_services.can_edit_unit(me, u)]
@@ -91,9 +97,17 @@ def union_page(request, slug):
             "is_delegate": my_row is not None,
             "my_units": my_units,
             "can_act": services.can_act_for(me, union) if me else False,
+            "workplaces": _workplaces_outside(union) if me and services.can_act_for(me, union) else [],
             "min_units": get_param("governance.unions.min_councils"),
         },
     )
+
+
+def _workplaces_outside(union):
+    """The names of the workplaces that could be invited, to choose from while typing."""
+    inside = services.member_units(union).values("pk")
+    others = Unit.objects.exclude(status__in=("closed", "merged")).exclude(kind="coordination").exclude(pk__in=inside)
+    return others.order_by("name").values_list("name", flat=True)
 
 
 @login_required
@@ -104,31 +118,55 @@ def union_new(request):
         unit = next((u for u in units if str(u.pk) == request.POST.get("unit")), None)
         try:
             if unit is None:
-                raise services.BodyError(_("Please choose one of your units."))
+                raise services.BodyError(_("Please choose one of your workplaces."))
             codes = [c for c in request.POST.get("trade_codes", "").replace(";", ",").split(",")]
             union = services.form_union(
                 me, unit, request.POST.get("name", ""), codes, request.POST.get("description", "")
             )
-            messages.success(request, _("The union is forming. Your unit's council decides whether the unit joins."))
+            messages.success(
+                request, _("The union has started. If you have colleagues, they now decide whether you join.")
+            )
             return redirect("bodies:union", slug=union.slug)
         except ERRORS as e:
             messages.error(request, str(e))
-    return render(request, "bodies/union_new.html", {"units": units})
+    data = {"units": units, "typed": request.POST, "works": plan_services.kinds_of_work()}
+    return render(request, "bodies/union_new.html", data)
 
 
 @login_required
 @require_POST
 def union_invite(request, slug):
     union = get_object_or_404(Union, slug=slug)
-    unit = Unit.objects.filter(slug=request.POST.get("unit", "").strip()).first()
+    unit = unit_services.called(request.POST.get("unit", ""))
     try:
         if unit is None:
-            raise services.BodyError(_("There is no unit with this name."))
+            raise services.BodyError(_("We do not know a workplace with this name. Please look at it again."))
         services.invite_unit(request.member, union, unit)
-        messages.success(request, _("The invitation was sent to the unit's responsible."))
+        messages.success(request, _("The contact person of this workplace has your invitation now."))
     except ERRORS as e:
         messages.error(request, str(e))
     return redirect("bodies:union", slug=slug)
+
+
+@login_required
+@require_POST
+def invitation_answer(request, number):
+    """An invited workplace says what it wants: ask the colleagues (alone: join at once), or say no."""
+    ticket = get_object_or_404(Ticket, number=number, type="union_join")
+    try:
+        if request.POST.get("answer") == "yes":
+            services.accept_invitation(ticket, request.member)
+            ticket.refresh_from_db()
+            if ticket.status == "done":
+                messages.success(request, _("Your workplace is in the union now."))
+            else:
+                messages.success(request, _("Your colleagues can vote on it now."))
+        else:
+            services.decline_invitation(ticket, request.member)
+            messages.success(request, _("Thank you for telling us."))
+    except ERRORS as e:
+        messages.error(request, str(e))
+    return redirect("tickets:detail", number=number)
 
 
 @login_required
@@ -138,7 +176,7 @@ def union_leave(request, slug, unit_slug):
     unit = get_object_or_404(Unit, slug=unit_slug)
     try:
         services.leave_union(request.member, union, unit)
-        messages.success(request, _("The request to leave was sent to the unit's council."))
+        messages.success(request, _("The people who work there decide about it now."))
     except ERRORS as e:
         messages.error(request, str(e))
     return redirect("bodies:union", slug=slug)
@@ -157,7 +195,7 @@ def union_decide(request, slug):
         services.open_decision(
             request.member, union, request.POST.get("title", ""), request.POST.get("text", ""), kind, payload
         )
-        messages.success(request, _("The decision is open for the delegates."))
+        messages.success(request, _("The others can vote on it now."))
     except ERRORS as e:
         messages.error(request, str(e))
     return redirect("bodies:union", slug=slug)
@@ -181,7 +219,7 @@ def give_advice(request, number, union_pk):
     union = get_object_or_404(Union, pk=union_pk)
     try:
         duties.give_advice(ticket, request.member, union, request.POST.get("body", ""))
-        messages.success(request, _("Your advice was added."))
+        messages.success(request, _("Thank you. Your advice is on this page now."))
     except ERRORS as e:
         messages.error(request, str(e))
     return redirect("tickets:detail", number=number)
@@ -204,7 +242,7 @@ def nomination_answer(request, pk):
     try:
         if request.POST.get("answer") == "accept":
             experts.accept(nomination, request.member)
-            messages.success(request, _("Thank you. The planning group will decide whether to approve you."))
+            messages.success(request, _("Thank you. The members who write the plan decide about it."))
         else:
             experts.decline(nomination, request.member)
     except ERRORS as e:
@@ -248,14 +286,20 @@ def local_new(request):
                 request.POST.get("prefix", ""),
                 request.POST.get("level", "town"),
             )
-            messages.success(request, _("Random members of the area will now decide."))
+            messages.success(request, _("Members who live there, chosen at random, decide about it now."))
             return redirect("tickets:detail", number=ticket.number)
         except ERRORS as e:
             messages.error(request, str(e))
     return render(
         request,
         "bodies/local_new.html",
-        {"levels": LocalCouncil.LEVELS, "needed": get_param("governance.local.min_members")},
+        {
+            "levels": LocalCouncil.LEVELS,
+            "level": request.POST.get("level", "town"),
+            "typed": request.POST,
+            "needed": get_param("governance.local.min_members"),
+            "start_of_postcode": (request.member.postcode or "")[:2],
+        },
     )
 
 
@@ -281,7 +325,7 @@ def local_decide(request, pk):
         ticket = local.propose_decision(
             request.member, council, request.POST.get("title", ""), request.POST.get("text", "")
         )
-        messages.success(request, _("Random members of the area will now decide."))
+        messages.success(request, _("Members who live there, chosen at random, decide about it now."))
         return redirect("tickets:detail", number=ticket.number)
     except ERRORS as e:
         messages.error(request, str(e))
@@ -333,7 +377,7 @@ def consumer_new(request):
             return redirect("bodies:consumer", pk=council.pk)
         except ERRORS as e:
             messages.error(request, str(e))
-    return render(request, "bodies/consumer_new.html")
+    return render(request, "bodies/consumer_new.html", {"typed": request.POST})
 
 
 @login_required
@@ -358,7 +402,7 @@ def guideline_propose(request, pk):
         consumers.propose_guideline(
             request.member, council, request.POST.get("title", ""), request.POST.get("text", "")
         )
-        messages.success(request, _("The members can vote for 7 days."))
+        messages.success(request, _("The group can vote on it for 7 days."))
     except ERRORS as e:
         messages.error(request, str(e))
     return redirect("bodies:consumer", pk=pk)
@@ -401,14 +445,14 @@ def _my_bodies(member):
             if not d.votes.filter(unit=row.unit).exists():
                 waiting.append(
                     {
-                        "text": _("Vote for your unit: %(title)s") % {"title": d.title},
+                        "text": _("Vote for your workplace: %(title)s") % {"title": d.title},
                         "url": f"/bodies/unions/{union.slug}/",
                     }
                 )
     for n in ExpertNomination.objects.filter(member=member, status="pending"):
         waiting.append(
             {
-                "text": _("%(union)s names you as an expert adviser") % {"union": n.union.name},
+                "text": _("“%(union)s” asks you to give advice on the plan") % {"union": n.union.name},
                 "url": "/bodies/nominations/",
             }
         )
@@ -422,7 +466,7 @@ def _my_bodies(member):
             if not g.votes.filter(member=member).exists():
                 waiting.append(
                     {
-                        "text": _("Vote on the guideline: %(title)s") % {"title": g.title},
+                        "text": _("Shall your group wish for this: %(title)s?") % {"title": g.title},
                         "url": f"/bodies/consumers/{c.pk}/",
                     }
                 )

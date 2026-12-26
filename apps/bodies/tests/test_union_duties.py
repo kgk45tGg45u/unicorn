@@ -36,15 +36,15 @@ def test_a_ticket_about_a_chair_offer_notifies_the_unions_delegates_and_its_meth
     )
     assert AdviceRequest.objects.filter(ticket=ticket, union=union).exists()
     for who in (people[0], solo_member):
-        assert Notification.objects.filter(member=who, text__contains="asked to advise").exists()
-    assert not Notification.objects.filter(member=people[1], text__contains="asked to advise").exists()
+        assert Notification.objects.filter(member=who, text__contains="Your union is asked for advice").exists()
+    assert not Notification.objects.filter(member=people[1], text__contains="Your union is asked for advice").exists()
     ticket.refresh_from_db()
     assert ticket.decision_method == "none" and ticket.status == "open"  # the method is the type's own (HF-15)
     comment = duties.give_advice(ticket, people[0], union, "Use rounded corners and a non-toxic finish.")
     assert duties.advice_comment_ids(ticket) == {comment.pk: union.name}
     ticket.refresh_from_db()
     assert ticket.decision_method == "none"
-    with pytest.raises(services.BodyError, match="Only the delegates"):
+    with pytest.raises(services.BodyError, match="Only those who speak for a workplace"):
         duties.give_advice(ticket, people[1], union, "I am only a council member")
 
 
@@ -66,7 +66,7 @@ def test_the_ticket_page_shows_advice_first_and_marked_not_binding(client):
     duties.give_advice(ticket, people[0], union, "The union's answer")
     client.force_login(people[1].user)
     page = client.get(f"/tickets/{ticket.number}/").content.decode()
-    assert "(not binding)" in page
+    assert "It is only advice" in page
     assert page.index("The union&#x27;s answer") < page.index("An ordinary comment") or page.index(
         "The union's answer"
     ) < page.index("An ordinary comment")
@@ -161,7 +161,7 @@ def test_the_path_offers_the_list_of_a_union(client):
 def test_a_template_with_bad_numbers_is_refused_when_opened():
     union, crew, people, solo, solo_member = active_union()
     chair = catalogue.create_item("Oak chair", "product", "pc")
-    with pytest.raises(services.BodyError, match="input"):
+    with pytest.raises(services.BodyError, match="each thing that is needed"):
         services.open_decision(
             people[0],
             union,

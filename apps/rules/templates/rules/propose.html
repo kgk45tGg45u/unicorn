@@ -1,24 +1,19 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Propose a change" %} · Unicorn{% endblock %}
+{% load i18n ui_tags rule_tags %}
+{% block title %}{% translate "Suggest something else" %} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'rules:history' rule.key %}">{% icon "back" %}{% translate "Back to this rule" %}</a>{% endblock %}
 {% block content %}
-<h1 class="h3">{% translate "Propose a change" %}</h1>
-<p><code>{{ param.key }}</code></p>
-<p>{{ param.help }}</p>
-<dl class="row">
-  <dt class="col-sm-3">{% translate "Now" %}</dt><dd class="col-sm-9">{{ param.value }}</dd>
-  <dt class="col-sm-3">{% translate "Allowed" %}</dt>
-  <dd class="col-sm-9">{% if param.choices %}{{ param.choices|join:", " }}{% elif param.min_value or param.max_value %}{{ param.min_value|default:"–" }} … {{ param.max_value|default:"–" }}{% else %}{% translate "any" %}{% endif %}</dd>
-  <dt class="col-sm-3">{% translate "Decided by" %}</dt><dd class="col-sm-9">{{ tier_words }}</dd>
-  <dt class="col-sm-3">{% translate "How" %}</dt><dd class="col-sm-9">{{ route }}</dd>
-</dl>
-{% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
-<form method="post">{% csrf_token %}
-  <div class="mb-3"><label class="form-label" for="new_value">{% translate "New value" %}</label>
-    <input class="form-control" id="new_value" name="new_value" required></div>
-  <div class="mb-3"><label class="form-label" for="reason">{% translate "Why should it change?" %}</label>
-    <textarea class="form-control" id="reason" name="reason" rows="3" required></textarea></div>
-  <button class="btn btn-primary">{% translate "Send" %}</button>
-  <a class="btn btn-link" href="{% url 'rules:index' %}">{% translate "Back to the rules" %}</a>
-</form>
+<h1>{{ name }}</h1>
+<p class="lead reading">{% blocktranslate %}Now: {{ now }}.{% endblocktranslate %} {{ more }}</p>
+{% if is_basic %}<p class="reading">{{ how }}</p><p><a class="btn btn-primary" href="{% url 'tickets:hard_frame_new' %}">{% translate "Change a basic rule" %}</a></p>
+{% else %}<form method="post" novalidate>{% csrf_token %}
+  {% translate "What should it be?" as question %}{% rule_value rule label=question typed=typed %}
+  <div class="ask"><label class="form-label" for="reason">{% translate "Why?" %}</label><div class="form-text">{% translate "One or two sentences. The people who decide read them." %}</div><textarea class="form-control" id="reason" name="reason" rows="3">{{ typed.reason }}</textarea></div>
+  {% if in_plan %}<fieldset class="ask"><legend class="form-label">{% translate "How should it be decided?" %}</legend><div class="form-text">{% if plan_open %}{% translate "This rule belongs to the yearly plan." %}{% else %}{% blocktranslate with a=plan_days.first b=plan_days.last %}This rule belongs to the yearly plan. Suggestions for the plan are collected from {{ a }} to {{ b }}.{% endblocktranslate %}{% endif %}</div><div class="choices">
+    {% if plan_open %}<label class="choice" for="into-plan"><input class="form-check-input" type="radio" name="into" id="into-plan" value="plan_proposal" checked><span><b>{% translate "With the next plan" %}</b><span>{% translate "The members who write the plans look at it." %}</span></span></label>{% endif %}
+    <label class="choice" for="into-vote"><input class="form-check-input" type="radio" name="into" id="into-vote" value="referendum_request"{% if not plan_open %} checked{% endif %}><span><b>{% translate "All members vote on it" %}</b><span>{% translate "First other members have to sign that they want this vote." %}</span></span></label>
+    {% if at_once %}<label class="choice" for="into-now"><input class="form-check-input" type="radio" name="into" id="into-now" value="plan_emergency"><span><b>{% translate "At once" %}</b><span>{% translate "You helped to write this plan, and one of the signs has been “not good” for some time. Members chosen at random decide about it." %}</span></span></label>{% endif %}</div></fieldset>
+  {% else %}<div class="tip">{% icon "bulb" %}<p>{{ how }}</p></div>{% endif %}
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Send it" %}</button></p>
+</form>{% endif %}
 {% endblock %}

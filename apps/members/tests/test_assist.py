@@ -70,7 +70,7 @@ def test_a_ticket_and_a_comment_store_the_helper(client):
     comment = Comment.objects.get()
     assert comment.author == helped and comment.acted_by == helper
     page = client.get(f"/tickets/{ticket.number}/").content.decode()
-    assert "on their behalf" in page and helper.number in page
+    assert f"written by Helper, {helper.number}, for them" in page
     client.post("/tickets/new/idea/", {"title": "An idea", "body_md": "A better bench", "scope": "all"})
     mine = Ticket.objects.filter(author=helped).first()
     assert mine is not None and mine.acted_by == helper

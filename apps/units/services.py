@@ -50,6 +50,16 @@ def is_council_member(member, unit) -> bool:
     return council_members(unit).filter(member=member).exists()
 
 
+def called(text):
+    """A workplace by its short name in the address, or by its name when only one is called that. None otherwise."""
+    text = (text or "").strip()
+    found = Unit.objects.filter(slug=text.lower()).first()
+    if found or not text:
+        return found
+    same = Unit.objects.filter(name__iexact=text).exclude(status__in=("closed", "merged"))[:2]
+    return same[0] if len(same) == 1 else None
+
+
 def has_council(unit) -> bool:
     """HF-20: a unit with two or more workers has a working council."""
     return workers(unit).count() >= 2

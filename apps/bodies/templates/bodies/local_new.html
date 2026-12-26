@@ -1,14 +1,13 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Ask for a local council" %} · Unicorn{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Start a local group" %} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'bodies:index' %}">{% icon "back" %}{% translate "Groups that help others" %}</a>{% endblock %}
 {% block content %}
-<h1>{% translate "Ask for a local council" %}</h1>
-<p>{% blocktranslate with n=needed %}A council can open when at least {{ n }} members live in its area. Random members of that area decide whether it opens.{% endblocktranslate %}</p>
-<form method="post">{% csrf_token %}
-  <div class="mb-3"><label class="form-label" for="name">{% translate "Name of the council" %}</label><input class="form-control" id="name" name="name" required></div>
-  <div class="mb-3"><label class="form-label" for="prefix">{% translate "Postcodes starting with" %}</label><input class="form-control" id="prefix" name="prefix" required maxlength="12"></div>
-  <div class="mb-3"><label class="form-label" for="level">{% translate "Level" %}</label>
-    <select class="form-select" id="level" name="level">{% for value, label in levels %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select></div>
-  <button class="btn btn-primary">{% translate "Ask" %}</button>
-</form>
+<h1>{% translate "Start a local group" %}</h1>
+<p class="lead reading">{% blocktranslate with n=needed %}Everybody who lives in the area is part of it. It needs at least {{ n }} members who live there. Some of them, chosen at random, decide whether it starts.{% endblocktranslate %}</p>
+<form method="post" novalidate>{% csrf_token %}
+  <div class="ask"><label class="form-label" for="name">{% translate "What is its name?" %}</label><div class="form-text">{% translate "For example: Berlin-Mitte" %}</div><input class="form-control middle" id="name" name="name" maxlength="80" value="{{ typed.name }}"></div>
+  <div class="ask"><label class="form-label" for="prefix">{% translate "With which numbers does the postcode start?" %}</label><div class="form-text">{% translate "The fewer numbers you write, the bigger is the area. For example: 10 for all postcodes from 10000 to 10999" %}</div><input class="form-control short" id="prefix" name="prefix" inputmode="numeric" maxlength="12" value="{{ typed.prefix|default:start_of_postcode }}"></div>
+  <fieldset class="ask"><legend class="form-label">{% translate "How big is the area?" %}</legend><div class="choices">{% for value, label in levels %}<label class="choice" for="level-{{ value }}"><input class="form-check-input" type="radio" name="level" id="level-{{ value }}" value="{{ value }}"{% if value == level %} checked{% endif %}><span><b>{{ label|capfirst }}</b></span></label>{% endfor %}</div></fieldset>
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Ask the members there" %}</button></p></form>
 {% endblock %}

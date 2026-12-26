@@ -26,8 +26,8 @@ def test_open_books_shows_each_closed_month_with_its_inputs_and_the_lights(clien
     response = client.get("/open-books/")
     text = response.content.decode()
     assert response.status_code == 200
-    assert "Each closed month" in text and "Warning lights" in text and "(H " in text
-    assert "Download all monthly accounts" in text and "Data for forecasts" in text
+    assert "The months before" in text and "How we are doing" in text and "(H " in text
+    assert "All numbers of each month" in text and "/open-books/forecast-data.csv" in text
     assert "tax = 1 - (C + S - T) / H" in text
 
 
@@ -65,7 +65,8 @@ def test_a_forecast_attaches_to_a_ticket_and_is_shown(client):
     assert Forecast.objects.get() == forecast and forecast.goals["independent"] is False
     client.force_login(author.user)
     page = client.get(f"/tickets/{ticket.number}/").content.decode()
-    assert "Forecasts" in page and "0.1000 / 0.9500 / 1.0000" in page and "Ran seed 3" in page
+    assert "What would happen then" in page and "10% after 10 years, 95% after 20 years, 100% after 30 years" in page
+    assert "We need less from outside: <b>no</b>" in page and "Ran seed 3" in page
     with pytest.raises(forecasts.ForecastError):
         forecasts.attach(ticket, author, {}, "2")
     assert CHECK

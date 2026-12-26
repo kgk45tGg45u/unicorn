@@ -1,17 +1,16 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Form a union" %} · Unicorn{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Start a union of workplaces" %} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'bodies:index' %}">{% icon "back" %}{% translate "Groups that help others" %}</a>{% endblock %}
 {% block content %}
-<h1>{% translate "Form a union" %}</h1>
-<p>{% translate "A union brings together units of related trades. It gives advice, trade standards and recipe templates. It cannot command any unit. Your unit's council first decides whether your unit joins." %}</p>
-{% if not units %}<div class="alert alert-warning">{% translate "Only the responsible of a unit can form a union. You do not speak for any unit yet." %}</div>{% else %}
-<form method="post">{% csrf_token %}
-  <div class="mb-3"><label class="form-label" for="unit">{% translate "Your unit" %}</label>
-    <select class="form-select" id="unit" name="unit">{% for u in units %}<option value="{{ u.pk }}">{{ u.name }}</option>{% endfor %}</select></div>
-  <div class="mb-3"><label class="form-label" for="name">{% translate "Name of the union" %}</label><input class="form-control" id="name" name="name" required maxlength="80"></div>
-  <div class="mb-3"><label class="form-label" for="trade_codes">{% translate "Trade codes it covers (separated by commas)" %}</label><input class="form-control" id="trade_codes" name="trade_codes" required></div>
-  <div class="mb-3"><label class="form-label" for="description">{% translate "What is it for?" %}</label><textarea class="form-control" id="description" name="description" rows="3"></textarea></div>
-  <button class="btn btn-primary">{% translate "Form the union" %}</button>
-</form>
-{% endif %}
+<h1>{% translate "Start a union of workplaces" %}</h1>
+<p class="lead reading">{% translate "Workplaces that do the same kind of work help each other: they give advice and write down how to do something well." %}</p>
+{% if not units %}<div class="tip">{% icon "bulb" %}<p>{% translate "Only the contact person of a workplace can start a union. You are not the contact person of a workplace yet." %} <a href="{% url 'units:list' %}">{% translate "See the workplaces" %}</a></p></div>
+{% else %}<form method="post" novalidate>{% csrf_token %}
+  {% if units|length == 1 %}<input type="hidden" name="unit" value="{{ units.0.pk }}">{% else %}<div class="ask"><label class="form-label" for="unit">{% translate "Which of your workplaces starts it?" %}</label><select class="form-select middle" id="unit" name="unit">{% for u in units %}<option value="{{ u.pk }}">{{ u.name }}</option>{% endfor %}</select></div>{% endif %}
+  <div class="ask"><label class="form-label" for="name">{% translate "What is its name?" %}</label><div class="form-text">{% translate "For example: Bakers in Unicorn" %}</div><input class="form-control middle" id="name" name="name" maxlength="80" value="{{ typed.name }}"></div>
+  <div class="ask"><label class="form-label" for="trade_codes">{% translate "For which kinds of work is it?" %}</label><div class="form-text">{% translate "If there are several, write commas between them. For example: baking, cooking" %}</div><input class="form-control" id="trade_codes" name="trade_codes" value="{{ typed.trade_codes }}" list="kinds-of-work"><datalist id="kinds-of-work">{% for work in works %}<option value="{{ work }}"></option>{% endfor %}</datalist></div>
+  <div class="ask"><label class="form-label" for="description">{% translate "What do you want to do together?" %} <span class="optional">{% translate "(you can leave this empty)" %}</span></label><textarea class="form-control" id="description" name="description" rows="3">{{ typed.description }}</textarea></div>
+  <div class="tip">{% icon "bulb" %}<p>{% translate "Do you have colleagues? Then they decide first whether your workplace joins." %}</p></div>
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Start the union" %}</button></p></form>{% endif %}
 {% endblock %}

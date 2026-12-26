@@ -149,4 +149,4 @@ def hours_by_use(period, previous_inventory=ZERO) -> dict:
     }
 
 
-RESIDUAL_WORDS = _("The recipes and the real hours have drifted apart.")
+RESIDUAL_WORDS = _("The real hours are far from what the workplaces have written.")

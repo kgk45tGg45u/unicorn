@@ -1,32 +1,19 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Unions and councils" %} · Unicorn{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Groups that help others" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "Unions and councils" %}</h1>
-<p class="text-muted">{% translate "Unions of related trades, councils of the members who live in an area, and consumers' councils. They advise and propose. None of them gives orders to anyone." %}</p>
-<form method="get" class="d-flex gap-2 mb-3" role="search">
-  <input class="form-control" type="search" name="q" value="{{ q }}" aria-label="{% translate 'Search' %}" placeholder="{% translate 'Search by name, trade, topic or postcode' %}">
-  <button class="btn btn-outline-primary">{% translate "Search" %}</button>
-</form>
-
-<h2 class="h4">{% translate "Unions" %}</h2>
-<ul class="list-group mb-2">
-  {% for u in unions %}<li class="list-group-item"><a href="{% url 'bodies:union' u.slug %}">{{ u.name }}</a> <span class="badge text-bg-secondary">{{ u.get_status_display }}</span></li>
-  {% empty %}<li class="list-group-item text-muted">{% translate "No unions yet." %}</li>{% endfor %}
-</ul>
-{% if request.member %}<p><a href="{% url 'bodies:union_new' %}">{% translate "Form a union" %}</a></p>{% endif %}
-
-<h2 class="h4">{% translate "Local councils" %}</h2>
-<ul class="list-group mb-2">
-  {% for c in councils %}<li class="list-group-item"><a href="{% url 'bodies:local' c.pk %}">{{ c.name }}</a> <span class="text-muted">{{ c.get_level_display }} · {{ c.country }} {{ c.postcode_prefix }}</span></li>
-  {% empty %}<li class="list-group-item text-muted">{% translate "No local councils yet." %}</li>{% endfor %}
-</ul>
-{% if request.member %}<p><a href="{% url 'bodies:local_new' %}">{% translate "Ask for a council in my area" %}</a></p>{% endif %}
-
-<h2 class="h4">{% translate "Consumers' councils" %}</h2>
-<ul class="list-group mb-2">
-  {% for c in consumer_councils %}<li class="list-group-item"><a href="{% url 'bodies:consumer' c.pk %}">{{ c.name }}</a> <span class="text-muted">{{ c.topic }}</span></li>
-  {% empty %}<li class="list-group-item text-muted">{% translate "No consumers' councils yet." %}</li>{% endfor %}
-</ul>
-{% if request.member %}<p><a href="{% url 'bodies:consumer_new' %}">{% translate "Form a consumers' council" %}</a></p>{% endif %}
+<h1>{% translate "Groups that help others" %}</h1>
+<p class="lead reading">{% translate "They help each other, give advice and make suggestions. No group can tell anybody what to do." %}</p>
+{% if not q %}{% if not q %}{% if not q %}{% if mine.unions or mine.local or mine.consumers or mine.waiting %}<section class="card hours-card"><div class="card-body">{% include "bodies/_my_bodies.html" %}</div></section>{% endif %}{% endif %}{% endif %}{% endif %}
+<form method="get" class="ask" role="search"><label class="form-label" for="q">{% translate "Are you looking for a group?" %}</label><div class="form-text">{% translate "Write its name, what it is about, or your postcode." %}</div>
+  <div class="with-unit"><input class="form-control middle" type="search" id="q" name="q" value="{{ q }}"><button class="btn btn-outline-primary" type="submit">{% icon "search" %}{% translate "Search" %}</button>{% if q %}<a href="{% url 'bodies:index' %}">{% translate "Show all" %}</a>{% endif %}</div></form>
+<h2>{% translate "Local groups" %}</h2><p class="text-muted reading">{% translate "For everything that concerns a town or an area." %}</p>
+<ul class="rows narrow">{% for c in councils %}<li><a class="row-link" href="{% url 'bodies:local' c.pk %}">{% icon "pin" %}<span><b>{{ c.name }}</b><span class="line">{% blocktranslate with prefix=c.postcode_prefix %}postcodes with {{ prefix }} …{% endblocktranslate %}{% if c.country != "DE" %} · {{ c.country }}{% endif %}</span></span>{% icon "next" %}</a></li>{% empty %}<li>{% if q %}{% translate "None with these words." %}{% else %}{% translate "There is none yet." %}{% endif %}</li>{% endfor %}</ul>
+{% if request.member %}<p class="mt-2"><a href="{% url 'bodies:local_new' %}">{% translate "Start a local group" %}</a></p>{% endif %}
+<h2>{% translate "Groups of customers" %}</h2><p class="text-muted reading">{% translate "For people who use the same things and want them to be good." %}</p>
+<ul class="rows narrow">{% for c in consumer_councils %}<li><a class="row-link" href="{% url 'bodies:consumer' c.pk %}">{% icon "people" %}<span><b>{{ c.name }}</b><span class="line">{{ c.topic }}</span></span>{% icon "next" %}</a></li>{% empty %}<li>{% if q %}{% translate "None with these words." %}{% else %}{% translate "There is none yet." %}{% endif %}</li>{% endfor %}</ul>
+{% if request.member %}<p class="mt-2"><a href="{% url 'bodies:consumer_new' %}">{% translate "Start a group of customers" %}</a></p>{% endif %}
+<h2>{% translate "Unions of workplaces" %}</h2><p class="text-muted reading">{% translate "For workplaces that do the same kind of work and want to help each other." %}</p>
+<ul class="rows narrow">{% for u in unions %}<li><a class="row-link" href="{% url 'bodies:union' u.slug %}">{% icon "work" %}<span><b>{{ u.name }}</b><span class="line">{{ u.trade_codes|join:", " }}{% if u.status == "forming" %} · {{ u.get_status_display }}{% endif %}</span></span>{% icon "next" %}</a></li>{% empty %}<li>{% if q %}{% translate "None with these words." %}{% else %}{% translate "There is none yet." %}{% endif %}</li>{% endfor %}</ul>
+{% if request.member %}<p class="mt-2"><a href="{% url 'bodies:union_new' %}">{% translate "Start a union of workplaces" %}</a></p>{% endif %}
 {% endblock %}

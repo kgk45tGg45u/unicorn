@@ -67,12 +67,12 @@ def test_the_member_can_decline_and_only_the_named_member_can_answer():
     g, members = _group_today()
     nominee, other = _outsiders(g, members, 2)
     nomination = ExpertNomination.objects.get(decision=_name(union, people, solo_member, nominee))
-    with pytest.raises(services.BodyError, match="not waiting for your answer"):
+    with pytest.raises(services.BodyError, match="nothing for you to answer"):
         experts.accept(nomination, other)
     experts.decline(nomination, nominee)
     nomination.refresh_from_db()
     assert nomination.status == "declined" and not ExpertAdviser.objects.exists()
-    with pytest.raises(services.BodyError, match="not waiting"):
+    with pytest.raises(services.BodyError, match="nothing for you to answer"):
         experts.accept(nomination, nominee)
 
 
@@ -96,7 +96,7 @@ def test_an_advisers_vote_in_the_group_is_refused():
     nominee = _outsiders(g, members, 1)[0]
     adviser = experts.accept(ExpertNomination.objects.get(decision=_name(union, people, solo_member, nominee)), nominee)
     d = group.propose_adviser(g, g.seats.first().member, adviser)
-    with pytest.raises(plan_services.PlanError, match="Only members of the planning group"):
+    with pytest.raises(plan_services.PlanError, match="Only the members who write the plans"):
         group.vote(d, nominee, True)
 
 
@@ -108,7 +108,7 @@ def test_a_seat_of_the_group_cannot_be_nominated_and_a_late_nomination_is_refuse
         services.open_decision(
             people[0], union, "Name a seat", kind="nominate_expert", payload={"member": seat_member.number}
         )
-    with pytest.raises(services.BodyError, match="verified member"):
+    with pytest.raises(services.BodyError, match="the number of a member"):
         services.open_decision(
             people[0], union, "Name nobody", kind="nominate_expert", payload={"member": "M-0000-0000"}
         )

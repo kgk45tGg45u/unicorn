@@ -18,7 +18,7 @@ from .models import BudgetLine, ClosureItem, FocusItem, InvestmentItem, PlanVari
 def _need_seat(member, variant):
     group = variant.period.groups.filter(kind="yearly").first()
     if group is None or not group_module.is_seat(member, group):
-        raise services.PlanError(_("Only members of the planning group can change the plans."))
+        raise services.PlanError(_("Only the members who write the plans can change them."))
 
 
 def create_variant(member, period, name, copy_from=None) -> PlanVariant:
@@ -26,11 +26,11 @@ def create_variant(member, period, name, copy_from=None) -> PlanVariant:
     source = copy_from or period.variants.filter(is_default=True).first()
     group = period.groups.filter(kind="yearly").first()
     if group is None or not group_module.is_seat(member, group):
-        raise services.PlanError(_("Only members of the planning group can change the plans."))
+        raise services.PlanError(_("Only the members who write the plans can change them."))
     if not (name or "").strip():
-        raise services.PlanError(_("Please name the plan."))
+        raise services.PlanError(_("Please give the plan a name."))
     if period.variants.filter(name=name.strip()).exists():
-        raise services.PlanError(_("A plan with this name exists already."))
+        raise services.PlanError(_("There is a plan with this name already."))
     with transaction.atomic():
         v = PlanVariant.objects.create(
             period=period,
@@ -63,7 +63,7 @@ def copy_variant(member, variant, name):
 def _editable(variant, member):
     _need_seat(member, variant)
     if variant.submitted:
-        raise services.PlanError(_("This plan is already submitted."))
+        raise services.PlanError(_("This plan is finished. Nobody can change it any more."))
 
 
 def set_parameter(member, variant, key, value):
@@ -71,7 +71,7 @@ def set_parameter(member, variant, key, value):
     _editable(variant, member)
     p = Parameter.objects.filter(key=key).first()
     if p is None or p.tier != "plan":
-        raise services.PlanError(_("A yearly plan can only set defaults of the plan tier."))
+        raise services.PlanError(_("A plan can only change rules that belong to it."))
     try:
         value = validate_value(
             key=key, type=p.type, value=value, min_value=p.min_value, max_value=p.max_value, choices=p.choices
@@ -90,7 +90,7 @@ def set_budget_line(member, variant, category, hours=0, eur=0, trade_code=""):
     except InvalidOperation:
         raise services.PlanError(_("Please enter numbers.")) from None
     if hours < 0 or eur < 0:
-        raise services.PlanError(_("Budget lines cannot be negative."))
+        raise services.PlanError(_("Please write a number that is not below zero."))
     line, _created = BudgetLine.objects.update_or_create(
         variant=variant, category=category, trade_code=trade_code, defaults={"hours": hours, "eur": eur}
     )
@@ -105,8 +105,42 @@ def set_months(member, variant, hours_per_month, euros_in_per_month):
     return variant
 
 
+def set_every_month(member, variant, hours, euros_in):
+    """The same number for every month: how many hours of work the plan counts on, and how many euros come in."""
+    try:
+        hours, euros_in = Decimal(str(hours or 0)), Decimal(str(euros_in or 0))
+    except InvalidOperation:
+        raise services.PlanError(_("Please enter numbers.")) from None
+    if hours < 0 or euros_in < 0:
+        raise services.PlanError(_("Please write a number that is not below zero."))
+    months = variant.period.months
+    return set_months(member, variant, [hours] * months, [euros_in] * months)
+
+
+def set_summary(member, variant, text):
+    """What this plan is about, in the words of the group. Members read it before they vote."""
+    _editable(variant, member)
+    variant.summary_md = (text or "").strip()
+    variant.save(update_fields=["summary_md"])
+    return variant
+
+
+LISTS = {"budget": BudgetLine, "invest": InvestmentItem, "focus": FocusItem, "closure": ClosureItem}
+
+
+def take_out(member, variant, kind, pk):
+    """Take one line out of a plan that is still being written."""
+    _editable(variant, member)
+    if kind not in LISTS:
+        raise services.PlanError(_("Please choose what should be taken out."))
+    LISTS[kind].objects.filter(variant=variant, pk=pk).delete()
+    return variant
+
+
 def add_investment(member, variant, title, eur=0, hours=0, unit=None, item=None, trade_code="", priority=100):
     _editable(variant, member)
+    if not (title or "").strip():
+        raise services.PlanError(_("Please write what should be bought or built."))
     return InvestmentItem.objects.create(
         variant=variant,
         title=title,
@@ -121,13 +155,19 @@ def add_investment(member, variant, title, eur=0, hours=0, unit=None, item=None,
 
 def add_focus(member, variant, text, item=None, trade_code=""):
     _editable(variant, member)
+    if not (text or "").strip():
+        raise services.PlanError(_("Please write what we should do more of."))
     return FocusItem.objects.create(variant=variant, text=text, item=item, trade_code=trade_code)
 
 
 def add_closure(member, variant, from_date, hearing_until, item=None, trade_code="", unit=None):
     _editable(variant, member)
+    if not (item or unit or (trade_code or "").strip()):
+        raise services.PlanError(_("Please write what should stop."))
     if hearing_until >= from_date:
-        raise services.PlanError(_("The hearing must end before the closing day."))
+        raise services.PlanError(
+            _("People have to be able to say what they think before it stops. Please choose an earlier day for that.")
+        )
     return ClosureItem.objects.create(
         variant=variant, from_date=from_date, hearing_until=hearing_until, item=item, trade_code=trade_code, unit=unit
     )
@@ -164,9 +204,9 @@ def submit_variant(member, variant):
 def leave_out(member, proposal, reason):
     group = proposal.period.groups.filter(kind="yearly").first()
     if group is None or not group_module.is_seat(member, group):
-        raise services.PlanError(_("Only members of the planning group can decide this."))
+        raise services.PlanError(_("Only the members who write the plans can decide this."))
     if not (reason or "").strip():
-        raise services.PlanError(_("Please say why the proposal is left out."))
+        raise services.PlanError(_("Please write why it is in no plan."))
     proposal.status, proposal.left_out_reason = "left_out", reason.strip()[:300]
     proposal.save(update_fields=["status", "left_out_reason"])
     return proposal
@@ -178,13 +218,13 @@ def finish_drafting(period) -> list:
     low, high = int(get_param("plan.variants_min")), int(get_param("plan.variants_max"))
     if not low <= len(submitted) <= high:
         raise services.PlanError(
-            _("The group must submit between %(a)s and %(b)s whole plans; it has %(n)s.")
+            _("There have to be between %(a)s and %(b)s finished plans. Now there are %(n)s.")
             % {"a": low, "b": high, "n": len(submitted)}
         )
     with transaction.atomic():
         for proposal in period.proposals.filter(status="open"):
             proposal.status = "left_out"
-            proposal.left_out_reason = _("The planning group did not include it in a plan.")
+            proposal.left_out_reason = _("The members who wrote the plans did not take it.")
             proposal.save(update_fields=["status", "left_out_reason"])
         period.status = "comments"
         period.save(update_fields=["status"])

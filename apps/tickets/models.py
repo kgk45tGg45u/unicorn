@@ -21,24 +21,24 @@ class Ticket(models.Model):
     )  # the helper, when this was done "on behalf of" the owner (P13.T10)
 
     SCOPES = [
-        ("unit", _("one unit")),
-        ("union", _("one union")),
+        ("unit", _("one workplace")),
+        ("union", _("one union of workplaces")),
         ("local", _("one area")),
         ("all", _("all of Unicorn")),
     ]
     STATUSES = [
-        ("draft", _("draft")),
+        ("draft", _("not sent yet")),
         ("open", _("open")),
-        ("confirming", _("with random confirmers")),
-        ("panel", _("with a panel of 12")),
-        ("petition", _("open for a petition")),
-        ("referendum", _("in a vote of all members")),
-        ("approved", _("approved")),
-        ("rejected", _("rejected")),
-        ("in_action", _("being carried out")),
+        ("confirming", _("members look at it")),
+        ("panel", _("12 members look at it")),
+        ("petition", _("a petition is running")),
+        ("referendum", _("all members vote on it")),
+        ("approved", _("the answer is yes")),
+        ("rejected", _("the answer is no")),
+        ("in_action", _("it is being done")),
         ("done", _("done")),
-        ("withdrawn", _("withdrawn")),
-        ("expired", _("expired")),
+        ("withdrawn", _("taken back")),
+        ("expired", _("the time is over")),
     ]
 
     number = models.CharField(max_length=9, unique=True)
@@ -90,15 +90,22 @@ class Ticket(models.Model):
 
     @property
     def decision_question(self) -> str:
-        """The question the deciders answer with yes or no."""
+        """The question the deciders answer with yes or no. Most of the short texts end with their own question."""
         if (self.action_payload or {}).get("then") == "referendum":
-            return str(_("Is this proposal complete and understandable? You are not asked whether you agree with it."))
-        return str(_("Should this go ahead?"))
+            return str(
+                _(
+                    "Is everything there that people need to know, and can everybody understand it? You are not "
+                    "asked whether you agree."
+                )
+            )
+        if self.type in ("delegate", "task_list", "parameter_change", "plan_emergency"):
+            return str(_("Shall we do this?"))
+        return str(_("What do you say?"))
 
     @property
     def type_label(self):
         info = self.type_info
-        return info.label if info else self.type
+        return (info.noun or info.label) if info else self.type
 
 
 class Comment(models.Model):
@@ -231,11 +238,11 @@ class Flag(models.Model):
         (t, t) for t in ("offer", "comment", "ticket", "profile", "hours", "payment", "review", "guideline", "thanks")
     ]
     REASONS = [
-        ("illegal", _("illegal")),
-        ("wrong_data", _("wrong data or fraud")),
-        ("harassment", _("harassment")),
-        ("privacy", _("privacy")),
-        ("other", _("other")),
+        ("illegal", _("it is against the law")),
+        ("wrong_data", _("it is not true, or somebody cheats")),
+        ("harassment", _("it insults or threatens somebody")),
+        ("privacy", _("it shows something private")),
+        ("other", _("something else")),
     ]
 
     target_type = models.CharField(max_length=10, choices=TARGETS)

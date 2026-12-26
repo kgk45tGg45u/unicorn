@@ -1,17 +1,20 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n ui_tags %}
 {% block title %}{{ info.label }} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'tickets:new' %}">{% icon "back" %}{% translate "What do you want to do?" %}</a>{% endblock %}
 {% block content %}
 <h1>{{ info.label }}</h1>
-<form method="post">{% csrf_token %}
-  {% for field in form %}
-  <div class="mb-3">
-    <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
-    {{ field }}
-    {% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
-  </div>
-  {% endfor %}
-  <button class="btn btn-primary">{% translate "Send" %}</button>
-  <a class="btn btn-link" href="{% url 'tickets:new' %}">{% translate "Back" %}</a>
+{% for e in form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ e }}</div>{% endfor %}
+<form method="post" novalidate>{% csrf_token %}
+  {% if form.unit %}{% ask form.unit css="middle" %}{% endif %}
+  {% ask form.title example=words.example %}
+  {% if form.brief %}{% ask form.brief needed=True %}
+  {% if form.task1 %}{% include "tickets/_task_rows.html" with rows=form.task_rows %}{% endif %}
+  {% if form.may_sign %}{% translate "euros" as euro_word %}{% ask form.spend_limit_eur css="short" unit=euro_word %}{% ask form.may_sign %}{% ask form.may_represent %}{% endif %}
+  <details class="more"{% if form.own_check_open or form.body.value or form.tasks.value %} open{% endif %}><summary>{% if form.tasks %}{% translate "Show more: many tasks at once, a longer text, your own question" %}{% else %}{% translate "Show more: a longer text, your own question" %}{% endif %}</summary>
+    {% if form.tasks %}{% translate "Clean the room | 60 | the key is with Ada" as line_example %}{% ask form.tasks example=line_example %}{% endif %}
+    {% ask form.body %}{% include "tickets/_own_question.html" %}</details>
+  {% else %}{% ask form.body %}{% endif %}
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{{ words.send }}</button></p>
 </form>
 {% endblock %}

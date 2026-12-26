@@ -34,16 +34,16 @@ def _next_number() -> str:
 def _check_brief(info, brief, check):
     problems = []
     if len((brief or "").split()) > MAX_BRIEF_WORDS:
-        problems.append(_("The brief may have at most %(n)s words.") % {"n": MAX_BRIEF_WORDS})
+        problems.append(_("Please write at most %(n)s words.") % {"n": MAX_BRIEF_WORDS})
     if info.needs_brief:
         if not (brief or "").strip():
-            problems.append(_("Please write a short brief for the people who will decide."))
+            problems.append(_("Please write what it is about and why, for the people who decide."))
         check = check or {}
         choices = check.get("choices") or []
         if not (check.get("question") or "").strip() or len(choices) != 3 or not all(str(c).strip() for c in choices):
-            problems.append(_("Please add one check question with three answers."))
+            problems.append(_("Please write one question with three answers."))
         elif check.get("correct") not in (0, 1, 2):
-            problems.append(_("Please say which answer is correct."))
+            problems.append(_("Please say which answer is right."))
     if problems:
         raise TicketError(" ".join(problems))
 
@@ -69,15 +69,15 @@ def create_ticket(
     """Make a ticket. `check` is {"question", "choices": [3 texts], "correct": 0-2, "hint"}."""
     info = types.TYPES.get(type)
     if info is None:
-        raise TicketError(_("This kind of ticket does not exist."))
+        raise TicketError(_("We do not know this kind of topic."))
     if not (title or "").strip():
-        raise TicketError(_("Please give the ticket a title."))
+        raise TicketError(_("Please write in a few words what it is about."))
     if scope not in types.SCOPES:
-        raise TicketError(_("Please choose who the ticket is for."))
+        raise TicketError(_("Please choose whom it is about."))
     if scope == "unit" and scope_unit is None:
-        raise TicketError(_("Please name the unit."))
+        raise TicketError(_("Please choose the workplace."))
     if scope == "union" and scope_union is None:
-        raise TicketError(_("Please name the union."))
+        raise TicketError(_("Please choose the union of workplaces."))
     _check_brief(info, brief, check)
     from . import actions
 
@@ -151,18 +151,18 @@ def add_comment(ticket, member, body, parent=None):
     from .models import Comment
 
     if not _can_take_part(member):
-        raise TicketError(_("Only members can write comments."))
+        raise TicketError(_("Only members can write here. You can do it as soon as you are one."))
     if not (body or "").strip():
         raise TicketError(_("Please write something."))
     if parent is not None and parent.ticket_id != ticket.pk:
-        raise TicketError(_("This reply belongs to another ticket."))
+        raise TicketError(_("This answer belongs to another topic."))
     from apps.core.notify import notify
 
     with transaction.atomic():
         comment = Comment.objects.create(ticket=ticket, author=member, parent=parent, body_md=body.strip())
         audit.record(member.number, "ticket.comment", comment, ticket=ticket.number)
         url = f"/tickets/{ticket.number}/"
-        text = _("New comment on %(number)s: %(title)s") % {"number": ticket.number, "title": ticket.title}
+        text = _("Somebody wrote something about: %(title)s") % {"title": ticket.title}
         if parent is not None and parent.author_id != member.pk:
             notify(parent.author, text, url)
         if ticket.author_id and ticket.author_id not in (member.pk, getattr(parent, "author_id", None)):
@@ -173,9 +173,9 @@ def add_comment(ticket, member, body, parent=None):
 def edit_comment(comment, member, body, now=None):
     now = now or timezone.now()
     if comment.author_id != member.pk:
-        raise TicketError(_("You can only change your own comments."))
+        raise TicketError(_("You can only change what you wrote yourself."))
     if now - comment.created_at > timedelta(minutes=EDIT_MINUTES):
-        raise TicketError(_("A comment can only be changed in the first %(n)s minutes.") % {"n": EDIT_MINUTES})
+        raise TicketError(_("You can only change it in the first %(n)s minutes.") % {"n": EDIT_MINUTES})
     if not (body or "").strip():
         raise TicketError(_("Please write something."))
     with transaction.atomic():
@@ -192,14 +192,14 @@ def mark_helpful(comment, member):
     from .models import HelpfulMark
 
     if not _can_take_part(member):
-        raise TicketError(_("Only members can mark a comment as helpful."))
+        raise TicketError(_("Only members can say that something helps."))
     if comment.author_id == member.pk:
-        raise TicketError(_("You cannot mark your own comment as helpful."))
+        raise TicketError(_("This is your own. Others can say whether it helps."))
     try:
         with transaction.atomic():
             return HelpfulMark.objects.create(comment=comment, member=member)
     except IntegrityError:
-        raise TicketError(_("You already marked this comment as helpful.")) from None
+        raise TicketError(_("You have said this already.")) from None
 
 
 def status_words(status) -> str:
@@ -224,8 +224,8 @@ def my_open_seats(member):
 # --- Changing a default through its tier (P07.T05) ---
 
 
-def create_parameter_change(author, key, value, reason, brief="", check=None):
-    """Propose a new value for a default. The value is checked against its bounds before the ticket opens."""
+def _checked_change(key, value, reason):
+    """The rule, its new value as it is stored, and the reason. A problem is told before a topic opens."""
     from django.core.exceptions import ValidationError
 
     from apps.rules.models import Parameter
@@ -233,7 +233,7 @@ def create_parameter_change(author, key, value, reason, brief="", check=None):
 
     p = Parameter.objects.filter(key=key).first()
     if p is None:
-        raise TicketError(_("This default does not exist."))
+        raise TicketError(_("We do not know this rule."))
     try:
         new = validate_value(
             key=p.key, type=p.type, value=value, min_value=p.min_value, max_value=p.max_value, choices=p.choices
@@ -241,52 +241,78 @@ def create_parameter_change(author, key, value, reason, brief="", check=None):
     except ValidationError as e:
         raise TicketError(" ".join(e.messages)) from e
     if not (reason or "").strip():
-        raise TicketError(_("Please say why the default should change."))
+        raise TicketError(_("Please write why the rule should change."))
+    return p, new, reason.strip()
+
+
+def _change_words(rule, new, reason):
+    """The title and the text of a topic that changes a rule."""
+    from apps.rules import words
+
+    text = _("%(name)s: %(old)s now, %(new)s if this is decided.\n\nWhy: %(reason)s") % {
+        "name": words.name(rule),
+        "old": words.show(rule, rule.value),
+        "new": words.show(rule, new),
+        "reason": reason,
+    }
+    return words.change(rule, rule.value, new), text
+
+
+def create_parameter_change(author, key, value, reason, brief="", check=None):
+    """Propose a new value for a default. The value is checked against its bounds before the ticket opens."""
+    from apps.rules import words
+
     from .briefs import _check
 
-    if not brief:
-        brief = _("The default %(key)s is %(old)s. It is proposed to change it to %(new)s. Reason: %(reason)s") % {
-            "key": key,
-            "old": p.value,
-            "new": new,
-            "reason": reason.strip(),
-        }
+    rule, new, reason = _checked_change(key, value, reason)
+    title, text = _change_words(rule, new, reason)
     if not check:
-        check = _check(
-            _("Which default is to be changed?"),
-            key,
-            ["economy.flat_tax.fixed_rate", "membership.vouches_needed"],
-            _("the first sentence"),
-        )
-    return create_ticket(
-        "parameter_change",
-        author,
-        _("Change %(key)s to %(new)s") % {"key": key, "new": new},
-        brief=brief,
-        check=check,
-        action_payload={"key": key, "new_value": new, "reason": reason.strip(), "units": []},
-    )
+        others = ("logistics.default_cover_radius_km", "membership.vouches_needed", "plan.group_size")
+        others = [words.name(k) for k in others if k != key]
+        check = _check(_("Which rule would change?"), words.name(rule), others, _("the first line on this page"))
+    payload = {"key": key, "new_value": new, "reason": reason, "units": []}
+    return create_ticket("parameter_change", author, title, brief=brief or text, check=check, action_payload=payload)
+
+
+def suggest_change(author, key, value, reason, into=""):
+    """From the page of a rule straight to those who decide about it (HF-16). What the yearly plan decides becomes a
+    suggestion for the plan or a request for a vote of all members, so nothing has to be refused first."""
+    rule, new, reason = _checked_change(key, value, reason)
+    if new == rule.value:
+        raise TicketError(_("It is like this already. Please choose something else."))
+    if rule.tier != "plan":
+        return create_parameter_change(author, key, value, reason)
+    payload = {"key": key, "new_value": new, "reason": reason, "units": []}
+    return _decided_elsewhere(author, into, *_change_words(rule, new, reason), payload)
 
 
 def turn_parameter_ticket(ticket, member, kind):
     """A plan-tier change that was sent away can become a request for a vote of all, or a plan proposal."""
     if ticket.type != "parameter_change" or ticket.status != "rejected":
-        raise TicketError(_("This ticket cannot be turned into something else."))
-    if kind == "referendum_request":
-        return create_ticket(
-            "referendum_request",
-            member,
-            ticket.title,
-            ticket.body_md,
-            brief=ticket.brief_md,
-            action="change_parameter",
-            action_payload=ticket.action_payload,
-        )
-    if kind == "plan_proposal":
-        return create_ticket(
-            "plan_proposal", member, ticket.title, ticket.brief_md, action_payload=ticket.action_payload
-        )
-    raise TicketError(_("Please choose what to turn it into."))
+        raise TicketError(_("This is not possible with this topic."))
+    return _decided_elsewhere(member, kind, ticket.title, ticket.brief_md, ticket.action_payload)
+
+
+def _decided_elsewhere(member, into, title, text, payload):
+    if into == "referendum_request":
+        return create_ticket(into, member, title, brief=text, action="change_parameter", action_payload=payload)
+    if into == "plan_proposal":  # filed with the plan, so that the group that writes the plans finds it
+        from apps.plan import services as plan
+
+        try:
+            change = {"key": payload["key"], "value": payload["new_value"]}
+            return plan.file_proposal(member, "parameter_change", title, text, change).ticket
+        except plan.PlanError as e:
+            raise TicketError(str(e)) from e
+    if into == "plan_emergency":
+        from apps.plan import apply
+        from apps.plan import services as plan
+
+        try:
+            return apply.propose_emergency(member, {payload["key"]: payload["new_value"]}, payload["reason"])
+        except plan.PlanError as e:
+            raise TicketError(str(e)) from e
+    raise TicketError(_("Please choose what should become of it."))
 
 
 # --- Changing the hard frame (P07.T06) ---
@@ -296,33 +322,39 @@ def create_hard_frame_change(author, rule, new_text, why, code_change, authors, 
     """The expert proposal. Four confirmers check that it is complete, then all members vote (docs/01 section 4)."""
     problems = []
     if not (rule or "").strip():
-        problems.append(_("Please name the rule or the bound that should change."))
+        problems.append(_("Please write which rule should change."))
     for label, text in (
-        (_("the new text or value"), new_text),
+        (_("the new text"), new_text),
         (_("why it is needed"), why),
-        (_("what changes in the code"), code_change),
+        (_("what changes in the program"), code_change),
     ):
         if not (text or "").strip():
             problems.append(_("Please write %(what)s.") % {"what": label})
     if not authors or not all((a.get("name") or "").strip() and (a.get("expertise") or "").strip() for a in authors):
-        problems.append(_("Please name the authors and one sentence about the expertise of each."))
+        problems.append(_("Please write who worked on it, and one sentence about what each of them knows."))
     if forecast is None:
-        problems.append(_("A forecast is required. Attach it as a file."))
+        problems.append(_("Please add the forecast as a file."))
     if problems:
         raise TicketError(" ".join(str(p) for p in problems))
+    if check is None:
+        from .briefs import _check
+
+        check = _check(
+            _("Which rule should change?"), rule.strip()[:120], ["HF-6", "HF-9", "HF-13"], _("the first line")
+        )
     lines = [
-        _("Rule or bound: %(rule)s") % {"rule": rule},
-        _("New text or value: %(text)s") % {"text": new_text},
+        _("The rule: %(rule)s") % {"rule": rule},
+        _("The new text: %(text)s") % {"text": new_text},
         _("Why it is needed: %(why)s") % {"why": why},
-        _("What changes in the code: %(code)s") % {"code": code_change},
-        _("Authors:"),
+        _("What changes in the program: %(code)s") % {"code": code_change},
+        _("Who worked on it:"),
         *[f"- {a['name']}: {a['expertise']}" for a in authors],
         brief or "",
     ]
     return create_ticket(
         "hard_frame_change",
         author,
-        _("Change the hard frame: %(rule)s") % {"rule": rule},
+        _("Change a basic rule: %(rule)s") % {"rule": rule},
         brief="\n".join(str(x) for x in lines if x),
         check=check,
         action_payload={
@@ -333,7 +365,7 @@ def create_hard_frame_change(author, rule, new_text, why, code_change, authors, 
             "authors": authors,
             "forecast_id": forecast.pk,
             "then": "referendum",
-            "question": str(_("Should the hard frame change as proposed in the ticket?")),
+            "question": str(_("Shall we change this basic rule as suggested?")),
             "referendum": {  # the hard parameters, never the ordinary referendum defaults
                 "days": get_param("governance.hard_frame_change.days"),
                 "quorum": str(get_param("governance.hard_frame_change.quorum")),
@@ -347,11 +379,11 @@ def create_hard_frame_change(author, rule, new_text, why, code_change, authors, 
 def record_release(ticket, operator, tag, commit):
     """An operator records the release that carries an approved hard-frame change. The app never changes its code."""
     if not (operator.user.is_staff and (tag or "").strip() and (commit or "").strip()):
-        raise TicketError(_("Only an operator can record a release, with its tag and commit."))
+        raise TicketError(_("Only the people who run this site can write this down, with the tag and the commit."))
     if ticket.type != "hard_frame_change" or ticket.status != "in_action":
-        raise TicketError(_("This ticket is not waiting for a release."))
+        raise TicketError(_("This topic does not wait for a new version."))
     with transaction.atomic():
         ticket.action_result = {**ticket.action_result, "release": {"tag": tag.strip(), "commit": commit.strip()}}
         ticket.save(update_fields=["action_result"])
         audit.record(operator.number, "ticket.release_recorded", ticket, tag=tag.strip(), commit=commit.strip())
-        return set_status(ticket, "done", _("Released as %(tag)s.") % {"tag": tag.strip()})
+        return set_status(ticket, "done", _("It is in the program since version %(tag)s.") % {"tag": tag.strip()})

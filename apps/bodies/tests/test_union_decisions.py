@@ -42,7 +42,7 @@ def test_a_delegate_can_decline_a_turn():
     union, crew, people, solo, solo_member = active_union()
     row = services.decline_delegate_turn(people[0], union, crew)
     assert row.member != people[0] and people[0].pk in row.declined_by
-    with pytest.raises(services.BodyError, match="not the delegate"):
+    with pytest.raises(services.BodyError, match="do not speak for this workplace"):
         services.decline_delegate_turn(people[0], union, crew)
 
 
@@ -50,9 +50,9 @@ def test_one_vote_per_member_unit():
     union, crew, people, solo, solo_member = active_union()
     decision = services.open_decision(people[0], union, "A standard for oak", kind="other")
     services.vote(decision, people[0], "yes")
-    with pytest.raises(services.BodyError, match="already voted"):
+    with pytest.raises(services.BodyError, match="voted already"):
         services.vote(decision, people[0], "no")
-    with pytest.raises(services.BodyError, match="Only the delegates"):
+    with pytest.raises(services.BodyError, match="Only those who speak for a workplace"):
         services.vote(decision, people[1], "yes")  # a council member who is not the delegate
     services.vote(decision, solo_member, "yes")
     decision.refresh_from_db()
@@ -61,7 +61,7 @@ def test_one_vote_per_member_unit():
 
 def test_only_delegates_open_decisions():
     union, crew, people, solo, solo_member = active_union()
-    with pytest.raises(services.BodyError, match="Only the delegates"):
+    with pytest.raises(services.BodyError, match="Only those who speak for a workplace"):
         services.open_decision(people[1], union, "x")
 
 
@@ -97,11 +97,11 @@ def test_the_union_changes_only_its_own_rules():
 def test_hf20_union_decision_cannot_touch_a_unit():
     union, crew, people, solo, solo_member = active_union()
     for action in ("close_unit", "change_unit", "set_parameter", "approve_hours", "change_council_rules"):
-        with pytest.raises(services.BodyError, match="cannot do this"):
+        with pytest.raises(services.BodyError, match="It cannot decide this"):
             services.open_decision(
                 people[0], union, "Close the crew", kind="other", payload={"action": action, "unit_id": crew.pk}
             )
-    with pytest.raises(services.BodyError, match="may not do this"):
+    with pytest.raises(services.BodyError, match="A union cannot decide this"):
         services.register_action("close_unit", lambda decision: None)
     assert Unit.objects.get(pk=crew.pk).status == "open"
 
@@ -112,6 +112,6 @@ def test_hf20_the_allow_list_is_checked_again_when_the_action_runs():
     decision.payload = {"action": "close_unit", "unit_id": crew.pk}  # changed behind the service's back
     decision.save(update_fields=["payload"])
     services.vote(decision, people[0], "yes")
-    with pytest.raises(services.BodyError, match="cannot do this"):
+    with pytest.raises(services.BodyError, match="It cannot decide this"):
         services.vote(decision, solo_member, "yes")  # the last vote closes it and runs the action
     assert Unit.objects.get(pk=crew.pk).status == "open"

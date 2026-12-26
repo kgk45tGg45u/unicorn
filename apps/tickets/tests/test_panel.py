@@ -71,11 +71,12 @@ def test_the_ticket_page_shows_names_only_after_the_decision(client):
     t, first = into_panel()
     client.force_login(t.author.user)
     html = client.get(reverse("tickets:detail", args=[t.number])).content.decode()
-    assert "Panel member 1" in html and "Confirmer 1" not in html  # the first round is decided: names show
+    assert "12 members chosen at random" in html and html.count("has not answered yet") == 12
+    # the first round is decided: names show
     assert first[1].member.display_name in html
     panel = open_seats(t, "panel")
-    assert f"<li>{panel[0].member.display_name}\n" not in html
+    assert f"<li>{panel[0].member.display_name}:" not in html
     for s in panel[:7]:
         answer(s, "yes")
     html = client.get(reverse("tickets:detail", args=[t.number])).content.decode()
-    assert f"<li>{panel[0].member.display_name}\n" in html
+    assert f"<li>{panel[0].member.display_name}:" in html

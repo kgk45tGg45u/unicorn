@@ -1,13 +1,3 @@
-{% load i18n %}
-{% if lights %}
-<ul class="list-unstyled mb-0">
-  {% for key, light in lights %}
-  <li class="d-flex align-items-start gap-2 mb-1">
-    <span class="badge {% if light.color == 'green' %}text-bg-success{% elif light.color == 'amber' %}text-bg-warning{% elif light.color == 'red' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">{{ light.word }}</span>
-    <span class="small">{{ light.text }}</span>
-  </li>
-  {% endfor %}
-</ul>
-{% else %}
-<p class="mb-0 text-muted">{% translate "The lights are shown after the first month closes." %}</p>
-{% endif %}
+{% load i18n %}{% if signs %}<ul class="signs">{% for light in signs %}<li class="is-{{ light.color }}"><b>{% if light.color == "green" %}{% translate "good" %}{% elif light.color == "amber" %}{% translate "look at it" %}{% else %}{% translate "not good" %}{% endif %}</b> <span>{{ light.text }}</span></li>{% endfor %}</ul>
+{% else %}<p class="mb-0 text-muted">{% translate "You can see this here after the first month." %}</p>{% endif %}
+{% if later %}<details class="more"><summary>{% translate "Show more: what we do not know yet" %}</summary><ul class="reading">{% for light in later %}<li>{{ light.text }}</li>{% endfor %}</ul></details>{% endif %}

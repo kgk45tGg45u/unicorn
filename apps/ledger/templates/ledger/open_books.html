@@ -1,60 +1,31 @@
 {% extends "base.html" %}
-{% load i18n macro_tags %}
-{% block title %}{% translate "Open books" %} · Unicorn{% endblock %}
+{% load i18n ui_tags macro_tags %}
+{% block title %}{% translate "The open books" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "Open books" %}</h1>
-<p>{% translate "Everyone can check these totals. No personal data and no member numbers appear here." %}</p>
-{% if audit %}
-  {% if audit.ok %}
-    <div class="alert alert-success">{% blocktranslate with date=audit.finished_at|date:"Y-m-d" %}Books checked on {{ date }}.{% endblocktranslate %}</div>
-  {% else %}
-    <div class="alert alert-danger"><strong>{% translate "The last check of the books found problems:" %}</strong>
-      <ul class="mb-0">{% for f in audit.findings %}<li>{{ f }}</li>{% endfor %}</ul></div>
-  {% endif %}
-{% else %}
-  <div class="alert alert-secondary">{% translate "The books have not been checked yet." %}</div>
-{% endif %}
-<div class="row g-3 mb-4">
-  <div class="col-6 col-md-3"><div class="card"><div class="card-body"><div class="small text-muted">{% translate "UNIQ outstanding" %}</div><div class="fs-4">{{ outstanding }}</div></div></div></div>
-  <div class="col-6 col-md-3"><div class="card"><div class="card-body"><div class="small text-muted">{% translate "Fund 1 now" %}</div><div class="fs-4">{{ fund1 }}</div></div></div></div>
-</div>
-<h2 class="h5">{% blocktranslate with p=current.period %}This month ({{ p }}) so far{% endblocktranslate %}</h2>
-<ul>
-  <li>{% translate "Paid for hours" %}: {{ current.issued }}</li>
-  <li>{% translate "Flat tax" %}: {{ current.tax }} ({% translate "rate" %} {{ current.tax_rate }})</li>
-  <li>{% translate "Spent" %}: {{ current.spent }}</li>
-</ul>
-<h2 class="h5 mt-4">{% translate "Closed months" %}</h2>
-<div class="table-responsive"><table class="table table-sm">
-  <thead><tr><th>{% translate "Month" %}</th><th>{% translate "Paid for hours" %}</th><th>{% translate "Flat tax" %}</th><th>{% translate "Spent" %}</th><th>{% translate "Tax rate" %}</th></tr></thead>
-  <tbody>{% for c in closed %}<tr><td>{{ c.period }}</td><td>{{ c.issued }}</td><td>{{ c.tax }}</td><td>{{ c.spent }}</td><td>{{ c.tax_rate }}</td></tr>
-  {% empty %}<tr><td colspan="5" class="text-muted">{% translate "No month has been closed yet." %}</td></tr>{% endfor %}</tbody>
-</table></div>
-<p><a href="{% url 'ledger:open_books_csv' %}">{% translate "Download the period totals as CSV" %}</a></p>
-<p><a href="{% url 'votes:list' %}">{% translate "Votes of all members and their results" %}</a></p>
-<h2 class="h5 mt-4">{% translate "Warning lights" %}</h2>
+<h1>{% translate "The open books" %}</h1>
+<p class="lead reading">{% translate "Everybody can look here how many hours were worked and where they went. Nobody can see whose hours they are." %}</p>
+{% if audit.ok %}<div class="alert alert-success">{% blocktranslate with when=audit.finished_at|day %}The computer checked the books: {{ when }}. Everything is right.{% endblocktranslate %}</div>
+{% elif audit %}<div class="alert alert-danger" role="alert"><b>{% translate "Something is wrong in the books. The members who check them have been told." %}</b><details class="exact"><summary>{% translate "What the computer found" %}</summary><ul class="mb-0">{% for f in audit.findings %}<li>{{ f }}</li>{% endfor %}</ul></details></div>
+{% else %}<div class="alert alert-secondary">{% translate "The books have not been checked yet. The computer does it every night." %}</div>{% endif %}
+<section class="card hours-card"><div class="card-body"><h2 class="h4">{% blocktranslate with month=current.month %}{{ month }} so far{% endblocktranslate %}</h2>
+<dl class="facts mb-0"><dt>{% translate "Paid for work" %}</dt><dd>{{ current.issued|uniq }} UNIQ</dd><dt>{% translate "Tax" %}</dt><dd>{{ current.tax|uniq }} UNIQ ({{ current.tax_percent }})</dd><dt>{% translate "Spent" %}</dt><dd>{{ current.spent|uniq }} UNIQ</dd><dt>{% translate "All members have together" %}</dt><dd>{{ outstanding|uniq }} UNIQ</dd></dl></div></section>
+<h2>{% translate "How we are doing" %}</h2>
 {% show_lights %}
-<h2 class="h5 mt-4">{% translate "Each closed month" %}</h2>
-<p class="small">{{ tax_explanation }}</p>
-<div class="table-responsive"><table class="table table-sm">
-  <thead><tr><th>{% translate "Month" %}</th><th class="text-end">{% translate "Hours paid" %}</th><th class="text-end">{% translate "Spent" %}</th><th class="text-end">{% translate "Cancelled" %}</th><th class="text-end">{% translate "Outstanding" %}</th><th class="text-end">{% translate "Months of spending" %}</th><th>{% translate "Hours went to" %}</th><th class="text-end">{% translate "Flat tax used" %}</th><th>{% translate "Next flat tax (H, C, S, T)" %}</th><th>{% translate "Books add up?" %}</th></tr></thead>
-  <tbody>{% for s in snapshots %}<tr>
-    <td>{{ s.period }}</td><td class="text-end">{{ s.hours_paid }}</td><td class="text-end">{{ s.spent }}</td><td class="text-end">{{ s.cancelled }}</td><td class="text-end">{{ s.outstanding }}</td><td class="text-end">{{ s.months_of_spending|default_if_none:"–" }}</td>
-    <td class="small">{% translate "buying" %} {{ s.consumption }} · {% translate "social" %} {{ s.social }} · {% translate "tools" %} {{ s.accumulation }} · {% translate "outside" %} {{ s.trade }} · {% translate "waste" %} {{ s.waste }} · {% translate "residual" %} {{ s.hours_residual }}</td>
-    <td class="text-end">{{ s.tax_rate_used }}</td>
-    <td class="small">{{ s.tax_rate_next }} <span class="text-muted">(H {{ s.tax_inputs.H|default:"–" }}, C {{ s.tax_inputs.C|default:"–" }}, S {{ s.tax_inputs.S|default:"–" }}, T {{ s.tax_inputs.T|default:"–" }})</span></td>
-    <td>{% if s.period.status == "closed" %}<span class="badge text-bg-success">{% translate "yes" %}</span>{% else %}<span class="badge text-bg-danger">{% translate "a check failed" %}</span>{% endif %}</td>
-  </tr>{% empty %}<tr><td colspan="10" class="text-muted">{% translate "No month has been closed yet." %}</td></tr>{% endfor %}</tbody>
-</table></div>
-<p><a href="{% url 'macro:snapshots_csv' %}">{% translate "Download all monthly accounts as CSV" %}</a> · <a href="{% url 'macro:forecast_data_csv' %}">{% translate "Data for forecasts (CSV)" %}</a> · <a href="{% url 'macro:on_track' %}">{% translate "Are we on track?" %}</a></p>
-<h2 class="h5 mt-4">{% translate "Backups" %}</h2>
-<p>{% if restore %}{% blocktranslate with d=restore.backup_date|date:"Y-m-d" r=restore.ran_at|date:"Y-m-d" %}The last backup that was restored successfully as a test was the one of {{ d }} (tested on {{ r }}).{% endblocktranslate %}{% else %}{% translate "No backup has been restored as a test yet." %}{% endif %}</p>
-<h2 class="h5 mt-4">{% translate "Daily fingerprints" %}</h2>
-<p class="small"><a href="{% url 'ledger:fingerprints_json' %}">{% translate "The fingerprints as data (JSON)" %}</a></p>
-<p class="small">{% translate "Copy a fingerprint today, and you can prove later that the books of that day were not changed." %}</p>
-<div class="table-responsive"><table class="table table-sm">
-  <thead><tr><th>{% translate "Date" %}</th><th>{% translate "Chain" %}</th><th>{% translate "Number" %}</th><th>{% translate "Fingerprint" %}</th></tr></thead>
-  <tbody>{% for f in fingerprints %}<tr><td>{{ f.date|date:"Y-m-d" }}</td><td>{{ f.chain }}</td><td>{{ f.seq }}</td><td><code class="small">{{ f.hash }}</code></td></tr>
-  {% empty %}<tr><td colspan="4" class="text-muted">{% translate "No fingerprint yet." %}</td></tr>{% endfor %}</tbody>
-</table></div>
+<p class="mt-2"><a href="{% url 'macro:on_track' %}">{% translate "Are we on a good way?" %}</a></p>
+<h2>{% translate "The months before" %}</h2>
+{% if closed %}<div class="table-responsive"><table class="table"><thead><tr><th scope="col">{% translate "Month" %}</th><th scope="col">{% translate "Paid for work" %}</th><th scope="col">{% translate "Tax" %}</th><th scope="col">{% translate "Spent" %}</th></tr></thead><tbody>{% for c in closed %}<tr><td>{{ c.month }}</td><td>{{ c.issued|uniq }}</td><td>{{ c.tax_percent }}</td><td>{{ c.spent|uniq }}</td></tr>{% endfor %}</tbody></table></div><p class="text-muted">{% translate "Work and spending in UNIQ: one hour of work is 1 UNIQ." %}</p>
+{% else %}<p>{% translate "The first month is not over yet." %}</p>{% endif %}
+<h2>{% translate "How the tax is found" %}</h2><p class="reading">{{ tax_explanation }}</p>
+<details class="more"><summary>{% translate "Show more: all numbers of each month" %}</summary>
+<p class="reading">{% translate "For people who want to check it:" %} {{ tax_formula }}</p>
+{% if snapshots %}<div class="table-responsive"><table class="table table-sm"><thead><tr><th scope="col">{% translate "Month" %}</th><th scope="col">{% translate "Hours paid" %}</th><th scope="col">{% translate "Spent" %}</th><th scope="col">{% translate "Used up at the end" %}</th><th scope="col">{% translate "All UNIQ at the end" %}</th><th scope="col">{% translate "For how many months they last" %}</th><th scope="col">{% translate "Where the hours went" %}</th><th scope="col">{% translate "Tax" %}</th><th scope="col">{% translate "Tax of the next month" %}</th><th scope="col">{% translate "Do the books fit?" %}</th></tr></thead>
+<tbody>{% for row in snapshots %}<tr><td>{{ row.month }}</td><td>{{ row.s.hours_paid }}</td><td>{{ row.s.spent }}</td><td>{{ row.s.cancelled }}</td><td>{{ row.s.outstanding }}</td><td>{{ row.s.months_of_spending|default_if_none:"–" }}</td>
+<td>{% translate "things that members bought" %} {{ row.s.consumption }} · {% translate "free social services" %} {{ row.s.social }} · {% translate "our own tools" %} {{ row.s.accumulation }} · {% translate "sales outside" %} {{ row.s.trade }} · {% translate "never sold" %} {{ row.s.waste }} · {% translate "not clear" %} {{ row.s.hours_residual }}</td>
+<td>{{ row.tax }}</td><td>{{ row.next_tax }} (H {{ row.s.tax_inputs.H|default:"–" }}, C {{ row.s.tax_inputs.C|default:"–" }}, S {{ row.s.tax_inputs.S|default:"–" }}, T {{ row.s.tax_inputs.T|default:"–" }})</td><td>{% if row.s.period.status == "closed" %}{% translate "yes" %}{% else %}{% translate "no" %}{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+<p><b>{% translate "As files" %}</b></p><ul><li><a href="{% url 'ledger:open_books_csv' %}">{% translate "What was paid and spent in each month" %}</a></li><li><a href="{% url 'macro:snapshots_csv' %}">{% translate "All numbers of each month" %}</a></li><li><a href="{% url 'macro:forecast_data_csv' %}">{% translate "Numbers for people who work out what will happen" %}</a></li></ul></details>
+<details class="more"><summary>{% translate "Show more: how you can see that nobody changed the books" %}</summary>
+<p class="reading">{% translate "Every day the computer makes a fingerprint of the books: a long number that would be different if anything had been changed. Copy one today, and you can check later that it is still the same." %} <a href="{% url 'ledger:fingerprints_json' %}">{% translate "All fingerprints as a file" %}</a></p>
+{% if fingerprints %}<ul class="fingerprints">{% for f in fingerprints %}<li>{{ f.date|day }} · {% translate "number" %} {{ f.seq }} · {{ f.chain }}<br><code>{{ f.hash }}</code></li>{% endfor %}</ul>{% else %}<p>{% translate "There is no fingerprint yet." %}</p>{% endif %}
+<p class="reading">{% if restore %}{% blocktranslate with day=restore.backup_date|day tried=restore.ran_at|day %}There are copies of everything in case something breaks. The copy of {{ day }} was tried out, and it works (tried out: {{ tried }}).{% endblocktranslate %}{% else %}{% translate "There are copies of everything in case something breaks. Nobody has tried one out yet." %}{% endif %}</p></details>
+<p><a href="{% url 'votes:list' %}">{% translate "Votes of all members, and how they ended" %}</a></p>
 {% endblock %}

@@ -29,12 +29,12 @@ def current_group(on=None):
 def nomination_problems(payload) -> list[str]:
     member = Member.objects.filter(number=(payload or {}).get("member", "")).first()
     if member is None or not member_services.is_verified(member):  # HF-13
-        return [_("Please name a verified member as the adviser.")]
+        return [_("Please write the number of a member who can give advice.")]
     group = current_group()
     if group is None:
-        return [_("No planning group is looking for advisers now.")]
+        return [_("At the moment nobody is asked for advice on the plan.")]
     if group_module.is_seat(member, group):
-        return [_("Members of the group cannot also be its advisers.")]
+        return [_("Whoever writes the plans cannot also be an adviser.")]
     return []
 
 
@@ -55,7 +55,10 @@ def _nominate(decision):
         audit.record("system", "union.expert_named", decision.union, member=member.number)
         notify(
             member,
-            _("The union %(union)s names you as an expert adviser for the planning group. Please accept or decline.")
+            _(
+                "The union “%(union)s” thinks that you know a lot about your work. Do you want to give advice on "
+                "the plan for the year?"
+            )
             % {"union": decision.union.name},
             "/bodies/nominations/",
             email=True,
@@ -69,12 +72,12 @@ def accept(nomination, member, on=None):
     with transaction.atomic():
         nomination = ExpertNomination.objects.select_for_update().get(pk=nomination.pk)
         if nomination.member_id != member.pk or nomination.status != "pending":
-            raise services.BodyError(_("This nomination is not waiting for your answer."))
+            raise services.BodyError(_("There is nothing for you to answer here."))
         group = nomination.group
         if group.advisers_until is None or on > group.advisers_until:
-            raise services.BodyError(_("The time to offer advice for this group is over."))
+            raise services.BodyError(_("The time to offer advice is over."))
         if group_module.is_seat(member, group):
-            raise services.BodyError(_("Members of the group cannot also be its advisers."))
+            raise services.BodyError(_("Whoever writes the plans cannot also be an adviser."))
         adviser, _created = ExpertAdviser.objects.get_or_create(
             group=group,
             member=member,
@@ -93,7 +96,7 @@ def decline(nomination, member):
     with transaction.atomic():
         nomination = ExpertNomination.objects.select_for_update().get(pk=nomination.pk)
         if nomination.member_id != member.pk or nomination.status != "pending":
-            raise services.BodyError(_("This nomination is not waiting for your answer."))
+            raise services.BodyError(_("There is nothing for you to answer here."))
         nomination.status, nomination.answered_at = "declined", timezone.now()
         nomination.save(update_fields=["status", "answered_at"])
         audit.record(member.number, "union.expert_declined", nomination.union)

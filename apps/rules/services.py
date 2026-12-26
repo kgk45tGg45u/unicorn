@@ -4,6 +4,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils.translation import gettext as _
 
+from . import words
 from .models import Parameter, ParameterChange
 
 TIER_ORDER = ["unit", "confirm", "plan", "referendum", "hard"]
@@ -32,7 +33,8 @@ def get_param(key):
 
 def validate_value(*, key, type, value, min_value=None, max_value=None, choices=None):
     """Check a value against its type, bounds and choices. Returns the JSON form to store."""
-    bad = ValidationError(_("The value for %(key)s is not allowed.") % {"key": key})
+    name = words.name(key)
+    bad = ValidationError(_("“%(name)s” cannot be this.") % {"name": name})
     if type in ("decimal", "int"):
         if isinstance(value, bool) or not isinstance(value, int | float | str | Decimal):
             raise bad
@@ -43,9 +45,11 @@ def validate_value(*, key, type, value, min_value=None, max_value=None, choices=
         if type == "int" and number != number.to_integral_value():
             raise bad
         if min_value is not None and number < Decimal(str(min_value)):
-            raise ValidationError(_("%(key)s may not be lower than %(limit)s.") % {"key": key, "limit": min_value})
+            limit = {"name": name, "limit": words.show(key, min_value)}
+            raise ValidationError(_("“%(name)s” may not be lower than %(limit)s.") % limit)
         if max_value is not None and number > Decimal(str(max_value)):
-            raise ValidationError(_("%(key)s may not be higher than %(limit)s.") % {"key": key, "limit": max_value})
+            limit = {"name": name, "limit": words.show(key, max_value)}
+            raise ValidationError(_("“%(name)s” may not be higher than %(limit)s.") % limit)
         return int(number) if type == "int" else float(number)
     if type == "bool":
         if not isinstance(value, bool):
@@ -53,9 +57,8 @@ def validate_value(*, key, type, value, min_value=None, max_value=None, choices=
         return value
     if type == "choice":
         if value not in (choices or []):
-            raise ValidationError(
-                _("%(key)s must be one of: %(choices)s.") % {"key": key, "choices": ", ".join(choices or [])}
-            )
+            possible = ", ".join(words.show(key, c) for c in choices or [])
+            raise ValidationError(_("“%(name)s” can only be: %(choices)s.") % {"name": name, "choices": possible})
         return value
     if type == "text":
         if not isinstance(value, str):
@@ -73,16 +76,14 @@ def set_param(key, value, *, decided_by, decided_tier, reason):
     if decided_tier not in TIER_ORDER:
         raise ValidationError(_("Unknown decision tier."))
     if not reason:
-        raise ValidationError(_("A change needs a written reason."))
+        raise ValidationError(_("Please write why the rule should change."))
     with transaction.atomic():
         try:
             p = Parameter.objects.select_for_update().get(key=key)
         except Parameter.DoesNotExist:
             raise KeyError(key) from None
         if TIER_ORDER.index(decided_tier) < TIER_ORDER.index(p.tier):
-            raise ValidationError(
-                _("This default can only be changed by a decision at tier '%(tier)s' or higher.") % {"tier": p.tier}
-            )
+            raise ValidationError(_("This is decided by: %(who)s.") % {"who": words.who_decides(p.tier)})
         new = validate_value(
             key=key, type=p.type, value=value, min_value=p.min_value, max_value=p.max_value, choices=p.choices
         )

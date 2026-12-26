@@ -62,10 +62,10 @@ def test_removal_sends_the_statement_of_reasons():
     assert ticket.status == "done" and ticket.action_result["removed"]
     assert (
         "It is rude" in ticket.action_result["statement"]
-        and "4 said it should be removed" in ticket.action_result["statement"]
+        and "4 said it should be taken away" in ticket.action_result["statement"]
     )
     assert flags.is_hidden("comment", comment.pk)
-    assert author.notifications.filter(text__startswith="A statement of reasons").exists()
+    assert author.notifications.filter(text__startswith="Something of yours was taken away").exists()
     assert any(author.user.email in m.to for m in mail.outbox)
 
 
@@ -81,7 +81,7 @@ def test_keeping_unhides_and_tells_the_flaggers():
     ticket.refresh_from_db()
     assert ticket.status == "rejected"
     assert not flags.is_hidden("comment", comment.pk)
-    assert members[1].notifications.filter(text__contains="content stays").exists()
+    assert members[1].notifications.filter(text__contains="Members looked at it, and it stays").exists()
 
 
 def test_the_author_sees_a_hidden_comment_with_the_reasons_and_others_do_not(client):
@@ -91,7 +91,7 @@ def test_the_author_sees_a_hidden_comment_with_the_reasons_and_others_do_not(cli
     ticket = comment.ticket
     client.force_login(members[5].user)
     html = client.get(reverse("tickets:detail", args=[ticket.number])).content.decode()
-    assert "A rude comment" not in html and "Hidden while members review a report" in html
+    assert "A rude comment" not in html and "Nobody can read it while members look at it" in html
     client.force_login(author.user)
     html = client.get(reverse("tickets:detail", args=[ticket.number])).content.decode()
     assert "A rude comment" in html and "It is rude" in html
@@ -133,7 +133,7 @@ def test_the_author_can_contest_a_removal_before_a_panel_that_never_includes_the
         answer(s, "yes")
     contest.refresh_from_db()
     assert contest.status == "done" and not flags.is_hidden("comment", comment.pk)
-    assert members[1].notifications.filter(text__contains="content stays").exists()
+    assert members[1].notifications.filter(text__contains="Members looked at it, and it stays").exists()
 
 
 def test_hidden_offers_leave_the_market_search():

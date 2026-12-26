@@ -355,6 +355,26 @@ hr { border-color: var(--line); opacity: 1; }
 .narrow { max-width: 40rem; }
 .reading { max-width: 44rem; }
 .stack > * + * { margin-top: .8rem; }
+
+/* Talking: what somebody wrote, and what can be done with it. */
+.said p:last-child { margin-bottom: 0; }
+.talk-buttons { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .5rem; margin-top: .8rem; }
+.talk-buttons details[open] { flex: 1 1 100%; }
+.talk-buttons summary.btn { list-style: none; }
+.talk-buttons summary.btn::-webkit-details-marker { display: none; }
+.report > summary { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 .3rem; color: var(--soft); font-size: 1.05rem; text-decoration: underline; cursor: pointer; list-style: none; }
+.report > summary::-webkit-details-marker { display: none; }
+.report > form { max-width: 26rem; margin: .4rem 0 1rem; padding: 1rem 1.15rem; border: 1.5px solid var(--line); border-radius: 1.2rem; background: var(--card); }
+.row-link.is-new { border-color: var(--apricot-line); background: var(--apricot-soft); }
+.nav-pills { --bs-nav-link-color: var(--ink); --bs-nav-link-hover-color: var(--leaf-dark); --bs-nav-link-font-weight: 600; --bs-nav-link-padding-x: 1.05rem; --bs-nav-link-padding-y: .6rem; --bs-nav-pills-border-radius: 2rem; --bs-nav-pills-link-active-color: var(--leaf-dark); --bs-nav-pills-link-active-bg: var(--leaf-soft); gap: .3rem; }
+
+/* Signs whether things go well: the word says it, the colour only helps. */
+.signs { display: grid; gap: .55rem; margin: 0; padding: 0; list-style: none; }
+.signs li { padding: .55rem 0 .55rem 1rem; border-left: .35rem solid var(--line); }
+.signs b { display: block; }
+.signs .is-green { border-color: var(--leaf); }
+.signs .is-amber { border-color: var(--sun); }
+.signs .is-red { border-color: var(--red); }
 .day { margin: 1.4rem 0 .5rem; color: var(--soft); font-family: var(--head); font-weight: 600; }
 
 /* Sizes that pages need (no inline styles). */
@@ -377,7 +397,26 @@ hr { border-color: var(--line); opacity: 1; }
 .indent-1 { margin-left: 1rem; }
 .indent-2 { margin-left: 2rem; }
 .indent-3 { margin-left: 3rem; }
-progress.signatures { width: 100%; height: 1rem; }
+progress.signatures { display: block; width: 100%; height: 1rem; accent-color: var(--leaf); }
+
+.tiny { width: 4.5rem; }
+.with-unit .btn > .icon:first-child { margin-right: .4rem; }
+.basic-rules { display: grid; gap: .9rem; padding-left: 1.6rem; }
+.basic-rules li::marker { color: var(--leaf-dark); font-weight: 700; }
+.fingerprints { padding-left: 1.1rem; }
+.fingerprints code { overflow-wrap: anywhere; font-size: .95rem; }
+.exact { color: var(--soft); font-size: 1.05rem; }
+.exact summary { display: inline-block; padding: .25rem 0; color: var(--leaf-dark); cursor: pointer; }
+.exact p { margin-bottom: 0; }
+/* How something goes on, step by step: what is done, what happens now, what comes. */
+.way { display: grid; gap: .2rem; margin: 0 0 1.4rem; padding: 0; list-style: none; }
+.way li { position: relative; padding: .45rem 0 .45rem 2.2rem; }
+.way li::before { position: absolute; top: .85rem; left: .35rem; width: 1rem; height: 1rem; border: 2px solid var(--line); border-radius: 50%; background: var(--card); content: ""; }
+.way li:not(:last-child)::after { position: absolute; top: 2.05rem; bottom: -.65rem; left: .8rem; width: 2px; background: var(--line); content: ""; }
+.way .is-done::before { border-color: var(--leaf); background: var(--leaf-soft); }
+.way .is-now::before { border-color: var(--leaf); background: var(--leaf); }
+.way b { display: block; line-height: 1.3; }
+.way .line { color: var(--soft); font-size: 1.05rem; }
 
 /* htmx would add its own <style> element for the loading indicator; we switch that off and keep the rules here. */
 .htmx-indicator { opacity: 0; transition: opacity 200ms ease-in; }

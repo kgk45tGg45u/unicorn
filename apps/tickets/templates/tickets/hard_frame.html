@@ -1,14 +1,15 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Change the hard frame" %} · Unicorn{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Change a basic rule" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "Change the hard frame" %}</h1>
-<p>{% translate "The hard frame is the set of rules the code itself enforces. Changing one takes an expert proposal with a forecast, a check by four random members that the proposal is complete, a vote of all members for 21 days (two thirds yes, at least 25% turnout), and a new release of the code. Until the release, the old rule stays." %}</p>
-<form method="post" enctype="multipart/form-data">{% csrf_token %}
-  {% for field in form %}
-  <div class="mb-3"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
-    {% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
-  {% endfor %}
-  <button class="btn btn-primary">{% translate "Send" %}</button>
+<h1>{% translate "Change a basic rule" %}</h1>
+<p class="lead reading">{% translate "The program itself makes sure that nobody breaks the basic rules. Only all members together can change one." %}</p>
+<ol class="reading"><li>{% translate "You write what should change, and what would happen then." %}</li><li>{% translate "Members chosen at random look whether everything is there." %}</li>
+  <li>{% blocktranslate %}All members vote for {{ days }} days. At least {{ quorum }}% of them have to vote, and two out of three have to say yes.{% endblocktranslate %}</li><li>{% translate "The program is changed. Until then the old rule stays." %}</li></ol>
+{% for e in form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ e }}</div>{% endfor %}
+<form method="post" enctype="multipart/form-data" novalidate>{% csrf_token %}
+  {% for field in form.main_fields %}{% ask field %}{% endfor %}
+  <details class="more"{% if form.own_check_open %} open{% endif %}><summary>{% translate "Show more: your own question about the text" %}</summary>{% include "tickets/_own_question.html" %}</details>
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Send it" %}</button></p>
 </form>
 {% endblock %}

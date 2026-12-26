@@ -55,7 +55,7 @@ def test_a_ticket_with_nobody_to_draw_waits_and_is_tried_again():
     author = make_member()
     t = ticket_with_brief(author)
     t.refresh_from_db()
-    assert t.status == "open" and "Waiting" in t.status_note
+    assert t.status == "open" and "Nobody could be chosen" in t.status_note
     pool(6)
     confirm.process_deadlines()
     t.refresh_from_db()

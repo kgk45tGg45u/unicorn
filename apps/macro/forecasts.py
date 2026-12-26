@@ -23,15 +23,15 @@ def _share(value):
     try:
         share = Decimal(str(value))
     except InvalidOperation:
-        raise ForecastError(_("Please enter the shares as numbers between 0 and 1.")) from None
+        raise ForecastError(_("Please write the parts as numbers from 0 to 1, for example 0.4.")) from None
     if not 0 <= share <= 1:
-        raise ForecastError(_("Please enter the shares as numbers between 0 and 1."))
+        raise ForecastError(_("Please write the parts as numbers from 0 to 1, for example 0.4."))
     return share
 
 
 def attach(ticket, author, goals, y10=None, y20=None, y30=None, note="", file=None) -> Forecast:
     if not member_services.is_verified(author):  # HF-13
-        raise ForecastError(_("Only verified members can attach a forecast."))
+        raise ForecastError(_("Only members can add a forecast. You can do it as soon as you are one."))
     goals = {g: bool(goals.get(g)) for g in GOALS}
     forecast = Forecast.objects.create(
         ticket=ticket,

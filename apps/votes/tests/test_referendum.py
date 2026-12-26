@@ -36,7 +36,7 @@ def test_a_scheduled_vote_opens_the_next_day_with_the_eligible_count_fixed():
 def test_a_member_cannot_vote_twice():
     members, r = setup()
     services.cast(r, members[1], "yes")
-    with pytest.raises(services.VoteError, match="already voted"):
+    with pytest.raises(services.VoteError, match="voted already"):
         services.cast(r, members[1], "no")
     assert VoterRecord.objects.count() == 1 and Ballot.objects.count() == 1
 
@@ -77,7 +77,7 @@ def test_ballots_cannot_be_changed_or_deleted():
 def test_a_vote_that_is_not_open_refuses():
     members = pool(5)
     r = services.schedule_referendum(rejected_ticket(members[0]), "Q?")
-    with pytest.raises(services.VoteError, match="not open"):
+    with pytest.raises(services.VoteError, match="Nobody can vote here now"):
         services.cast(r, members[1], "yes")
 
 
@@ -150,13 +150,19 @@ def test_the_pages(client):
     members, r = setup()
     client.force_login(members[1].user)
     assert client.get(reverse("votes:list")).status_code == 200
-    assert "Yes" in client.get(reverse("votes:referendum", args=[r.pk])).content.decode()
+    html = client.get(reverse("votes:referendum", args=[r.pk])).content.decode()
+    assert (
+        "What do you say?" in html and "I do not mind" in html and "At least 20% of all members have to vote." in html
+    )
     # voting is a sensitive action: without a recent login it is never served
     response = client.post(reverse("votes:cast", args=[r.pk]), {"choice": "yes"})
     assert response.status_code in (302, 403) and not Ballot.objects.exists()
     receipt = services.cast(r, members[2], "yes")
     html = client.get(reverse("votes:check"), {"code": receipt}).content.decode()
-    assert "yes" in html and "Counted in" in html
+    assert "Yes, it was counted." in html and "Your answer: <strong>yes</strong>" in html
+    client.logout()  # everybody may read what is voted on; only members can vote
+    html = client.get(reverse("votes:referendum", args=[r.pk])).content.decode()
+    assert "Log in to vote" in html and 'name="choice"' not in html
 
 
 def test_ballots_are_protected_by_the_database_too():

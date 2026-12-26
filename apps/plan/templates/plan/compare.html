@@ -1,8 +1,9 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Compare plans" %} · Unicorn{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Compare two plans" %} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'plan:variant' a.pk %}">{% icon "back" %}{{ a.name }}</a>{% endblock %}
 {% block content %}
-<h1>{{ a.name }} {% translate "and" %} {{ b.name }}</h1>
-<p>{% blocktranslate with x=diff.implied_tax.0 y=diff.implied_tax.1 %}Implied flat tax: {{ x }} against {{ y }}{% endblocktranslate %}</p>
-<table class="table table-sm"><thead><tr><th>{% translate "Default" %}</th><th>{{ a.name }}</th><th>{{ b.name }}</th></tr></thead><tbody>{% for k, x, y in diff.parameters %}<tr><td>{{ k }}</td><td>{{ x }}</td><td>{{ y }}</td></tr>{% empty %}<tr><td colspan="3" class="text-muted">{% translate "The same defaults." %}</td></tr>{% endfor %}</tbody></table>
+<h1>{% translate "Compare two plans" %}</h1>
+<p class="lead reading">{% if same %}{% translate "Both plans keep the same rules." %}{% else %}{% translate "You see only what is different, and the most important numbers." %}{% endif %}</p>
+<div class="table-responsive"><table class="table"><thead><tr><th scope="col"><span class="visually-hidden">{% translate "What" %}</span></th><th scope="col"><a href="{% url 'plan:variant' a.pk %}">{{ a.name }}</a></th><th scope="col"><a href="{% url 'plan:variant' b.pk %}">{{ b.name }}</a></th></tr></thead><tbody>{% for what, x, y in rows %}<tr><th scope="row">{{ what }}</th><td>{{ x }}</td><td>{{ y }}</td></tr>{% endfor %}</tbody></table></div>
 {% endblock %}

@@ -1,21 +1,12 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Are we on track?" %} · Unicorn{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Are we on a good way?" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "Are we on track?" %}</h1>
-<p>{% translate "Think of a farmer who plants seeds: some rain and some sun are needed, and the farmer can only watch the weather. Unicorn can do the same. It cannot choose the world around it, but it can measure the conditions under which the simulation succeeded, every month, and show how close we are." %}</p>
-{% if not has_snapshot %}<p class="text-muted">{% translate "The first month has not closed yet, so these numbers are live and rough." %}</p>{% endif %}
-<table class="table align-middle">
-  <thead><tr><th>{% translate "Condition" %}</th><th class="text-end">{% translate "Now" %}</th><th class="text-end">{% translate "Target" %}</th><th class="text-end">{% translate "Default world, month" %} {{ month_index }}</th><th>{% translate "How are we doing?" %}</th></tr></thead>
-  <tbody>
-  {% for r in rows %}<tr>
-    <td>{{ r.label }}</td>
-    <td class="text-end">{% if r.real is None %}–{% else %}{{ r.real }}{% endif %}</td>
-    <td class="text-end">{{ r.target }}</td>
-    <td class="text-end">{{ r.benchmark|floatformat:2 }}</td>
-    <td><span class="badge {% if r.verdict == 'on_track' %}text-bg-success{% elif r.verdict == 'behind' %}text-bg-warning{% elif r.verdict == 'far_behind' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">{{ r.word }}</span></td>
-  </tr>{% endfor %}
-  </tbody>
-</table>
-<p class="small text-muted">{% translate "Behind means below 75% of the default world's value; far behind means below 40%." %}</p>
+<h1>{% translate "Are we on a good way?" %}</h1>
+<p class="lead reading">{% translate "Think of a farmer who plants seeds: they need some rain and some sun, and the farmer can only watch the weather. Unicorn is like that. It cannot choose the world around it, but every month we can look how close we are to the numbers with which it worked on the computer." %}</p>
+{% if not has_snapshot %}<div class="tip">{% icon "bulb" %}<p>{% translate "The first month is not over yet, so these numbers are only rough." %}</p></div>{% endif %}
+<ul class="signs reading">{% for r in rows %}<li class="is-{{ r.colour }}"><b>{{ r.label }}: {% if r.now %}{{ r.now }}{% else %}{{ r.word }}{% endif %}</b>{% if r.now %} <span>{{ r.word|capfirst }}.</span>{% endif %}
+  <span>{% blocktranslate with n=r.wanted %}We want: {{ n }}.{% endblocktranslate %} {% blocktranslate with n=r.computer %}On the computer it was {{ n }} in month {{ month_index }}.{% endblocktranslate %}</span></li>{% endfor %}</ul>
+<p class="mt-3"><a class="btn btn-outline-primary" href="{% url 'ledger:open_books' %}">{% translate "Look into the open books" %}</a></p>
+<details class="more"><summary>{% translate "Show more: what “behind” means" %}</summary><p class="reading">{% translate "“Behind” means: we have less than three quarters of the number from the computer. “Far behind” means: we have less than 40% of it." %}</p></details>
 {% endblock %}

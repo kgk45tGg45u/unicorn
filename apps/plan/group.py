@@ -43,13 +43,15 @@ def draw_group(period, kind="yearly", on=None, exclude_numbers=()) -> PlanningGr
     on = on or services.today()
     with transaction.atomic():
         if PlanningGroup.objects.filter(period=period, kind=kind).exists():
-            raise services.PlanError(_("The group of this period was already drawn."))
+            raise services.PlanError(_("The members who write this plan are chosen already."))
         ticket = ticket_services.create_ticket(
             "plan_group",
             None,
-            _("Planning group %(year)s") % {"year": period.starts_on.year}
-            + ("" if kind == "yearly" else " (" + _("long-term") + ")"),
-            body=_("The randomly drawn group that turns the proposals into whole plans."),
+            PlanningGroup(period=period, kind=kind).title,
+            body=_(
+                "These members were chosen at random. They look at all suggestions and write two or three plans. "
+                "Then all members choose one."
+            ),
             action_payload={
                 "members": [*_previous_numbers(period, kind), *exclude_numbers],
                 "period": period.pk,
@@ -84,7 +86,10 @@ def draw_group(period, kind="yearly", on=None, exclude_numbers=()) -> PlanningGr
             GroupSeat.objects.create(group=group, member=m, drawn_order=i)
             notify(
                 m,
-                _("You were drawn for the planning group. Please accept or decline within %(n)s days.")
+                _(
+                    "You were chosen at random to help write the plan for the year. Please say within %(n)s days "
+                    "whether you take part."
+                )
                 % {"n": ACCEPT_DAYS},
                 f"/plan/group/{group.pk}/",
                 email=True,
@@ -129,7 +134,10 @@ def _replace(group, old):
         GroupSeat.objects.create(group=group, member=m, drawn_order=order)
         notify(
             m,
-            _("You were drawn for the planning group. Please accept or decline within %(n)s days.")
+            _(
+                "You were chosen at random to help write the plan for the year. Please say within %(n)s days "
+                "whether you take part."
+            )
             % {"n": ACCEPT_DAYS},
             f"/plan/group/{group.pk}/",
             email=True,
@@ -142,7 +150,7 @@ def answer(seat, accept: bool):
     with transaction.atomic():
         seat = GroupSeat.objects.select_for_update().get(pk=seat.pk)
         if seat.accepted is not None or seat.replaced:
-            raise services.PlanError(_("You already answered."))
+            raise services.PlanError(_("You have answered already."))
         seat.accepted = bool(accept)
         if not accept:
             seat.replaced = True
@@ -178,11 +186,11 @@ def volunteer_adviser(member, group, statement, on=None):
 
     on = on or services.today()
     if not member_services.is_verified(member):  # HF-13
-        raise services.PlanError(_("Only verified members can advise the planning group."))
+        raise services.PlanError(_("Only members can give advice. You can do it as soon as you are one."))
     if group.advisers_until is None or on > group.advisers_until:
-        raise services.PlanError(_("The time to offer advice for this group is over."))
+        raise services.PlanError(_("The time to offer advice is over."))
     if is_seat(member, group):
-        raise services.PlanError(_("Members of the group cannot also be its advisers."))
+        raise services.PlanError(_("You write the plans yourself, so you cannot also be an adviser."))
     adviser, _created = ExpertAdviser.objects.get_or_create(
         group=group, member=member, defaults={"statement": (statement or "").strip()}
     )
@@ -195,7 +203,7 @@ def propose_adviser(group, member, adviser):
         group,
         member,
         "adviser",
-        _("Approve %(who)s as an adviser") % {"who": adviser.member.number},
+        _("Take %(who)s as an adviser") % {"who": adviser.member.number},
         {"adviser": adviser.pk},
     )
 
@@ -205,7 +213,7 @@ def propose_adviser(group, member, adviser):
 
 def open_decision(group, member, kind, subject, payload=None) -> GroupDecision:
     if not is_seat(member, group):
-        raise services.PlanError(_("Only members of the planning group can propose decisions."))
+        raise services.PlanError(_("Only the members who write the plans can do this."))
     return GroupDecision.objects.create(group=group, kind=kind, subject=subject[:200], payload=payload or {})
 
 
@@ -214,9 +222,9 @@ def vote(decision, member, yes: bool):
     with transaction.atomic():
         decision = GroupDecision.objects.select_for_update().get(pk=decision.pk)
         if not is_seat(member, decision.group):
-            raise services.PlanError(_("Only members of the planning group vote on its decisions."))
+            raise services.PlanError(_("Only the members who write the plans can vote here."))
         if decision.status != "open":
-            raise services.PlanError(_("This decision is already made."))
+            raise services.PlanError(_("This is decided already."))
         decision.votes = {**decision.votes, member.number: "yes" if yes else "no"}
         seats = active_seats(decision.group).count()
         need = seats // 2 + 1
@@ -276,15 +284,17 @@ def record_hours(member, group, minutes, note=""):
     from apps.units import services as unit_services
 
     if not is_seat(member, group):
-        raise services.PlanError(_("Only members of the planning group record planning hours."))
+        raise services.PlanError(_("Only the members who write the plans can enter hours for it."))
     today = services.today()
     cap = int(float(get_param("plan.group_hours_cap_per_week")) * 60)
     allowed = cap - week_minutes(member, today)
     if allowed <= 0:
-        raise services.PlanError(_("You have reached this week's limit of paid planning hours."))
+        raise services.PlanError(
+            _("You have entered as many hours as are paid in a week for this. Please go on next week.")
+        )
     paid = min(int(minutes), allowed)
     entry = unit_services.record_coordination(
-        member, paid, note or _("Planning group"), ref_type="planning_group", ref_id=str(group.pk)
+        member, paid, note or _("Writing the plan for the year"), ref_type="planning_group", ref_id=str(group.pk)
     )
     return entry, int(minutes) - paid
 
@@ -292,7 +302,7 @@ def record_hours(member, group, minutes, note=""):
 def draw_long_term_group(period, on=None) -> PlanningGroup:
     """With multi-year plans a second group drafts the long-term part, and shares no member with the yearly group."""
     if int(get_param("plan.period_years")) <= 1:
-        raise services.PlanError(_("Long-term plans exist only when a period is longer than one year."))
+        raise services.PlanError(_("There are plans for several years only when a plan lasts longer than one year."))
     yearly = PlanningGroup.objects.filter(period=period, kind="yearly").first()
     numbers = list(yearly.seats.values_list("member__number", flat=True)) if yearly else []
     return draw_group(period, kind="long_term", on=on, exclude_numbers=numbers)

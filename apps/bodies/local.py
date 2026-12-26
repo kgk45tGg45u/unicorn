@@ -55,10 +55,10 @@ def councils_of(member):
 
 def _area_check(council_name, prefix):
     return briefs._check(
-        _("Which area is this about?"),
+        _("Which area is it about?"),
         council_name,
-        [_("The whole country"), _("A single unit")],
-        _("the first sentence"),
+        [_("The whole country"), _("One workplace")],
+        _("the first line on this page"),
     )
 
 
@@ -68,20 +68,20 @@ def propose_council(member, name, prefix, level="town", country=None):
     country = (country or member.country).upper()
     name = (name or "").strip()
     if not name or not prefix:
-        raise services.BodyError(_("Please give the council a name and the start of the postcode."))
+        raise services.BodyError(_("Please write the name of the group and the first numbers of the postcode."))
     if level not in dict(LocalCouncil.LEVELS):
-        raise services.BodyError(_("Please choose district, town, region or country."))
+        raise services.BodyError(_("Please choose how big the area is."))
     if not member_services.is_verified(member) or member.country != country or not member.postcode.startswith(prefix):
-        raise services.BodyError(_("Only members who live in the area can ask for its council."))
+        raise services.BodyError(_("Only members who live in the area can start a group for it."))
     if LocalCouncil.objects.filter(country=country, postcode_prefix=prefix).exists():
-        raise services.BodyError(_("There is already a council for this area."))
+        raise services.BodyError(_("There is a group for this area already."))
     needed = get_param("governance.local.min_members")
     have = members_in_area(country, prefix).count()
     if have < needed:
         raise services.BodyError(
-            _("Not enough members live here yet: %(have)s of the %(needed)s needed.") % {"have": have, "needed": needed}
+            _("Not enough members live here yet: %(have)s of %(needed)s.") % {"have": have, "needed": needed}
         )
-    text = _("%(member)s asks to open the local council %(name)s for the postcodes starting with %(prefix)s.") % {
+    text = _("%(name)s: a new local group for all members whose postcode starts with %(prefix)s.") % {
         "member": member.number,
         "name": name,
         "prefix": prefix,
@@ -89,12 +89,12 @@ def propose_council(member, name, prefix, level="town", country=None):
     return ticket_services.create_ticket(
         "local_council_open",
         member,
-        _("Open the local council %(name)s") % {"name": name},
+        _("Start the local group “%(name)s”") % {"name": name},
         text,
         scope="local",
         scope_area=prefix,
         scope_country=country,
-        brief=text + " " + _("Do you agree that the council should open?"),
+        brief=text + "\n\n" + _("Shall this group start?"),
         check=_area_check(name, prefix),
         action_payload={"name": name, "prefix": prefix, "level": level, "country": country},
     )
@@ -102,14 +102,14 @@ def propose_council(member, name, prefix, level="town", country=None):
 
 def _council_problems(payload):
     keys = ("name", "prefix", "level", "country")
-    return [] if all(payload.get(k) for k in keys) else [_("This ticket does not say which council it opens.")]
+    return [] if all(payload.get(k) for k in keys) else [_("This topic does not say which group should start.")]
 
 
 def _open_council(ticket):
     p = ticket.action_payload
     have = members_in_area(p["country"], p["prefix"]).count()
     if have < get_param("governance.local.min_members"):
-        raise services.BodyError(_("Fewer members live in this area than the council needs."))
+        raise services.BodyError(_("Not enough members live in this area now."))
     council = LocalCouncil.objects.create(
         name=p["name"], country=p["country"], postcode_prefix=p["prefix"], level=p["level"], ticket=ticket
     )
@@ -142,7 +142,7 @@ def active_volunteers(council):
 def volunteer(member, council):
     """A member of the area offers to be the responsible in turn. The first volunteer starts at once."""
     if council.status != "active" or not belongs(member, council):
-        raise services.BodyError(_("Only members who live in the area can volunteer."))
+        raise services.BodyError(_("Only members who live in the area can offer this."))
     with transaction.atomic():
         row, created = LocalVolunteer.objects.get_or_create(
             council=council, member=member, withdrawn_at=None, defaults={"joined_at": timezone.now()}
@@ -171,7 +171,7 @@ def _start(council, member, how, declined_by=None):
     audit.record(member.number, "local.responsible_started", council, how=how)
     notify(
         member,
-        _("You are now the responsible of the local council %(name)s.") % {"name": council.name},
+        _("You are now the contact person of the local group “%(name)s”.") % {"name": council.name},
         f"/bodies/local/{council.pk}/",
     )
     return row
@@ -195,7 +195,7 @@ def decline_turn(member, council):
     with transaction.atomic():
         current = current_responsible(council)
         if current is None or current.member_id != member.pk:
-            raise services.BodyError(_("You are not the responsible of this council."))
+            raise services.BodyError(_("You are not the contact person of this group."))
         declined = list(current.declined_by) + [member.pk]
         return _hand_over(council, "rotation", exclude={member.pk}, declined_by=declined)
 
@@ -236,10 +236,10 @@ LOCAL_ACTIONS: dict = {}
 def propose_decision(member, council, title, text, local_action="record", payload=None):
     """A member of the area proposes a local matter. Random members of the area confirm it."""
     if council.status != "active" or not belongs(member, council):
-        raise services.BodyError(_("Only members who live in the area can propose a local decision."))
+        raise services.BodyError(_("Only members who live in the area can suggest something for it."))
     if local_action not in LOCAL_ACTIONS:
-        raise services.BodyError(_("This kind of local action does not exist."))
-    brief = (text or title) + " " + _("Do you agree that this should go ahead?")
+        raise services.BodyError(_("We do not know what should be done here."))
+    brief = f"{council.name}: {title}\n\n{text or ''}".strip() + "\n\n" + _("Shall we do this?")
     return ticket_services.create_ticket(
         "local_decision",
         member,
@@ -258,10 +258,10 @@ def _decision_problems(payload):
     from .models import LocalCouncil as Council
 
     if not Council.objects.filter(pk=payload.get("council")).exists():
-        return [_("This ticket does not say which council it is for.")]
+        return [_("This topic does not say which group it is for.")]
     entry = LOCAL_ACTIONS.get(payload.get("local_action"))
     if entry is None:
-        return [_("This kind of local action does not exist.")]
+        return [_("We do not know what should be done here.")]
     return entry[1](payload)
 
 
@@ -279,7 +279,7 @@ def _record(ticket, council):
 def _open_point_problems(payload):
     p = payload.get("point") or {}
     ok = all((p.get(k) or "").strip() for k in ("name", "address", "postcode"))
-    return [] if ok else [_("A pickup point needs a name, a public address and a postcode.")]
+    return [] if ok else [_("Please write the name, the address and the postcode of the place.")]
 
 
 def _open_pickup_point(ticket, council):
@@ -287,7 +287,7 @@ def _open_pickup_point(ticket, council):
 
     p = ticket.action_payload["point"]
     if not p["postcode"].strip().startswith(council.postcode_prefix):
-        raise services.BodyError(_("The pickup point must lie inside the council's area."))
+        raise services.BodyError(_("The place has to be in the area of this group."))
     manager = Member.objects.filter(number=p.get("manager", "")).first()
     point = logistics.create_point(
         ticket.author, p["name"], p["address"], p["postcode"], country=council.country, notes=p.get("notes", ""),
@@ -299,7 +299,7 @@ def _open_pickup_point(ticket, council):
 
 
 def _close_point_problems(payload):
-    return [] if payload.get("point_id") else [_("Please say which pickup point closes.")]
+    return [] if payload.get("point_id") else [_("Please say which place closes.")]
 
 
 def _close_pickup_point(ticket, council):

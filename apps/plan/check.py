@@ -9,6 +9,7 @@ from decimal import Decimal, InvalidOperation
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
+from apps.core.words import euros, on_day
 from apps.rules.services import get_param
 
 
@@ -45,6 +46,10 @@ def _dec(value) -> Decimal:
         return Decimal(str(value or 0))
     except InvalidOperation:
         return Decimal(0)
+
+
+def _whole(amount) -> str:
+    return euros(amount.quantize(Decimal("1")))
 
 
 def _what(request):
@@ -113,9 +118,9 @@ def _euro_point(variant, request, trade):
 
     wanted = _euros_wanted(request)
     if wanted <= 0:
-        return CheckPoint("green", _("This needs no euros from the trade fund."))
+        return CheckPoint("green", _("It needs no shared euros."))
     if not variant.budget_lines.filter(eur__gt=0).exists():
-        return CheckPoint("green", _("The plan sets no euro budget yet, so nothing is over it."))
+        return CheckPoint("green", _("The plan does not say yet how many euros we can spend."))
     line = _budget_line(variant, trade, request)
     left = (line.eur - _spent_this_year(variant, line, request)) if line else Decimal(0)
     months = allocation.reserve_months()
@@ -124,15 +129,18 @@ def _euro_point(variant, request, trade):
     if wanted > left:
         return CheckPoint(
             "red",
-            _("This needs about %(wanted)s euros over a year, and %(left)s are left in this part of the plan's budget.")
-            % {"wanted": wanted.quantize(Decimal("1")), "left": max(left, Decimal(0)).quantize(Decimal("1"))},
+            _("It needs about %(wanted)s in a year. The plan has %(left)s left for this.")
+            % {"wanted": _whole(wanted), "left": _whole(max(left, Decimal(0)))},
         )
     if red_reserve:
-        return CheckPoint("red", _("It fits the budget, but the euro reserve of the trade fund is low (red)."))
+        return CheckPoint(
+            "red", _("The plan has enough euros for it, but we have very few shared euros at the moment.")
+        )
     if amber_reserve:
-        return CheckPoint("amber", _("It fits the budget, but the euro reserve of the trade fund is getting low."))
+        return CheckPoint("amber", _("The plan has enough euros for it, but our shared euros are getting fewer."))
     return CheckPoint(
-        "green", _("It fits the plan's budget (about %(wanted)s euros).") % {"wanted": wanted.quantize(Decimal("1"))}
+        "green",
+        _("The plan has enough euros for it. It needs about %(wanted)s in a year.") % {"wanted": _whole(wanted)},
     )
 
 
@@ -149,7 +157,10 @@ def _scarce_points(request, item):
     for inp in offer.inputs.filter(source="unicorn").select_related("item"):
         if lights.item_red(inp.item):
             points.append(
-                CheckPoint("amber", _("%(item)s is short at the moment, and this needs it.") % {"item": inp.item.name})
+                CheckPoint(
+                    "amber",
+                    _("It needs %(item)s, and there is too little of it at the moment.") % {"item": inp.item.name},
+                )
             )
     return points
 
@@ -176,8 +187,8 @@ def _demand_point(request, item, unit):
         or (item is not None and WaitingListEntry.objects.filter(item=item, fulfilled_at__isnull=True).exists())
     )
     if seen:
-        return CheckPoint("green", _("Members have searched for or asked for this nearby."))
-    return CheckPoint("amber", _("No visible demand yet; it may still be worth trying."))
+        return CheckPoint("green", _("Members near here have looked for it."))
+    return CheckPoint("amber", _("Nobody has asked for it yet. It can still be a good idea."))
 
 
 def check(request: dict) -> CheckResult:
@@ -186,18 +197,14 @@ def check(request: dict) -> CheckResult:
 
     variant = services.running_variant()
     if variant is None:
-        return CheckResult([CheckPoint("green", _("There is no yearly plan yet, so nothing in it is against this."))])
+        return CheckResult([CheckPoint("green", _("There is no plan for the year yet, so nothing speaks against it."))])
     item, trade, unit = _what(request)
     points = []
     closure = _closure(variant, item, trade, unit)
     if closure is not None:
-        points.append(
-            CheckPoint(
-                "red", _("The yearly plan closes this trade or item from %(date)s.") % {"date": closure.from_date}
-            )
-        )
+        points.append(CheckPoint("red", _("The plan stops this from %(date)s.") % {"date": on_day(closure.from_date)}))
     else:
-        points.append(CheckPoint("green", _("It is not on the plan's closure list.")))
+        points.append(CheckPoint("green", _("The plan does not stop it.")))
     points.append(_euro_point(variant, request, trade))
     points.extend(_scarce_points(request, item))
     demand = _demand_point(request, item, unit)
@@ -205,5 +212,5 @@ def check(request: dict) -> CheckResult:
         points.append(demand)
     focus = variant.focus_items.filter(item=item) if item is not None else variant.focus_items.none()
     if (item is not None and focus.exists()) or (trade and variant.focus_items.filter(trade_code=trade).exists()):
-        points.append(CheckPoint("green", _("This is a focus of the plan.")))
+        points.append(CheckPoint("green", _("The plan wants more of it.")))
     return CheckResult(points)

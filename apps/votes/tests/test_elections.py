@@ -59,7 +59,7 @@ def test_a_tie_at_the_edge_is_broken_by_a_seed_anyone_can_repeat():
 
 def test_ballots_are_secret_and_one_vote_each():
     members, e = run(approvals=[[0]])
-    with pytest.raises(services.VoteError, match="already voted"):
+    with pytest.raises(services.VoteError, match="voted already"):
         elections.cast(e, members[6], [members[1].pk])
     with pytest.raises(services.VoteError, match="only people who stand"):
         elections.cast(e, members[7], [members[11].pk])

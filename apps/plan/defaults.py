@@ -4,6 +4,7 @@ from datetime import date
 from decimal import Decimal
 
 from django.db.models import Sum
+from django.utils.translation import gettext as _
 
 from apps.rules.models import Parameter
 
@@ -34,13 +35,14 @@ def _planned_hours(months) -> list:
     return [str(average.quantize(Decimal("0.01")))] * months
 
 
-def build_default_variant(period, name="Default plan") -> PlanVariant:
+def build_default_variant(period, name="", summary="") -> PlanVariant:
     """Copy the current plan-tier defaults. Budget lines come from the trailing 12 months, or are zero at launch."""
     months = months_between(period.starts_on, period.ends_on)
     variant = PlanVariant.objects.create(
         period=period,
-        name=name,
-        summary_md="The default plan: today's defaults, and the last twelve months as the budget.",
+        name=name or _("Go on as now"),
+        summary_md=summary
+        or _("Everything stays as it is: the rules of today, and as many hours as in the last twelve months."),
         parameters=plan_parameters(),
         planned_hours_per_month=_planned_hours(months),
         expected_euros_in_per_month=[str(Decimal(0))] * months,

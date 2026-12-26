@@ -9,6 +9,7 @@ from django.utils.translation import gettext as _
 
 from apps.core import audit
 from apps.core.notify import notify
+from apps.core.words import on_day
 from apps.rules.services import get_param, set_param
 
 from . import services
@@ -34,7 +35,7 @@ def adopt_plan(ticket):
     referendum = Referendum.objects.filter(ticket=ticket).order_by("-id").first()
     variant = _winner(period, referendum)
     if variant is None:
-        raise ValueError(_("The vote did not name a plan."))
+        raise ValueError(_("No plan was chosen in the vote."))
     period.adopted_variant, period.referendum, period.status = variant, referendum, "adopted"
     period.save(update_fields=["adopted_variant", "referendum", "status"])
     audit.record("system", "plan.adopted", period, variant=variant.name, ticket=ticket.number)
@@ -198,21 +199,27 @@ def run_closures(on=None) -> int:
                 ticket = ticket_services.create_ticket(
                     "plan_hearing",
                     None,
-                    _("The yearly plan closes %(what)s: hearing of %(unit)s")
+                    _("The plan for the year stops %(what)s. What does %(unit)s say?")
                     % {
-                        "what": closure.trade_code or (closure.item.name if closure.item_id else unit.name),
+                        "what": closure.what,
                         "unit": unit.name,
                     },
-                    body=_("The plan closes this from %(date)s. The council can say what it thinks until %(until)s.")
-                    % {"date": closure.from_date, "until": closure.hearing_until},
+                    body=_(
+                        "The plan stops this from %(date)s. Everybody who works there can say what they think "
+                        "until %(until)s."
+                    )
+                    % {"date": on_day(closure.from_date), "until": on_day(closure.hearing_until)},
                     scope="unit",
                     scope_unit=unit,
                 )
                 for w in unit_services.workers(unit):
                     notify(
                         w.member,
-                        _("The yearly plan closes your unit from %(date)s. Please read and comment.")
-                        % {"date": closure.from_date},
+                        _(
+                            "The plan for the year stops the work of your workplace from %(date)s. Please read "
+                            "it and say what you think."
+                        )
+                        % {"date": on_day(closure.from_date)},
                         f"/tickets/{ticket.number}/",
                     )
             closure.hearing_opened_at = timezone.now()
@@ -265,31 +272,56 @@ def red_months() -> int:
     return count
 
 
+def wrote_the_plan(member) -> bool:
+    """A seat in the group that wrote the plan which runs now."""
+    from .models import GroupSeat
+
+    return GroupSeat.objects.filter(member=member, group__period__status="running", replaced=False).exists()
+
+
+def can_change_at_once(member) -> bool:
+    """For the page of a rule: may this member ask for an emergency change now?"""
+    return red_months() >= int(get_param("plan.emergency_red_months")) and wrote_the_plan(member)
+
+
 def propose_emergency(member, changes: dict, reason: str):
     """A member of the planning group may propose an emergency change after a long red light; confirmers decide."""
+    from apps.rules import words
     from apps.rules.models import Parameter
     from apps.tickets import services as ticket_services
-
-    from .models import GroupSeat
+    from apps.tickets.briefs import _check
 
     needed = int(get_param("plan.emergency_red_months"))
     if red_months() < needed:
         raise services.PlanError(
-            _("An emergency change needs a red warning light for %(n)s months in a row.") % {"n": needed}
+            _("The plan can be changed at once only when a sign has been “not good” for %(n)s months in a row.")
+            % {"n": needed}
         )
-    if not GroupSeat.objects.filter(member=member, group__period__status="running", replaced=False).exists():
-        raise services.PlanError(_("Only members of the planning group can propose an emergency change."))
+    if not wrote_the_plan(member):
+        raise services.PlanError(_("Only the members who wrote the plan can ask for this."))
     if not changes or not (reason or "").strip():
-        raise services.PlanError(_("Please say what changes and why."))
+        raise services.PlanError(_("Please write what should change, and why."))
     for key in changes:
         p = Parameter.objects.filter(key=key).first()
         if p is None or p.tier != "plan":
-            raise services.PlanError(_("An emergency change can only touch defaults of the plan tier."))
+            raise services.PlanError(_("Only rules that belong to the plan can be changed like this."))
+    rules = {p.key: p for p in Parameter.objects.filter(key__in=changes)}
+    text = "\n".join(
+        [
+            *(words.change(rules[k], rules[k].value, v) for k, v in changes.items()),
+            "",
+            _("Why: %(why)s") % {"why": reason},
+        ]
+    )
+    others = [_("Because a new year starts"), _("Because somebody has left Unicorn")]
     return ticket_services.create_ticket(
         "plan_emergency",
         member,
-        _("Emergency change of the plan"),
-        body=reason,
+        _("Change the plan at once"),
+        brief=text,
+        check=_check(
+            _("Why should it be changed at once?"), reason.strip()[:120], others, _("the last line on this page")
+        ),
         action_payload={"changes": changes, "reason": reason},
     )
 
