@@ -25,9 +25,9 @@ def _amount(value) -> Decimal:
     try:
         amount = cur(Decimal(str(value).replace(",", ".")))
     except (InvalidOperation, ValueError, TypeError):
-        raise FundError(_("Please enter the amount as a number, for example 25.00.")) from None
+        raise FundError(_("Please write the amount as a number, for example 25.")) from None
     if amount <= 0:
-        raise FundError(_("The amount must be more than zero."))
+        raise FundError(_("Please write an amount."))
     return amount
 
 
@@ -49,14 +49,16 @@ def pledge(amount, currency, donor_member=None, donor_name="") -> Donation:
     currency = (currency or "").upper()
     if currency not in get_param("tradefund.donation_currencies"):
         raise FundError(
-            _("The fund accepts donations in %(list)s.")
-            % {"list": ", ".join(get_param("tradefund.donation_currencies"))}
+            _("You can give in this money: %(list)s.") % {"list": ", ".join(get_param("tradefund.donation_currencies"))}
         )
     amount = _amount(amount)
     holder = pick_holder(amount, currency)
     if holder is None:
         raise FundError(
-            _("The fund cannot take a donation of this size in %(currency)s just now. Thank you for wanting to give.")
+            _(
+                "Nobody can take so much in %(currency)s at the moment. Thank you for wanting to give. Perhaps a "
+                "smaller amount?"
+            )
             % {"currency": currency}
         )
     with transaction.atomic():
@@ -82,22 +84,24 @@ def confirm_received(donation, member, amount=None) -> Donation:
     with transaction.atomic():
         donation = Donation.objects.select_for_update().get(pk=donation.pk)
         if member is None or member.pk != donation.holder.member_id:
-            raise FundError(_("Only the holder who received the donation can confirm it."))
+            raise FundError(_("Only the person who got the donation can say that it arrived."))
         if donation.status != "pledged":
-            raise FundError(_("This donation was already dealt with."))
+            raise FundError(_("You have said this already."))
         amount = _amount(amount if amount not in (None, "") else donation.amount)
         _record(donation, amount)
         return donation
 
 
 def _record(donation, amount):
-    why = _("Donation %(ref)s. It earns no UNIQ and is not tax-deductible.") % {"ref": donation.reference}
+    why = _("Donation %(ref)s. Nobody gets UNIQ for it, and it does not lower anybody's tax.") % {
+        "ref": donation.reference
+    }
     entry = books.post_fund(donation.holder, "donation", amount, why, "gift", ref=donation, currency=donation.currency)
     trust.mark_reserve(
         amount,
         donation.currency,
         ("donation", donation.pk),
-        _("Loss reserve share of %(ref)s") % {"ref": donation.reference},
+        _("Kept for losses, from %(ref)s") % {"ref": donation.reference},
     )
     donation.amount, donation.status, donation.received_at = amount, "received", timezone.now()
     donation.save(update_fields=["amount", "status", "received_at"])
@@ -108,7 +112,7 @@ def record_own_donation(holder, amount) -> Donation:
     """A holder gives from their own money into their held part: the same flow, with themselves as the donor."""
     amount = _amount(amount)
     if holder.status != Holder.ACTIVE:
-        raise FundError(_("This holder cannot record a donation now."))
+        raise FundError(_("This is not possible at the moment."))
     with transaction.atomic():
         donation = Donation.objects.create(
             donor_member=holder.member, holder=holder, amount=amount, currency=holder.currency

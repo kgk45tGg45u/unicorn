@@ -37,7 +37,7 @@ def test_the_public_page_has_no_names_and_no_member_numbers(client):
     text = response.content.decode()
     for private in ("Alice", "Bob", a.member.number, b.member.number, "x.org"):
         assert private not in text
-    assert "€ 250.00" in text and "Donations" in text
+    assert "250 euros" in text and "Donations" in text
     from apps.tradefund import public
 
     numbers = public.public_numbers()
@@ -53,13 +53,13 @@ def test_euros_out_are_sorted_into_kinds():
     entry = books.post_fund(a, "payment_out", -10, "paid", "group_purchase")
     assert public.category_of(entry) == "operations"
     numbers = public.public_numbers()
-    assert numbers["out"]["Running costs and other purchases"] == D("10.00")
+    assert numbers["out"]["Running Unicorn, and other things"] == D("10.00")
 
 
 def test_leaving_is_blocked_while_holding():
     a = make_holder("a@x.org", "A", amount=100)
     assert ms.leave_blockers(a.member)
-    assert "still hold 100.00 EUR" in ms.leave_blockers(a.member)[0]
+    assert "You still have 100 euros that belong to all of us" in ms.leave_blockers(a.member)[0]
     with pytest.raises(ms.LeaveBlocked):
         ms.leave(a.member)
     with pytest.raises(ms.LeaveBlocked):

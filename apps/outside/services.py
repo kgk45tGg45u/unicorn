@@ -15,7 +15,7 @@ from django.utils.translation import gettext as _
 
 from apps.core import audit
 from apps.core.money import cur
-from apps.core.words import on_day, plain
+from apps.core.words import money, on_day, plain
 from apps.members import crypto
 from apps.members import services as member_services
 from apps.members.models import ContractTemplate
@@ -130,8 +130,8 @@ def propose_outside_offer(member, offer, price, currency, seller):
     return unit_services.open_decision(
         member,
         offer.unit,
-        _("Sell %(item)s to people outside Unicorn for %(price)s %(cur)s?")
-        % {"item": offer.item.name, "price": price, "cur": currency},
+        _("Sell %(item)s to people outside Unicorn for %(price)s?")
+        % {"item": offer.item.name, "price": money(price, currency)},
         kind="outside_prices",
         payload={"offer": offer.pk, "price": str(price), "currency": currency, "seller": seller.number},
     )
@@ -238,19 +238,18 @@ def _confirmation_mail(order, line, profile, email):
     iban = seller_iban(profile)
     pay = (
         _(
-            "Please send %(total)s %(cur)s to %(name)s. The account number is %(iban)s. Write %(ref)s with it, "
+            "Please send %(total)s to %(name)s. The account number is %(iban)s. Write %(ref)s with it, "
             "so that the seller knows it is yours."
         )
         % {
-            "total": total_of(line),
-            "cur": line.currency,
+            "total": money(total_of(line), line.currency),
             "name": profile.trader_name,
             "iban": iban,
             "ref": reference_of(order),
         }
         if iban
-        else _("Please pay %(total)s %(cur)s to %(name)s in person. The number of your order is %(ref)s.")
-        % {"total": total_of(line), "cur": line.currency, "name": profile.trader_name, "ref": reference_of(order)}
+        else _("Please pay %(total)s to %(name)s in person. The number of your order is %(ref)s.")
+        % {"total": money(total_of(line), line.currency), "name": profile.trader_name, "ref": reference_of(order)}
     )
     body = "\n\n".join(
         [

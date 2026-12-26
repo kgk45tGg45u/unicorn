@@ -19,9 +19,9 @@ from .models import FundEntry, Holder, PaymentRequest, PurchaseRequest
 IN_KINDS = ("setaside", "donation")
 OUT_LABELS = {
     "materials": _("Materials"),
-    "tools": _("Tools"),
-    "benefits": _("Benefits and bills of members"),
-    "operations": _("Running costs and other purchases"),
+    "tools": _("Machines and tools"),
+    "benefits": _("Help with the bills of members"),
+    "operations": _("Running Unicorn, and other things"),
 }
 
 
@@ -79,6 +79,7 @@ def public_numbers(now=None) -> dict:
         "reserve_months": allocation.reserve_months(),
         "in": {k: cur(v) for k, v in money_in.items()},
         "out": {OUT_LABELS[k]: cur(v) for k, v in money_out.items()},
+        "spent": sum(money_out.values()),
         "holders": len(holders),
         "largest_share": (largest / total * 100).quantize(Decimal("0.1")) if total > 0 else Decimal(0),
     }

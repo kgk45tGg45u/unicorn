@@ -178,5 +178,14 @@ def steps(now, total):
 
 # --- Hours, days and numbers in plain words (apps/core/words.py) ---
 
-for function in (words.hm, words.long_hm, words.uniq, words.day, words.daytime, words.month):
+for function in (
+    words.hm,
+    words.long_hm,
+    words.about_months,
+    words.uniq,
+    words.money,
+    words.day,
+    words.daytime,
+    words.month,
+):
     register.filter(function.__name__, function)

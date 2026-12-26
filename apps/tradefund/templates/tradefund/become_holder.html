@@ -1,28 +1,19 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Become a holder" %} · Unicorn{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Become a euro keeper" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "Become a holder" %}</h1>
-<p>{% translate "A holder keeps part of the group's euros in their own bank account. The euros belong to the group. Unicorn never moves money: it only asks you to pay, and you confirm that you did." %}</p>
-{% if template %}
-<details class="mb-3"><summary>{% translate "Read the holder agreement" %}</summary>
-  <div class="ws-pre-wrap border rounded p-3 mt-2">{{ template.body_md }}</div></details>
-{% endif %}
-<form method="post" class="mb-4">{% csrf_token %}
-  <div class="mb-3"><label class="form-label" for="currency">{% translate "Currency of your account" %}</label>
-    <input class="mw-8 form-control" id="currency" name="currency" maxlength="3" value="{{ currency }}"></div>
-  <div class="mb-3"><label class="form-label" for="iban">{% translate "Account number (IBAN)" %}</label>
-    <input class="form-control" id="iban" name="iban" autocomplete="off"></div>
-  <div class="mb-3"><label class="form-label" for="bic">{% translate "Bank code (BIC), if your bank needs it" %}</label>
-    <input class="form-control" id="bic" name="bic" autocomplete="off"></div>
-  <div class="mb-3"><label class="form-label" for="bank_name">{% translate "Name of your bank" %}</label>
-    <input class="form-control" id="bank_name" name="bank_name" autocomplete="off"></div>
-  <div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="separate" name="separate_account" checked>
-    <label class="form-check-label" for="separate">{% translate "This is a separate account, only for the group's euros" %}</label></div>
-  <div class="form-check mb-2"><input class="form-check-input" type="checkbox" id="donors" name="iban_shown_to_donors">
-    <label class="form-check-label" for="donors">{% translate "Donors may be shown this account number" %}</label></div>
-  <div class="form-check mb-3"><input class="form-check-input" type="checkbox" id="accept" name="accept">
-    <label class="form-check-label" for="accept">{% translate "I have read the holder agreement and accept it" %}</label></div>
-  <button class="btn btn-primary" type="submit">{% translate "Become a holder" %}</button>
+<h1>{% translate "Become a euro keeper" %}</h1>
+<p class="lead reading">{% translate "You keep a part of the shared euros in your bank account. They belong to all of us, not to you. Unicorn never moves money: it tells you when something has to be paid, you pay it from your bank, and then you say here that you did." %}</p>
+{% for e in form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ e }}</div>{% endfor %}
+<form method="post" novalidate>{% csrf_token %}
+  {% ask form.iban css="middle" example="DE89 3704 0044 0532 0130 00" %}
+  {% ask form.currency css="middle" %}
+  {% ask form.bank_name css="middle" %}
+  {% ask form.separate_account %}
+  {% ask form.iban_shown_to_donors %}
+  <details class="more"{% if form.bic.errors %} open{% endif %}><summary>{% translate "My bank is not in Europe" %}</summary>{% ask form.bic css="middle" %}</details>
+  {% if template %}<details class="more"{% if form.accept.errors %} open{% endif %}><summary>{% translate "Read what you promise" %}</summary><div class="legal-text ws-pre-wrap">{{ template.body_md }}</div></details>{% endif %}
+  {% ask form.accept %}
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Become a euro keeper" %}</button></p>
 </form>
 {% endblock %}

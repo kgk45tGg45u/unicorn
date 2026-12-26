@@ -1,21 +1,16 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "My trust rating" %} · Unicorn{% endblock %}
+{% load i18n ui_tags catalogue_tags %}
+{% block title %}{% translate "How much I may keep" %} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'tradefund:mine' %}">{% icon "back" %}{% translate "The euros I keep" %}</a>{% endblock %}
 {% block content %}
-<h1>{% translate "My trust rating" %}</h1>
-<p>{% translate "This rating only limits how many euros you may hold for the group. It never touches your work, pay, votes or prices." %}</p>
-<p><strong>{% translate "Score" %}:</strong> {{ score }} · <strong>{% translate "Your cap" %}:</strong> € {{ cap }}</p>
-<table class="table">
-  <thead><tr><th>{% translate "Date" %}</th><th>{% translate "What happened" %}</th><th>{% translate "Change" %}</th><th></th></tr></thead>
-  <tbody>
-  {% for row in events %}<tr>
-    <td>{{ row.event.created_at|date:"Y-m-d" }}</td>
-    <td>{{ row.event.get_kind_display }}{% if row.event.note %}<div class="small text-muted">{{ row.event.note }}</div>{% endif %}{% if row.annulled %} <span class="badge text-bg-secondary">{% translate "annulled" %}</span>{% endif %}</td>
-    <td>{{ row.event.delta }}</td>
-    <td>{% if row.can_contest %}<form method="post" action="{% url 'tradefund:trust_contest' row.event.pk %}" class="d-flex gap-2">{% csrf_token %}
-      <input class="form-control form-control-sm" name="why" placeholder="{% translate 'Why is this wrong?' %}" aria-label="{% translate 'Why is this wrong?' %}">
-      <button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Contest an event" %}</button></form>{% endif %}</td>
-  </tr>{% endfor %}
-  </tbody>
-</table>
+<h1>{% translate "How much I may keep" %}</h1>
+<p class="price">{% blocktranslate with e=cap|euros %}up to {{ e }}{% endblocktranslate %}</p>
+<p class="reading">{% blocktranslate %}You have {{ score }} of 100 points. When you pay in time you get more points, and then you may keep more. When you pay late you lose some.{% endblocktranslate %}</p>
+<p class="reading text-muted">{% translate "This is only about the shared euros. It changes nothing about your work, your UNIQ, your votes or prices." %}</p>
+<h2>{% translate "How it came to this" %}</h2>
+<ul class="rows narrow">{% for row in events %}<li class="need"><span><b>{{ row.event.get_kind_display|capfirst }}</b><span class="line">{{ row.event.created_at|day|capfirst }}{% if row.event.note and row.event.kind != "start" %} · {{ row.event.note }}{% endif %}</span></span>
+  <span class="text-nowrap">{% if row.annulled %}{% translate "taken back" %}{% elif row.event.delta > 0 %}{% blocktranslate with n=row.points %}+{{ n }} points{% endblocktranslate %}{% else %}{% blocktranslate with n=row.points %}{{ n }} points{% endblocktranslate %}{% endif %}</span>
+  {% if row.can_contest %}<details class="more"><summary>{% translate "This is wrong" %}</summary><form method="post" action="{% url 'tradefund:trust_contest' row.event.pk %}">{% csrf_token %}
+    <div class="ask"><label class="form-label" for="why-{{ row.event.pk }}">{% translate "What is wrong?" %}</label><div class="form-text" id="why-hint-{{ row.event.pk }}">{% translate "Members chosen for this read it. For example: I paid on 3 May, but my bank was slow." %}</div><input class="form-control" id="why-{{ row.event.pk }}" name="why" aria-describedby="why-hint-{{ row.event.pk }}"></div>
+    <button class="btn btn-outline-primary" type="submit">{% translate "Send it" %}</button></form></details>{% endif %}</li>{% endfor %}</ul>
 {% endblock %}

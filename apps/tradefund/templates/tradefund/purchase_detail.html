@@ -1,19 +1,19 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n ui_tags %}
 {% block title %}{{ pr.description }} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'tradefund:purchase_list' %}">{% icon "back" %}{% translate "Things from a shop" %}</a>{% endblock %}
 {% block content %}
 <h1>{{ pr.description }}</h1>
-<dl class="row">
-  <dt class="col-sm-3">{% translate "Estimated price" %}</dt><dd class="col-sm-9">{{ pr.est_price }} {{ pr.currency }}</dd>
-  <dt class="col-sm-3">{% translate "Status" %}</dt><dd class="col-sm-9">{{ pr.get_status_display }}{% if pr.status_note %} · {{ pr.status_note }}{% endif %}</dd>
-  {% if pr.ticket %}<dt class="col-sm-3">{% translate "Ticket" %}</dt><dd class="col-sm-9"><a href="{% url 'tickets:detail' pr.ticket.number %}">{{ pr.ticket.number }}</a></dd>{% endif %}
-  {% if pr.pay_method %}<dt class="col-sm-3">{% translate "How it is paid" %}</dt><dd class="col-sm-9">{{ pr.get_pay_method_display }}</dd>{% endif %}
-  {% if pr.actual_price %}<dt class="col-sm-3">{% translate "Price paid" %}</dt><dd class="col-sm-9">{{ pr.actual_price }} {{ pr.currency }}</dd>{% endif %}
-</dl>
-{% if can_volunteer %}<form method="post" class="mb-3">{% csrf_token %}<input type="hidden" name="do" value="volunteer"><button class="btn btn-outline-primary" type="submit">{% translate "I can buy it" %}</button></form>{% endif %}
-{% if can_report_bought %}<form method="post" enctype="multipart/form-data" class="mb-3">{% csrf_token %}<input type="hidden" name="do" value="bought">
-  <div class="mb-2"><label class="form-label" for="r">{% translate "Receipt or invoice (PDF, JPEG or PNG)" %}</label><input class="form-control" type="file" id="r" name="receipt"></div>
-  <div class="mb-2"><label class="form-label" for="a">{% translate "Price paid" %}</label><input class="mw-12 form-control" id="a" name="actual_price" inputmode="decimal"></div>
-  <button class="btn btn-primary" type="submit">{% translate "I bought it" %}</button></form>{% endif %}
-{% if can_deliver %}<form method="post">{% csrf_token %}<input type="hidden" name="do" value="delivered"><button class="btn btn-success" type="submit">{% translate "It arrived" %}</button></form>{% endif %}
+<p class="lead reading">{{ pr.get_status_display|capfirst }}.{% if can_deliver %} {% translate "Do you have it?" %}{% elif offered %} {% translate "You have said that you can buy it. You get a message." %}{% elif pr.status_note and not can_volunteer %} {{ pr.status_note }}{% endif %}</p>
+{% if can_deliver %}<form method="post">{% csrf_token %}<input type="hidden" name="do" value="delivered"><p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Yes, it is there" %}</button></p></form>{% endif %}
+{% if can_volunteer %}<form method="post" class="mb-3">{% csrf_token %}<input type="hidden" name="do" value="volunteer"><p class="reading">{% translate "Who can buy this for us? You get the euros first. If several people can do it, the one who has kept our euros best does it." %}</p><button class="btn btn-primary" type="submit">{% translate "I can buy it" %}</button></form>{% endif %}
+{% if can_report_bought %}<form method="post" enctype="multipart/form-data" class="card narrow mb-4">{% csrf_token %}<input type="hidden" name="do" value="bought"><div class="card-body"><h2 class="h4">{% if pr.pay_method == "holder_pays_seller" %}{% translate "Do you have the bill?" %}{% else %}{% translate "Have you bought it?" %}{% endif %}</h2>
+  <div class="ask"><label class="form-label" for="r">{% translate "The bill" %}</label><div class="form-text" id="r-hint">{% translate "A photo is enough. PDF, JPEG or PNG." %}</div><input class="form-control" type="file" id="r" name="receipt" accept=".pdf,.jpg,.jpeg,.png" aria-describedby="r-hint"></div>
+  {% if pr.pay_method != "holder_pays_seller" %}<div class="ask"><label class="form-label" for="a">{% translate "How much did you pay?" %}</label><div class="with-unit"><input class="form-control short" id="a" name="actual_price" inputmode="decimal"><span>{% if pr.currency == "EUR" %}{% translate "euros" %}{% else %}{{ pr.currency }}{% endif %}</span></div></div>{% endif %}
+  <button class="btn btn-primary" type="submit">{% if pr.pay_method == "holder_pays_seller" %}{% translate "Add the bill" %}{% else %}{% translate "I have bought it" %}{% endif %}</button></div></form>{% endif %}
+<dl class="facts"><dt>{% translate "What it costs" %}</dt><dd>{% if pr.actual_price %}{{ pr.actual_price|money:pr.currency }}{% else %}{% blocktranslate with e=pr.est_price|money:pr.currency %}about {{ e }}{% endblocktranslate %}{% endif %}</dd>
+{% if pr.seller %}<dt>{% translate "Where" %}</dt><dd>{{ pr.seller }}</dd>{% endif %}
+{% if pr.why %}<dt>{% translate "What for" %}</dt><dd>{{ pr.why }}</dd>{% endif %}
+{% if pr.pay_method %}<dt>{% translate "How it is paid" %}</dt><dd>{{ pr.get_pay_method_display|capfirst }}</dd>{% endif %}
+{% if pr.ticket %}<dt>{% translate "Who decides" %}</dt><dd><a href="{% url 'tickets:detail' pr.ticket.number %}">{% translate "See what they say" %}</a></dd>{% endif %}</dl>
 {% endblock %}

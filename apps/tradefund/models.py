@@ -26,10 +26,10 @@ class Holder(models.Model):
 
     ACTIVE, PAUSED, LEAVING, LEFT = "active", "paused", "leaving", "left"
     STATUSES = [
-        (ACTIVE, _("active")),
-        (PAUSED, _("paused")),
-        (LEAVING, _("handing over")),
-        (LEFT, _("left")),
+        (ACTIVE, _("euro keeper")),
+        (PAUSED, _("stopped for now")),
+        (LEAVING, _("passes the euros on")),
+        (LEFT, _("no euro keeper any more")),
     ]
 
     member = models.OneToOneField("members.Member", on_delete=models.PROTECT, related_name="holder")
@@ -55,21 +55,21 @@ class FundEntry(AppendOnlyModel):
     """
 
     KINDS = [
-        ("setaside", _("set-aside")),
+        ("setaside", _("the part for everyone from a sale")),
         ("donation", _("donation")),
-        ("transfer_in", _("received from another holder")),
-        ("transfer_out", _("passed to another holder")),
-        ("payment_out", _("payment")),
-        ("reserve_mark", _("marked as loss reserve")),
-        ("reserve_unmark", _("released from the loss reserve")),
-        ("correction", _("correction")),
+        ("transfer_in", _("from another euro keeper")),
+        ("transfer_out", _("to another euro keeper")),
+        ("payment_out", _("paid for something")),
+        ("reserve_mark", _("kept for losses")),
+        ("reserve_unmark", _("not kept for losses any more")),
+        ("correction", _("put right")),
     ]
     REASON_KINDS = [
-        ("loan", _("loan")),
-        ("group_purchase", _("group purchase")),
-        ("gift", _("gift")),
-        ("bill", _("bill")),
-        ("internal", _("between holders")),
+        ("loan", _("a loan")),
+        ("group_purchase", _("bought for all of us")),
+        ("gift", _("a gift")),
+        ("bill", _("a bill")),
+        ("internal", _("from one euro keeper to another")),
     ]
 
     seq = models.BigIntegerField(unique=True)
@@ -110,13 +110,13 @@ class PaymentRequest(models.Model):
     """ "Please pay X to Y with reference Z", confirmed by the payer and the receiver (docs/07 section 4, HF-12)."""
 
     STATUSES = [
-        ("requested", _("requested")),
-        ("sent", _("sent")),
-        ("received", _("received")),
-        ("confirmed", _("confirmed")),
+        ("requested", _("not paid yet")),
+        ("sent", _("sent, not arrived yet")),
+        ("received", _("it arrived")),
+        ("confirmed", _("done")),
         ("mismatch", _("the amounts differ")),
-        ("overdue", _("overdue")),
-        ("missed", _("missed")),
+        ("overdue", _("too late, please pay soon")),
+        ("missed", _("not paid in time")),
         ("cancelled", _("cancelled")),
     ]
     OPEN = ("requested", "sent", "received", "overdue")
@@ -177,14 +177,14 @@ class TrustEvent(AppendOnlyModel):
     """One thing that moved a holder's trust rating. Append-only (docs/07 section 5, HF-11)."""
 
     KINDS = [
-        ("start", _("start")),
-        ("on_time", _("payment on time")),
+        ("start", _("became a euro keeper")),
+        ("on_time", _("paid in time")),
         ("monthly", _("a month without problems")),
-        ("late", _("payment late")),
-        ("missed", _("payment missed")),
-        ("mismatch", _("amounts differ, decided against")),
-        ("left_without_handover", _("left without passing on the held euros")),
-        ("annulled", _("event annulled")),
+        ("late", _("paid too late")),
+        ("missed", _("did not pay in time")),
+        ("mismatch", _("the amounts differed, and the other side was right")),
+        ("left_without_handover", _("left without passing the euros on")),
+        ("annulled", _("an entry was taken back")),
     ]
 
     holder = models.ForeignKey(Holder, on_delete=models.PROTECT, related_name="trust_events")
@@ -205,26 +205,26 @@ class PurchaseRequest(models.Model):
     """A request to buy something from capitalism with fund euros (docs/07 section 3)."""
 
     SOURCES = [
-        ("recipe_input", _("an input of a recipe")),
-        ("tool", _("a tool")),
+        ("recipe_input", _("needed for an offer")),
+        ("tool", _("a machine or a tool")),
         ("adhoc", _("something else")),
-        ("bill", _("a member's bill")),
-        ("operations", _("an operating cost")),
+        ("bill", _("the bill of a member")),
+        ("operations", _("needed to run Unicorn")),
     ]
     METHODS = [
-        ("reimburse", _("the requester buys and is reimbursed")),
-        ("holder_pays_seller", _("a holder pays the seller")),
-        ("pooled_to_buyer", _("holders send parts to a buyer")),
+        ("reimburse", _("the person who asked buys it and gets the euros back")),
+        ("holder_pays_seller", _("a euro keeper pays the seller")),
+        ("pooled_to_buyer", _("one person gets the euros and buys it")),
     ]
     STATUSES = [
-        ("checking", _("being checked")),
-        ("approved", _("approved")),
-        ("waiting_for_euros", _("waiting for euros")),
-        ("paying", _("being paid")),
+        ("checking", _("members look at it")),
+        ("approved", _("the answer is yes")),
+        ("waiting_for_euros", _("waits until there are enough euros")),
+        ("paying", _("the euros are on their way")),
         ("bought", _("bought")),
-        ("delivered", _("delivered")),
-        ("closed", _("closed")),
-        ("rejected", _("rejected")),
+        ("delivered", _("arrived")),
+        ("closed", _("done")),
+        ("rejected", _("the answer is no")),
     ]
 
     requester = models.ForeignKey("members.Member", on_delete=models.PROTECT, related_name="purchase_requests")
@@ -287,7 +287,7 @@ class BuyerVolunteer(models.Model):
 class GroupTool(models.Model):
     """A tool bought with fund euros. It belongs to the group and is lent to a unit (docs/07 section 3, step 5)."""
 
-    STATUSES = [("in_use", _("in use")), ("returned", _("returned")), ("broken", _("broken"))]
+    STATUSES = [("in_use", _("in use")), ("returned", _("given back")), ("broken", _("broken"))]
 
     item = models.ForeignKey("catalogue.Item", on_delete=models.PROTECT, related_name="+")
     purchase_request = models.ForeignKey(PurchaseRequest, on_delete=models.PROTECT, related_name="tools")
@@ -305,7 +305,7 @@ class GroupTool(models.Model):
 class Donation(models.Model):
     """Euros or dollars given to the fund. It earns no UNIQ (HF-18): there is no link to the ledger on purpose."""
 
-    STATUSES = [("pledged", _("promised")), ("received", _("received")), ("cancelled", _("cancelled"))]
+    STATUSES = [("pledged", _("promised")), ("received", _("arrived")), ("cancelled", _("cancelled"))]
 
     donor_member = models.ForeignKey(
         "members.Member", null=True, blank=True, on_delete=models.PROTECT, related_name="+"
@@ -333,13 +333,13 @@ class BenefitClaim(models.Model):
     """A member asks the fund to pay part of their basic bills, to work less outside (docs/07 section 9)."""
 
     STATUSES = [
-        ("draft", _("draft")),
-        ("confirming", _("being decided")),
-        ("approved", _("approved")),
+        ("draft", _("not sent yet")),
+        ("confirming", _("members look at it")),
+        ("approved", _("the answer is yes")),
         ("active", _("paid every month")),
-        ("paused", _("paused")),
+        ("paused", _("stopped for now")),
         ("ended", _("ended")),
-        ("rejected", _("not approved")),
+        ("rejected", _("the answer is no")),
     ]
 
     member = models.ForeignKey("members.Member", on_delete=models.PROTECT, related_name="benefit_claims")
@@ -367,8 +367,8 @@ class BenefitBill(models.Model):
         ("rent", _("rent")),
         ("health_insurance", _("health insurance")),
         ("care_insurance", _("care insurance")),
-        ("basic_needs", _("basic needs")),
-        ("other", _("other")),
+        ("basic_needs", _("food and other things I need")),
+        ("other", _("something else")),
     ]
 
     claim = models.ForeignKey(BenefitClaim, on_delete=models.CASCADE, related_name="bills")
@@ -385,10 +385,10 @@ class GuaranteeClaim(models.Model):
     """A member who is worse off on basic needs than without Unicorn asks for a top-up (docs/07 section 9)."""
 
     STATUSES = [
-        ("confirming", _("being decided")),
-        ("approved", _("approved")),
+        ("confirming", _("members look at it")),
+        ("approved", _("the answer is yes")),
         ("paid", _("paid")),
-        ("rejected", _("not approved")),
+        ("rejected", _("the answer is no")),
     ]
 
     member = models.ForeignKey("members.Member", on_delete=models.PROTECT, related_name="guarantee_claims")

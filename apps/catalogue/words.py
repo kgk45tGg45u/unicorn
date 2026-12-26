@@ -1,17 +1,11 @@
 """Small phrases about needed things, the same on every page (P15.T29)."""
 
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
-from apps.core.words import plain
-
-
-def euros(n) -> str:
-    """Money in words: "30 euros", "0.50 euros"."""
-    n = Decimal(str(n or 0)).quantize(Decimal("0.01"), ROUND_HALF_UP)
-    return ngettext("%(n)s euro", "%(n)s euros", 1 if n == 1 else 2) % {"n": plain(n) if n == int(n) else n}
+from apps.core.words import euros, plain  # noqa: F401  (euros is used from here too)
 
 
 def amount(n, uom) -> str:

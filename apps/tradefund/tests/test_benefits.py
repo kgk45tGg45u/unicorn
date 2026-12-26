@@ -90,9 +90,9 @@ def test_the_guarantee_is_paid_before_benefits():
     assert BenefitPayout.objects.get(kind="benefit", ref_id=heavy.pk).status == "waiting"
     from apps.tickets.models import Notification
 
-    assert Notification.objects.filter(member=a, text__contains="waits this month").count() == 1
+    assert Notification.objects.filter(member=a, text__contains="are not paid this time").count() == 1
     benefits.run_monthly(THIS)  # safe to run twice, and the member is told only once
-    assert Notification.objects.filter(member=a, text__contains="waits this month").count() == 1
+    assert Notification.objects.filter(member=a, text__contains="are not paid this time").count() == 1
     assert PaymentRequest.objects.filter(purpose="benefit").count() == 1
 
 
@@ -138,7 +138,7 @@ def test_the_budget_is_cut_while_the_reserve_is_below_its_minimum():
     last_month = (THIS - timedelta(days=1)).replace(day=1)
     BenefitBudget.objects.create(month=last_month, target_eur=D(0), budget_eur=D(100))
     row = benefits.budget_for(THIS)
-    assert row.budget_eur == D("95.00") and "reserve" in row.note
+    assert row.budget_eur == D("95.00") and "too few shared euros left" in row.note
 
 
 def test_the_budget_is_not_raised_while_an_hour_does_not_buy_enough(monkeypatch):
@@ -171,4 +171,4 @@ def test_the_benefits_page(client):
     )
     assert response.status_code == 302
     assert BenefitClaim.objects.get(member=m).burden_score == D("3.0000")
-    assert b"Help with my basic bills" in client.get("/fund/benefits/").content
+    assert b"Ask for help with my bills" in client.get("/fund/benefits/").content

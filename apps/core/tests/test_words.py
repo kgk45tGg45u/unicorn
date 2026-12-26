@@ -41,6 +41,29 @@ def test_amounts_without_needless_zeros(amount, text):
     assert words.uniq(Decimal(amount)) == text
 
 
+@pytest.mark.parametrize(
+    "amount, currency, text",
+    [
+        ("30.00", "EUR", "30 euros"),
+        ("1", "EUR", "1 euro"),
+        ("0.285", "EUR", "0.29 euros"),
+        ("12.5", "CHF", "12.50 CHF"),
+        (None, "EUR", "0 euros"),
+    ],
+)
+def test_money_in_plain_words(amount, currency, text):
+    assert words.money(Decimal(amount) if amount else amount, currency) == text
+
+
+@pytest.mark.parametrize(
+    "months, text",
+    [("15.38", "about 15 months"), ("1.4", "about 1 month"), ("0.3", "less than a month")],
+)
+def test_nobody_plans_with_a_part_of_a_month(months, text):
+    assert words.about_months(Decimal(months)) == text
+    assert words.about_months(None) == "nobody can say that yet"
+
+
 def test_days_as_people_say_them():
     today = timezone.localdate()
     assert (words.day(today), words.day(today + timedelta(days=1)), words.day(today - timedelta(days=1))) == (

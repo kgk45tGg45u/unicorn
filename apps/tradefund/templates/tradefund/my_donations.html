@@ -1,19 +1,16 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Donations to me" %} · Unicorn{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Donations to my account" %} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'tradefund:mine' %}">{% icon "back" %}{% translate "The euros I keep" %}</a>{% endblock %}
 {% block content %}
-<h1>{% translate "Donations paid to my account" %}</h1>
-<h2 class="h5">{% translate "Waiting for you to confirm" %}</h2>
-<ul class="list-group mb-4">
-  {% for d in pledged %}<li class="list-group-item"><form method="post" class="d-flex gap-2 align-items-center">{% csrf_token %}<input type="hidden" name="donation" value="{{ d.pk }}">
-    <span>{{ d.reference }} · {% translate "promised" %} {{ d.amount }} {{ d.currency }}</span>
-    <input class="mw-8 form-control form-control-sm" name="amount" value="{{ d.amount }}" aria-label="{% translate 'Amount that arrived' %}">
-    <button class="btn btn-sm btn-primary" type="submit">{% translate "It arrived" %}</button></form></li>
-  {% empty %}<li class="list-group-item text-muted">{% translate "Nothing to confirm." %}</li>{% endfor %}
-</ul>
-<h2 class="h5">{% translate "I gave from my own money" %}</h2>
-<form method="post" class="d-flex gap-2 mb-4">{% csrf_token %}<input type="hidden" name="do" value="own">
-  <input class="mw-10 form-control" name="amount" inputmode="decimal" aria-label="{% translate 'Amount' %}"><button class="btn btn-outline-primary" type="submit">{% translate "Record my donation" %}</button></form>
-<h2 class="h5">{% translate "Received" %}</h2>
-<ul class="list-group">{% for d in received %}<li class="list-group-item">{{ d.reference }} · {{ d.amount }} {{ d.currency }} · {{ d.received_at|date:"Y-m-d" }}</li>{% empty %}<li class="list-group-item text-muted">{% translate "None yet." %}</li>{% endfor %}</ul>
+<h1>{% translate "Donations to my account" %}</h1>
+{% if pledged %}<p class="lead reading">{% translate "Somebody wants to give this. Look at your bank account, and say when it is there." %}</p>
+{% for d in pledged %}<form method="post" class="card hours-card">{% csrf_token %}<input type="hidden" name="donation" value="{{ d.pk }}"><div class="card-body"><h2 class="h4">{{ d.amount|money:d.currency }}</h2><p class="text-muted">{% blocktranslate with ref=d.reference %}Look for “{{ ref }}”.{% endblocktranslate %}</p>
+  <div class="ask"><label class="form-label" for="got-{{ d.pk }}">{% translate "How much arrived?" %}</label><input class="form-control short" id="got-{{ d.pk }}" name="amount" value="{{ d.amount }}" inputmode="decimal"></div>
+  <button class="btn btn-primary" type="submit">{% translate "It is there" %}</button></div></form>{% endfor %}
+{% else %}<p class="lead">{% translate "No donation is on its way to you." %}</p>{% endif %}
+<details class="more"><summary>{% translate "I want to give something myself" %}</summary><p class="reading">{% translate "Put it into the account in which you keep the shared euros. Then write it down here." %}</p><form method="post">{% csrf_token %}<input type="hidden" name="do" value="own">
+  <div class="ask"><label class="form-label" for="own">{% translate "How much do you give?" %}</label><input class="form-control short" id="own" name="amount" inputmode="decimal"></div>
+  <button class="btn btn-primary" type="submit">{% translate "Write it down" %}</button></form></details>
+{% if received %}<details class="more"><summary>{% translate "Show more: what has arrived" %}</summary><ul class="rows narrow">{% for d in received %}<li class="need"><span><b>{{ d.amount|money:d.currency }}</b><span class="line">{{ d.received_at|day|capfirst }} · {{ d.reference }}</span></span></li>{% endfor %}</ul></details>{% endif %}
 {% endblock %}

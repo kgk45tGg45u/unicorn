@@ -15,6 +15,8 @@ from django.utils.translation import gettext as _
 from apps.core import audit
 from apps.core.money import cur
 from apps.core.notify import notify
+from apps.core.words import money
+from apps.core.words import uniq as uniq_words
 from apps.rules.services import get_param
 
 from . import books, fx, payers, payments, trust
@@ -59,15 +61,15 @@ def check_purchase(pr):
             make_hours = offer.value_total + offer.euro_content / rate
             buy_hours = per_unit / rate
             verdict = (
-                _("At the planning rate, making it costs fewer hours than buying it.")
+                _("Making it takes less work than buying it.")
                 if make_hours < buy_hours
-                else _("At the planning rate, buying it costs fewer hours (for comparing only).")
+                else _("Buying it takes less work. This is only for comparing.")
             )
             result.points.append(
                 plan_check.CheckPoint(
                     "amber",
-                    _("Unicorn makes this: %(unit)s, %(value)s UNIQ. %(verdict)s")
-                    % {"unit": offer.unit.name, "value": round(offer.value_total, 2), "verdict": verdict},
+                    _("Somebody in Unicorn makes this: %(unit)s, for %(value)s UNIQ. %(verdict)s")
+                    % {"unit": offer.unit.name, "value": uniq_words(offer.value_total), "verdict": verdict},
                 )
             )
     return result
@@ -96,12 +98,12 @@ def create_purchase(
     from apps.tickets.briefs import _check
 
     if not member_services.is_verified(requester):  # HF-13
-        raise FundError(_("Only verified members can ask the fund to buy something."))
+        raise FundError(_("Only members can ask for something from a shop. You can do it as soon as you are one."))
     if not (description or "").strip():
-        raise FundError(_("Please say what should be bought."))
+        raise FundError(_("Please write what you need."))
     est_price = cur(est_price)
     if est_price <= 0:
-        raise FundError(_("Please estimate the price."))
+        raise FundError(_("Please write what it costs, about."))
     with transaction.atomic():
         payee = payments.new_external_payee(requester, seller, seller_iban) if (seller_iban or "").strip() else None
         pr = PurchaseRequest.objects.create(
@@ -125,17 +127,20 @@ def create_purchase(
         points = [{"color": p.color, "text": p.text} for p in result.points]
         brief = "\n".join(
             [
-                _("%(who)s asks the trade fund to buy %(what)s for about %(price)s %(cur)s.")
-                % {"who": requester.number, "what": pr.description, "price": est_price, "cur": currency},
+                _(
+                    "%(who)s asks for this from a shop: %(what)s. It costs about %(price)s, and the "
+                    "shared euros would pay for it."
+                )
+                % {"who": requester.number, "what": pr.description, "price": money(est_price, currency)},
                 _("Where: %(seller)s.") % {"seller": pr.seller or _("not said yet")},
                 pr.why,
-                _("The plan check says:"),
+                _("Compared with the plan for the year:"),
                 *[f"- {p['text']}" for p in points],
-                _("Do you agree that the fund should buy it?"),
+                _("Shall we buy it with the shared euros?"),
             ]
         )
         check = _check(
-            _("About how much will it cost?"),
+            _("How much does it cost, about?"),
             f"{est_price} {currency}",
             [f"{cur(est_price * 10)} {currency}", f"{cur(est_price / 10)} {currency}"],
             _("the first sentence"),
@@ -143,7 +148,7 @@ def create_purchase(
         ticket = ticket_services.create_ticket(
             "purchase",
             requester,
-            _("Buy: %(what)s") % {"what": pr.description},
+            _("Buy this: %(what)s") % {"what": pr.description},
             brief=brief,
             check=check,
             scope="unit" if unit else "all",
@@ -191,7 +196,7 @@ def _create_payment_requests(ticket):
     """The ticket action: the purchase was approved, so make the payment plan."""
     pr = _of_ticket(ticket)
     if pr is None:
-        raise FundError(_("This ticket does not say what it is about."))
+        raise FundError(_("Something is missing here: nobody can see what this is about."))
     if pr.ticket_id is None:  # an automatic approval comes before the request knows its ticket
         pr.ticket = ticket
         pr.save(update_fields=["ticket"])
@@ -225,7 +230,7 @@ def start_payment(pr):
         if not parts and requester_holder is not None:
             parts = payers.choose_payers(pr.est_price, pr.currency)  # a holder may pay it to the seller
         if not parts:
-            return _wait(pr, _("The fund cannot pay this now. It will try again when euros are free."))
+            return _wait(pr, _("There are not enough shared euros at the moment. It is bought as soon as there are."))
         can_reimburse = (
             requester_holder is not None
             and trust.score(requester_holder) >= get_param("tradefund.reimburse_min_trust")
@@ -242,7 +247,7 @@ def start_payment(pr):
             pr.pay_method = "pooled_to_buyer"
             pr.status = "approved"
             pr.buyer_deadline = timezone.now() + timedelta(days=BUYER_DAYS)
-            pr.status_note = _("Waiting for a buyer: holders can offer to buy it.")[:300]
+            pr.status_note = _("Somebody is needed who buys it. Euro keepers can offer to do it.")[:300]
             pr.save()
         audit.record("system", "purchase.plan", pr, method=pr.pay_method)
         return pr
@@ -277,11 +282,11 @@ def _pay_parts(pr, parts, **payee):
 def volunteer(pr, member):
     holder = _active_holder(member)
     if holder is None:
-        raise FundError(_("Only holders can buy for the group."))
+        raise FundError(_("Only euro keepers can buy things for all of us."))
     if pr.pay_method != "pooled_to_buyer" or pr.buyer_id or pr.status != "approved":
-        raise FundError(_("This purchase does not need a buyer now."))
+        raise FundError(_("Nobody is needed for this any more."))
     if holder.currency != pr.currency:
-        raise FundError(_("This purchase is in %(currency)s.") % {"currency": pr.currency})
+        raise FundError(_("This has to be paid in %(currency)s.") % {"currency": pr.currency})
     row, created = BuyerVolunteer.objects.get_or_create(purchase=pr, holder=holder)
     if created:
         audit.record(member.number, "purchase.volunteered", pr)
@@ -301,18 +306,21 @@ def pick_buyer(pr, now=None) -> Holder | None:
         pool = [h for h in pool if trust.room_eur(h) >= est_eur(pr)]
         if not pool:
             pr.buyer_deadline = now + timedelta(days=BUYER_DAYS)
-            pr.status_note = _("Still waiting for a buyer. Holders with room under their cap can offer.")[:300]
+            pr.status_note = _("Somebody is still needed who buys it: a euro keeper who may keep so much.")[:300]
             pr.save(update_fields=["buyer_deadline", "status_note"])
             return None
         buyer = max(pool, key=lambda h: (trust.score(h), -h.pk))
         parts = payers.choose_payers(pr.est_price, pr.currency, exclude=[buyer])
         if not parts:
-            _wait(pr, _("The fund cannot pay this now. It will try again when euros are free."))
+            _wait(pr, _("There are not enough shared euros at the moment. It is bought as soon as there are."))
             return None
         pr.buyer = buyer
         _pay_parts(pr, parts, payee_holder=buyer)
         notify(
-            buyer.member, _("You were chosen to buy: %(what)s.") % {"what": pr.description}, f"/fund/purchase/{pr.pk}/"
+            buyer.member,
+            _("You buy this for all of us: %(what)s. You get a message when the euros are with you.")
+            % {"what": pr.description},
+            f"/fund/purchase/{pr.pk}/",
         )
         return buyer
 
@@ -342,11 +350,12 @@ def _on_payment_confirmed(payment):
         pr.save(update_fields=["status", "actual_price", "status_note"])
     else:
         pr.funded, pr.status = True, "approved"
-        pr.status_note = _("The money is with the buyer. Please buy it and upload the receipt.")[:300]
+        pr.status_note = _("The euros are there. Now it can be bought.")[:300]
         pr.save(update_fields=["funded", "status", "status_note"])
         notify(
             pr.buyer.member,
-            _("The money for %(what)s arrived. Please buy it and upload the receipt.") % {"what": pr.description},
+            _("The euros for this are with you: %(what)s. Please buy it now, and take a photo of the bill.")
+            % {"what": pr.description},
             f"/fund/purchase/{pr.pk}/",
         )
 
@@ -356,7 +365,7 @@ def _on_unpayable(payment):
         return
     pr = PurchaseRequest.objects.filter(pk=payment.ref_id).first()
     if pr is not None and pr.status == "paying":
-        _wait(pr, _("The fund cannot pay this now. It will try again when euros are free."))
+        _wait(pr, _("There are not enough shared euros at the moment. It is bought as soon as there are."))
 
 
 def paid_to_buyer(pr) -> Decimal:
@@ -371,28 +380,27 @@ def record_purchase(pr, member, receipt, actual_price):
         pr = PurchaseRequest.objects.select_for_update().get(pk=pr.pk)
         if pr.pay_method == "holder_pays_seller":
             if member.pk != pr.requester_id:
-                raise FundError(_("Only the member who asked for this can add the invoice."))
-            pr.receipt = receipt or pr.receipt
+                raise FundError(_("Only the person who asked for this can add the bill."))
+            if receipt is None:
+                raise FundError(_("Please add a photo of the bill."))
+            pr.receipt = receipt
             pr.save(update_fields=["receipt"])
             return pr
         if pr.buyer is None or member.pk != pr.buyer.member_id:
-            raise FundError(_("Only the buyer can add the receipt."))
+            raise FundError(_("Only the person who buys it can add the bill."))
         if pr.status != "approved" or not pr.funded:
-            raise FundError(_("The money has not reached you yet."))
+            raise FundError(_("The euros are not with you yet."))
         if receipt is None:
-            raise FundError(_("Please upload the receipt."))
+            raise FundError(_("Please add a photo of the bill."))
         if actual_price <= 0:
-            raise FundError(_("Please enter the price you paid."))
+            raise FundError(_("Please write how much you paid."))
         paid = paid_to_buyer(pr)
         if actual_price > paid:
             raise FundError(
-                _(
-                    "The price is higher than the %(paid)s %(cur)s you received. Please ask for the difference "
-                    "with a new request."
-                )
-                % {"paid": paid, "cur": pr.currency}
+                _("You got %(paid)s, and it cost more. Please ask for the rest separately.")
+                % {"paid": money(paid, pr.currency)}
             )
-        why = _("Purchase %(id)s: %(what)s (receipt uploaded)") % {"id": pr.pk, "what": pr.description}
+        why = _("Bought for all of us: %(what)s (number %(id)s)") % {"id": pr.pk, "what": pr.description}
         books.post_fund(pr.buyer, "payment_out", -actual_price, why, "group_purchase", ref=pr)
         change = paid - actual_price
         pr.receipt, pr.actual_price, pr.change_due = receipt, actual_price, change
@@ -413,7 +421,7 @@ def record_purchase(pr, member, receipt, actual_price):
                     reason_kind="internal",
                     ticket=pr.ticket,
                     payee_holder=target,
-                    description=_("Change from purchase %(id)s") % {"id": pr.pk},
+                    description=_("What was left over from number %(id)s") % {"id": pr.pk},
                     purpose="change",
                 )
         audit.record(member.number, "purchase.bought", pr, price=str(actual_price))
@@ -423,10 +431,10 @@ def record_purchase(pr, member, receipt, actual_price):
 def request_difference(pr, member, difference):
     """The price was higher than approved: a new, small purchase request for the difference."""
     if member.pk != pr.requester_id and (pr.buyer is None or member.pk != pr.buyer.member_id):
-        raise FundError(_("Only the requester or the buyer can ask for the difference."))
+        raise FundError(_("Only the person who asked for it, or who bought it, can ask for the rest."))
     return create_purchase(
         member,
-        _("Difference for purchase %(id)s: %(what)s") % {"id": pr.pk, "what": pr.description},
+        _("The rest for number %(id)s: %(what)s") % {"id": pr.pk, "what": pr.description},
         difference,
         currency=pr.currency,
         seller=pr.seller,
@@ -455,9 +463,9 @@ def mark_delivered(pr, member):
     with transaction.atomic():
         pr = PurchaseRequest.objects.select_for_update().get(pk=pr.pk)
         if not can_confirm_delivery(pr, member):
-            raise FundError(_("Only the receiver can confirm the delivery."))
+            raise FundError(_("Only the person who gets it can say that it arrived."))
         if pr.status != "bought":
-            raise FundError(_("This purchase is not bought yet."))
+            raise FundError(_("This is not bought yet."))
         pr.status, pr.delivered_at = "closed", timezone.now()
         pr.save(update_fields=["status", "delivered_at"])
         if pr.purchase_need_id:
@@ -466,7 +474,7 @@ def mark_delivered(pr, member):
         if pr.source == "tool" and pr.offer_tool_id:
             _tool_delivered(pr)
         if pr.ticket_id and pr.ticket.status == "in_action":
-            ticket_services.set_status(pr.ticket, "done", str(_("Delivered.")))
+            ticket_services.set_status(pr.ticket, "done", str(_("It arrived.")))
         audit.record(member.number, "purchase.delivered", pr)
         return pr
 
@@ -532,7 +540,7 @@ def purchase_lists(today=None) -> int:
                 item=item,
                 source="recipe_input",
                 purchase_need=needs[0],
-                why=_("Needed for the recipes of %(unit)s.") % {"unit": unit.name},
+                why=_("%(unit)s needs it for what they offer.") % {"unit": unit.name},
             )
             for n in needs[1:]:
                 n.status = "requested"

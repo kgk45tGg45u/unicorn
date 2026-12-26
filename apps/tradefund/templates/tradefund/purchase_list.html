@@ -1,17 +1,12 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Buying from outside" %} · Unicorn{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Things from a shop" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "Buying from outside" %}</h1>
-<p class="text-muted">{% translate "What Unicorn cannot make yet is bought with the group's euros. People decide, holders pay, and you confirm that it arrived." %}</p>
-<a class="btn btn-primary mb-4" href="{% url 'tradefund:purchase_new' %}">{% translate "Ask the fund to buy something" %}</a>
-{% if to_buy %}<h2 class="h5">{% translate "You were chosen to buy" %}</h2>
-<ul class="list-group mb-4">{% for p in to_buy %}<li class="list-group-item"><a href="{% url 'tradefund:purchase_detail' p.pk %}">{{ p.description }}</a></li>{% endfor %}</ul>{% endif %}
-{% if is_holder and open_for_buyers %}<h2 class="h5">{% translate "Looking for a buyer" %}</h2>
-<ul class="list-group mb-4">{% for p in open_for_buyers %}<li class="list-group-item"><a href="{% url 'tradefund:purchase_detail' p.pk %}">{{ p.description }}</a> · {{ p.est_price }} {{ p.currency }}</li>{% endfor %}</ul>{% endif %}
-<h2 class="h5">{% translate "My requests" %}</h2>
-<ul class="list-group">
-  {% for p in mine %}<li class="list-group-item"><a href="{% url 'tradefund:purchase_detail' p.pk %}">{{ p.description }}</a> · {{ p.est_price }} {{ p.currency }} · {{ p.get_status_display }}</li>
-  {% empty %}<li class="list-group-item text-muted">{% translate "You have not asked for anything yet." %}</li>{% endfor %}
-</ul>
+<h1>{% translate "Things from a shop" %}</h1>
+<p class="lead reading">{% translate "What nobody in Unicorn makes yet can be bought with the shared euros. Members chosen at random say yes or no, a euro keeper pays, and you say when it is there." %}</p>
+<p><a class="btn btn-primary" href="{% url 'tradefund:purchase_new' %}">{% translate "Ask for something from a shop" %}</a></p>
+{% if to_buy %}<h2>{% translate "Please buy this" %}</h2><ul class="rows narrow mb-4">{% for p in to_buy %}<li><a class="row-link" href="{% url 'tradefund:purchase_detail' p.pk %}">{% icon "box" %}<span><b>{{ p.description }}</b><span class="line">{% blocktranslate with e=p.est_price|money:p.currency %}about {{ e }}{% endblocktranslate %}</span></span>{% icon "next" %}</a></li>{% endfor %}</ul>{% endif %}
+{% if is_holder and open_for_buyers %}<h2>{% translate "Who can buy this?" %}</h2><ul class="rows narrow mb-4">{% for p in open_for_buyers %}<li><a class="row-link" href="{% url 'tradefund:purchase_detail' p.pk %}">{% icon "box" %}<span><b>{{ p.description }}</b><span class="line">{% blocktranslate with e=p.est_price|money:p.currency %}about {{ e }}{% endblocktranslate %}</span></span>{% icon "next" %}</a></li>{% endfor %}</ul>{% endif %}
+{% if mine %}<h2>{% translate "What I asked for" %}</h2><ul class="rows narrow">{% for p in mine %}<li><a class="row-link" href="{% url 'tradefund:purchase_detail' p.pk %}"><span><b>{{ p.description }}</b><span class="line">{{ p.get_status_display|capfirst }} · {% blocktranslate with e=p.est_price|money:p.currency %}about {{ e }}{% endblocktranslate %}</span></span>{% icon "next" %}</a></li>{% endfor %}</ul>
+{% else %}<p class="text-muted">{% translate "You have not asked for anything yet." %}</p>{% endif %}
 {% endblock %}

@@ -1,25 +1,19 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Donate" %} · Unicorn{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Make a donation" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "Donate to the trade fund" %}</h1>
-<p><strong>{% translate "Donations earn no UNIQ. They are not tax-deductible." %}</strong></p>
-{% if donation %}
-  <div class="alert alert-success">
-    <p>{% translate "Thank you. Please pay into this account with your own bank:" %}</p>
-    <dl class="row mb-0">
-      <dt class="col-sm-3">{% translate "Amount" %}</dt><dd class="col-sm-9">{{ donation.amount }} {{ donation.currency }}</dd>
-      <dt class="col-sm-3">{% translate "Account number (IBAN)" %}</dt><dd class="col-sm-9"><code>{{ iban }}</code></dd>
-      <dt class="col-sm-3">{% translate "Reference" %}</dt><dd class="col-sm-9"><code>Unicorn donation {{ donation.reference }}</code></dd>
-    </dl>
-  </div>
-  <p>{% translate "The holder of the account confirms when it arrives. Unicorn never moves money itself." %}</p>
-{% else %}
-<form method="post" class="mb-4">{% csrf_token %}
-  <div class="row"><div class="col-7 mb-3"><label class="form-label" for="a">{% translate "Amount" %}</label><input class="form-control" id="a" name="amount" inputmode="decimal" required></div>
-  <div class="col-5 mb-3"><label class="form-label" for="c">{% translate "Currency" %}</label><select class="form-select" id="c" name="currency">{% for c in currencies %}<option>{{ c }}</option>{% endfor %}</select></div></div>
-  <div class="mb-3"><label class="form-label" for="n">{% translate "Your name, if you want the holder to know it (optional)" %}</label><input class="form-control" id="n" name="name" autocomplete="off"></div>
-  <button class="btn btn-primary" type="submit">{% translate "Show me where to pay" %}</button>
-</form>
-{% endif %}
+{% if donation %}<h1>{% translate "Thank you!" %}</h1>
+<p class="lead reading">{% translate "Now please send the money from your bank:" %}</p>
+<dl class="facts"><dt>{% translate "How much" %}</dt><dd>{{ donation.amount|money:donation.currency }}</dd><dt>{% translate "Account number" %}</dt><dd>{{ iban }}</dd><dt>{% translate "Write with it" %}</dt><dd>Unicorn donation {{ donation.reference }}</dd></dl>
+<p class="text-muted reading">{% translate "The account belongs to a member who keeps the shared euros. They say here when your money is there. Unicorn never moves money itself." %}</p>
+{% else %}<h1>{% translate "Make a donation" %}</h1>
+<p class="lead reading">{% translate "Your money goes to all members together. With it we buy what nobody in Unicorn makes yet." %}</p>
+<div class="tip">{% icon "bulb" %}<p>{% translate "Nobody gets UNIQ for a donation, and it does not lower your tax." %}</p></div>
+{% for e in form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ e }}</div>{% endfor %}
+<form method="post" novalidate>{% csrf_token %}
+  {% ask form.amount css="short" %}
+  {% ask form.currency css="middle" %}
+  {% ask form.name css="middle" %}
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Show me where to pay" %}</button></p>
+</form>{% endif %}
 {% endblock %}

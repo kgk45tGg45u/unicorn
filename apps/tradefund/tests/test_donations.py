@@ -51,7 +51,7 @@ def test_only_holders_who_show_their_account_and_have_room_are_chosen():
     with pytest.raises(donations.FundError):
         donations.pledge("301", "EUR")  # more than the base cap of 300
     assert donations.pledge("300", "EUR").holder == h
-    with pytest.raises(donations.FundError, match="accepts donations"):
+    with pytest.raises(donations.FundError, match="You can give in this money: EUR, USD"):
         donations.pledge("10", "GBP")
 
 
@@ -76,9 +76,10 @@ def test_a_holder_may_record_a_donation_from_their_own_money():
 
 def test_pages(client):
     h = make_holder("h@x.org", "H", iban_shown_to_donors=True)
-    assert client.get("/fund/donate/").status_code == 200  # no account needed
+    page = client.get("/fund/donate/")  # no account needed
+    assert page.status_code == 200 and b"Nobody gets UNIQ for a donation" in page.content
     response = client.post("/fund/donate/", {"amount": "25", "currency": "EUR"})
-    assert response.status_code == 200 and b"Donations earn no UNIQ" in response.content
+    assert response.status_code == 200 and b"send the money from your bank" in response.content
     assert b"DE89" in response.content and b"Unicorn donation D-" in response.content
     client.force_login(h.member.user)
     assert client.get("/fund/donations/").status_code == 200

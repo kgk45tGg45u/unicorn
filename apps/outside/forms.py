@@ -49,7 +49,7 @@ class CheckoutForm(forms.Form):
     )
     consent = forms.BooleanField(
         label=_("You may keep my name, my address and my email address"),
-        help_text=_("Nobody but the seller can read them. We delete them 90 days after you have your order."),
+        help_text=_("They are kept in a locked form, and deleted 90 days after you have your order."),
         error_messages={"required": _("Without them nobody can send you anything. Please tick the box.")},
     )
 

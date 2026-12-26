@@ -266,6 +266,7 @@ hr { border-color: var(--line); opacity: 1; }
 .more[open] > summary::before { transform: rotate(45deg) translate(-2px, -2px); }
 .more > summary:hover { background: var(--leaf-soft); }
 .more[open] > summary { margin-bottom: .6rem; }
+.need > .more { flex: 1 1 100%; margin: 0 0 0 -.6rem; }
 
 /* Rows that lead somewhere, tiles, and what waits ---------------------------- */
 

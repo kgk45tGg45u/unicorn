@@ -14,6 +14,7 @@ from django.utils.translation import gettext as _
 from apps.core import audit
 from apps.core.money import cur
 from apps.core.notify import notify
+from apps.core.words import on_day, plain
 from apps.rules.services import get_param
 
 from . import books, fx
@@ -37,7 +38,9 @@ def score(holder) -> Decimal:
 def start(holder) -> TrustEvent:
     """The first event of a holder: the starting score (founders start higher)."""
     key = "tradefund.trust.founders_start" if holder.member.is_founder else "tradefund.trust.start"
-    return TrustEvent.objects.create(holder=holder, kind="start", delta=get_param(key), note=_("Start as a holder."))
+    return TrustEvent.objects.create(
+        holder=holder, kind="start", delta=get_param(key), note=_("You became a euro keeper.")
+    )
 
 
 def record(holder, kind, ref="", note="") -> TrustEvent:
@@ -92,7 +95,7 @@ def run_monthly(month: date | None = None) -> int:
             created_at__month=month.month,
         ).exists():
             continue
-        record(holder, "monthly", ref=key, note=_("A month as a holder without problems."))
+        record(holder, "monthly", ref=key, note=_("A month without problems."))
         given += 1
     return given
 
@@ -132,7 +135,7 @@ def move_excess(now=None) -> int:
             currency=holder.currency,
             reason_kind="internal",
             payee_holder=target,
-            description=_("Passing on euros above the cap."),
+            description=_("Euros passed on, because you had more than you may keep."),
             purpose="over_cap",
         )
         made += 1
@@ -211,7 +214,7 @@ def cover_from_reserve(request) -> list:
                 h,
                 "reserve_unmark",
                 part,
-                _("The loss reserve covers a missed payment (payment request %(id)s).") % {"id": request.pk},
+                _("The part for losses pays for something that was not paid (payment %(id)s).") % {"id": request.pk},
                 "internal",
                 ref=request,
             )
@@ -264,9 +267,9 @@ def write_off(holder, why) -> FundEntry | None:
 def annul(event, note="") -> TrustEvent:
     """Add an `annulled` event with the opposite delta (docs/07 section 5). Events are never changed."""
     if TrustEvent.objects.filter(kind="annulled", ref=f"event:{event.pk}").exists():
-        raise ValueError(_("This event was already annulled."))
+        raise ValueError(_("This was taken back already."))
     if event.kind in ("start", "annulled"):
-        raise ValueError(_("This event cannot be annulled."))
+        raise ValueError(_("This cannot be taken back."))
     return TrustEvent.objects.create(
         holder=event.holder, kind="annulled", delta=-event.delta, ref=f"event:{event.pk}", note=note[:300]
     )
@@ -281,6 +284,11 @@ def notify_holder(holder, text, url="/fund/trust/"):
 
 class TrustError(ValueError):
     """A plain-words reason why a trust action cannot be done."""
+
+
+def points(share) -> str:
+    """The rating in whole points for the pages: 0.2 is 20 of 100 points."""
+    return plain(Decimal(share) * 100)
 
 
 def can_contest(event) -> bool:
@@ -301,30 +309,28 @@ def contest(event, member, why):
     from apps.tickets.briefs import _check
 
     if event.holder.member_id != member.pk:
-        raise TrustError(_("You can only contest events of your own rating."))
+        raise TrustError(_("You can only say this about your own page."))
     if not can_contest(event):
-        raise TrustError(_("This event cannot be contested, or it is already being looked at."))
+        raise TrustError(_("Somebody looks at this already, or it cannot be changed."))
     why = (why or "").strip()
     if len(why) < 10:
-        raise TrustError(_("Please say in a few words why the event is wrong."))
+        raise TrustError(_("Please write in a few words what is wrong."))
     kinds = [str(label) for k, label in TrustEvent.KINDS if k not in ("start", "annulled", event.kind)]
-    check = _check(
-        _("What kind of event is contested?"), str(event.get_kind_display()), kinds[:2], _("the first sentence")
-    )
+    check = _check(_("What is it about?"), str(event.get_kind_display()), kinds[:2], _("the first sentence"))
     brief = _(
-        "A holder contests an event in their trust rating: %(kind)s on %(date)s (%(delta)s). The note says: "
-        '"%(note)s". The holder says: "%(why)s". Yes means the event is annulled. No means it stays.'
+        "A euro keeper says that this is wrong: “%(kind)s”, on %(date)s, %(delta)s points. It says there: "
+        "“%(note)s” The euro keeper writes: “%(why)s” Yes means: it is taken back. No means: it stays."
     ) % {
         "kind": event.get_kind_display(),
-        "date": timezone.localtime(event.created_at).date(),
-        "delta": event.delta,
+        "date": on_day(event.created_at),
+        "delta": points(event.delta),
         "note": event.note,
         "why": why[:500],
     }
     return ticket_services.create_ticket(
         "trust_review",
         member,
-        _("Contest of a trust event"),
+        _("A euro keeper says that something is wrong"),
         brief=brief,
         check=check,
         action_payload={"event_id": event.pk},
@@ -333,8 +339,8 @@ def contest(event, member, why):
 
 def _annul_action(ticket):
     event = TrustEvent.objects.get(pk=ticket.action_payload["event_id"])
-    annul(event, _("Annulled by the trust review group (%(number)s).") % {"number": ticket.number})
-    notify_holder(event.holder, _("An event in your trust rating was annulled."))
+    annul(event, _("Taken back by the members chosen for this (%(number)s).") % {"number": ticket.number})
+    notify_holder(event.holder, _("You were right: it was taken back. You can keep as much as before."))
     return {"annulled": event.pk}
 
 
@@ -344,5 +350,5 @@ def register():
     actions.register(
         "annul_trust_event",
         _annul_action,
-        lambda p: [] if p.get("event_id") else [_("This ticket does not say what it is about.")],
+        lambda p: [] if p.get("event_id") else [_("Something is missing here: nobody can see what this is about.")],
     )

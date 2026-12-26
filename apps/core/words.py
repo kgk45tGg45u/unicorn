@@ -31,7 +31,32 @@ def uniq(amount) -> str:
     return format(value.normalize(), "f") if value else "0"
 
 
+def euros(amount) -> str:
+    """ "30 euros", "0.50 euros", "1 euro"."""
+    value = decimal(amount or 0).quantize(Decimal("0.01"), ROUND_HALF_UP)
+    n = plain(value) if value == int(value) else value
+    return ngettext("%(n)s euro", "%(n)s euros", 1 if value == 1 else 2) % {"n": n}
+
+
+def money(amount, currency="EUR") -> str:
+    """ "30 euros", or "30 CHF" for the money of another country."""
+    if currency == "EUR":
+        return euros(amount)
+    value = decimal(amount or 0).quantize(Decimal("0.01"), ROUND_HALF_UP)
+    return f"{plain(value) if value == int(value) else value} {currency}"
+
+
 # --- Lengths of time ---
+
+
+def about_months(n) -> str:
+    """How long something lasts: "about 15 months", "less than a month". Nobody plans with 15.38 months."""
+    if n is None:
+        return _("nobody can say that yet")
+    whole = int(decimal(n).to_integral_value(ROUND_HALF_UP))
+    if whole < 1:
+        return _("less than a month")
+    return ngettext("about %(n)s month", "about %(n)s months", whole) % {"n": whole}
 
 
 def _parts(minutes):

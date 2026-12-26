@@ -47,14 +47,14 @@ def test_with_too_few_euros_the_most_euro_hungry_offer_pauses_first_and_44_perce
     cheese.refresh_from_db()
     w.bread.refresh_from_db()
     assert cheese.status == "paused" and cheese.paused_for_euros
-    assert "short of euros" in cheese.status_note
+    assert "not enough shared euros" in cheese.status_note
     assert w.bread.status == "active" and not w.bread.paused_for_euros  # the next one would pass the 56% limit
     active = Offer.objects.filter(status="active").count()
     assert active / (active + 1) >= D("0.44")
     assert result["paused"] == 1
     from apps.tickets.models import Notification
 
-    assert Notification.objects.filter(member=_m, text__contains="short of euros").exists()
+    assert Notification.objects.filter(member=_m, text__contains="not enough shared euros").exists()
 
 
 def test_a_paused_offer_cannot_be_ordered():

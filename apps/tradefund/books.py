@@ -81,29 +81,34 @@ def _payload(e):
 def post_fund(holder, kind, amount, reason, reason_kind, ref=None, currency=None) -> FundEntry:
     """Write one entry in the fund's books. The only code allowed to create `FundEntry` rows."""
     if not (reason or "").strip():
-        raise BooksError(_("Every entry in the fund's books needs a written reason."))  # HF-7
+        raise BooksError(_("Please write what this is for."))  # HF-7
     if kind not in KINDS:
-        raise BooksError(_("This kind of entry does not exist."))
+        raise BooksError(_("This is not possible."))
     if reason_kind not in REASON_KINDS:
-        raise BooksError(_("Please say whether this is a loan, a group purchase, a gift, a bill or internal."))
+        raise BooksError(
+            _(
+                "Please say whether this is a loan, something bought for all of us, a gift, a bill, or goes from one "
+                "euro keeper to another."
+            )
+        )
     amount = cur(amount)
     if amount == 0:
-        raise BooksError(_("An entry cannot be zero."))
+        raise BooksError(_("The amount cannot be zero."))
     if kind in RESERVE_KINDS and amount < 0:
-        raise BooksError(_("A reserve entry must be more than zero."))
+        raise BooksError(_("The amount has to be more than zero."))
     if kind in ("setaside", "donation", "transfer_in") and amount < 0:
-        raise BooksError(_("This kind of entry must raise the holding."))
+        raise BooksError(_("The amount has to be more than zero."))
     if kind in ("payment_out", "transfer_out") and amount > 0:
-        raise BooksError(_("This kind of entry must lower the holding."))
+        raise BooksError(_("The amount has to be less than zero."))
     with transaction.atomic():
         head = ChainHead.objects.select_for_update().get(name="fund")  # serialises all entries
         holder = Holder.objects.select_for_update().get(pk=holder.pk)
         currency = currency or holder.currency
         if currency != holder.currency:
-            raise BooksError(_("This holder holds in %(currency)s.") % {"currency": holder.currency})
+            raise BooksError(_("This euro keeper has an account in %(currency)s.") % {"currency": holder.currency})
         now_holding, now_reserve = holding(holder), reserve(holder)
         if kind == "reserve_unmark" and amount > now_reserve:
-            raise BooksError(_("There is not that much in the reserve."))
+            raise BooksError(_("So much is not kept for losses."))
         if kind == "reserve_mark":
             new_holding, new_reserve = now_holding, now_reserve + amount
         elif kind == "reserve_unmark":
@@ -111,7 +116,7 @@ def post_fund(holder, kind, amount, reason, reason_kind, ref=None, currency=None
         else:
             new_holding, new_reserve = now_holding + amount, now_reserve
         if new_holding - new_reserve < 0:
-            raise BooksError(_("The free part of this holding cannot go below zero."))
+            raise BooksError(_("This euro keeper does not have so much to give."))
         ref_type = ref_id = ""
         if isinstance(ref, tuple):
             ref_type, ref_id = str(ref[0]), str(ref[1])
@@ -164,7 +169,7 @@ def audit_findings() -> list[str]:
         findings.append(_("The end of the fund's chain does not match its last entry."))
     for holder_id in set(holdings) | set(reserves):
         if holdings.get(holder_id, ZERO) - reserves.get(holder_id, ZERO) < 0:
-            findings.append(_("Holder %(n)s holds less than zero.") % {"n": holder_id})
+            findings.append(_("Euro keeper %(n)s has less than zero.") % {"n": holder_id})
     return findings
 
 

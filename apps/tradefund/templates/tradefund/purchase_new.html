@@ -1,15 +1,18 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Ask the fund to buy something" %} · Unicorn{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Ask for something from a shop" %} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'tradefund:purchase_list' %}">{% icon "back" %}{% translate "Things from a shop" %}</a>{% endblock %}
 {% block content %}
-<h1>{% translate "Ask the fund to buy something" %}</h1>
-<form method="post" class="mb-4">{% csrf_token %}
-  <div class="mb-3"><label class="form-label" for="d">{% translate "What should be bought?" %}</label><input class="form-control" id="d" name="description" maxlength="200" required></div>
-  <div class="row"><div class="col-8 mb-3"><label class="form-label" for="p">{% translate "Estimated price" %}</label><input class="form-control" id="p" name="est_price" inputmode="decimal" required></div>
-  <div class="col-4 mb-3"><label class="form-label" for="c">{% translate "Currency" %}</label><input class="form-control" id="c" name="currency" value="EUR" maxlength="3"></div></div>
-  <div class="mb-3"><label class="form-label" for="s">{% translate "Seller (a name or a link)" %}</label><input class="form-control" id="s" name="seller"></div>
-  <div class="mb-3"><label class="form-label" for="i">{% translate "Seller's account number (IBAN), if they take bank transfers" %}</label><input class="form-control" id="i" name="seller_iban" autocomplete="off"></div>
-  <div class="mb-3"><label class="form-label" for="w">{% translate "Why is it needed?" %}</label><input class="form-control" id="w" name="why" maxlength="300"></div>
-  <button class="btn btn-primary" type="submit">{% translate "Send the request" %}</button>
+<h1>{% translate "Ask for something from a shop" %}</h1>
+{% for e in form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ e }}</div>{% endfor %}
+<form method="post" novalidate>{% csrf_token %}
+  {% translate "50 kilograms of flour" as what_example %}{% ask form.description css="middle" example=what_example %}
+  {% translate "euros" as euro_word %}{% ask form.est_price css="short" unit=euro_word %}
+  {% translate "to bake bread for our street" as why_example %}{% ask form.why example=why_example %}
+  {% ask form.seller css="middle" %}
+  <details class="more"{% if form.seller_iban.value or form.currency.errors %} open{% endif %}><summary>{% translate "Show more: the account of the shop, and other money" %}</summary>
+    {% ask form.seller_iban css="middle" %}
+    {% ask form.currency css="middle" needed=True %}</details>
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Ask for it" %}</button></p>
 </form>
 {% endblock %}

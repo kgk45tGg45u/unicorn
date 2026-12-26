@@ -6,7 +6,7 @@ from django.utils.translation import gettext as _
 
 from apps.core import waiting
 from apps.core.waiting import ME, WORK, Waiting, start_of
-from apps.core.words import day
+from apps.core.words import day, money
 
 from . import payments, purchases
 from .models import PaymentRequest, PurchaseRequest
@@ -15,7 +15,7 @@ from .models import PaymentRequest, PurchaseRequest
 def to_pay(member):
     rows = PaymentRequest.objects.filter(payer__member=member, status__in=("requested", "overdue", "received"))
     for p in rows.select_related("payer", "payee_holder__member", "payee_member", "payee_external"):
-        words = {"sum": f"{p.amount} {p.currency}", "who": payments.payee_label(p), "day": day(p.due_date)}
+        words = {"sum": money(p.amount, p.currency), "who": payments.payee_label(p), "day": day(p.due_date)}
         yield Waiting(
             _("Please pay %(sum)s to %(who)s") % words,
             reverse("tradefund:pay_detail", args=[p.pk]),
@@ -35,7 +35,7 @@ def to_confirm(member):
     for p in rows:
         if payments.can_confirm_receipt(p, member):
             yield Waiting(
-                _("Did %(sum)s arrive?") % {"sum": f"{p.amount} {p.currency}"},
+                _("Did %(sum)s arrive?") % {"sum": money(p.amount, p.currency)},
                 reverse("tradefund:pay_detail", args=[p.pk]),
                 _("Look at your bank account, then say yes here."),
                 ME,

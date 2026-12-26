@@ -1,17 +1,17 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Yearly statement" %} {{ year }} · Unicorn{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% blocktranslate %}The year {{ year }} in figures{% endblocktranslate %} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'tradefund:mine' %}">{% icon "back" %}{% translate "The euros I keep" %}</a>{% endblock %}
 {% block content %}
-<h1>{% translate "Yearly statement" %} {{ year }}</h1>
-<p class="text-muted">{% translate "For your tax adviser. Unicorn does not give tax advice." %}</p>
-<dl class="row">
-  <dt class="col-sm-4">{% translate "Set aside from your outside sales" %}</dt><dd class="col-sm-8">{{ set_aside }} {{ currency }}</dd>
-  <dt class="col-sm-4">{% translate "Received (donations and from other holders)" %}</dt><dd class="col-sm-8">{{ received }} {{ currency }}</dd>
-  <dt class="col-sm-4">{% translate "Sent on" %}</dt><dd class="col-sm-8">{{ sent_on }} {{ currency }}</dd>
-  <dt class="col-sm-4">{% translate "Held at the end of the year" %}</dt><dd class="col-sm-8">{{ held_at_year_end }} {{ currency }}</dd>
-</dl>
-<table class="table table-sm"><thead><tr><th>{% translate "Date" %}</th><th>{% translate "What" %}</th><th class="text-end">{% translate "Amount" %}</th><th>{% translate "Ticket" %}</th></tr></thead>
-<tbody>{% for r in rows %}<tr><td>{{ r.date|date:"Y-m-d" }}</td><td>{{ r.kind }}<div class="small text-muted">{{ r.reason|truncatechars:90 }}</div></td><td class="text-end">{{ r.amount }} {{ r.currency }}</td><td>{{ r.ticket }}</td></tr>{% empty %}<tr><td colspan="4" class="text-muted">{% translate "Nothing in this year." %}</td></tr>{% endfor %}</tbody></table>
+<h1>{% blocktranslate %}The year {{ year }} in figures{% endblocktranslate %}</h1>
+<p class="lead reading">{% translate "For your tax adviser. Unicorn cannot tell you anything about your taxes." %}</p>
+<dl class="facts"><dt>{% translate "From your sales, the part for everyone" %}</dt><dd>{{ set_aside|money:currency }}</dd>
+<dt>{% translate "Donations, and from other euro keepers" %}</dt><dd>{{ received|money:currency }}</dd>
+<dt>{% translate "Sent to others" %}</dt><dd>{{ sent_on|money:currency }}</dd>
+<dt>{% translate "Left at the end of the year" %}</dt><dd>{{ held_at_year_end|money:currency }}</dd></dl>
+<p><a class="btn btn-outline-primary" href="{% url 'tradefund:statement_csv' year 'csv' %}">{% translate "Take this as a file" %}</a></p>
+<h2>{% translate "Everything in this year" %}</h2>
+{% if rows %}<ul class="rows narrow">{% for r in rows %}<li class="need"><span><b>{{ r.kind|capfirst }}</b><span class="line">{{ r.date|date:"j F Y" }}{% if r.ticket %} · {{ r.ticket }}{% endif %}</span><span class="line">{{ r.reason|truncatechars:90 }}</span></span><span class="text-nowrap">{{ r.amount|money:r.currency }}</span></li>{% endfor %}</ul>
+{% else %}<p>{% translate "Nothing happened in this year." %}</p>{% endif %}
 {% for ext in extensions %}{% include ext.template with ext=ext %}{% endfor %}
-<a class="btn btn-outline-primary" href="{% url 'tradefund:statement_csv' year 'csv' %}">{% translate "Download as a spreadsheet (CSV)" %}</a>
 {% endblock %}

@@ -14,6 +14,7 @@ from django.utils.translation import gettext as _
 from apps.core import audit
 from apps.core.money import cur
 from apps.core.notify import notify
+from apps.core.words import money, on_day
 from apps.members import crypto
 from apps.members import services as member_services
 from apps.rules.services import get_param
@@ -36,7 +37,7 @@ def reference_for(ticket, number=None) -> str:
 def new_external_payee(created_by, name, iban, country="") -> ExternalPayee:
     iban = "".join((iban or "").split()).upper()
     if not (name or "").strip() or len(iban) < 8:
-        raise FundError(_("Please give the name and the account number of the person or company to pay."))
+        raise FundError(_("Please write the name and the account number of the one who gets the money."))
     return ExternalPayee.objects.create(
         name=name.strip()[:120],
         iban_enc=crypto.system_encrypt(iban.encode()),
@@ -55,7 +56,7 @@ def check_mandate(mandate, amount, currency="EUR"):
     limit = Decimal(str(mandate.powers.get("spend_limit_eur", 0)))
     new = fx.to_eur(amount, currency)
     if spent_by_mandate(mandate) + new > limit:
-        raise FundError(_("This is more than the mandate allows (%(limit)s euros in all).") % {"limit": limit})
+        raise FundError(_("This is more than allowed: %(limit)s euros in all.") % {"limit": limit})
 
 
 def request_payment(
@@ -77,19 +78,19 @@ def request_payment(
 ) -> PaymentRequest:
     amount = cur(amount)
     if amount <= 0:
-        raise FundError(_("A payment must be more than zero."))
+        raise FundError(_("Please write an amount."))
     if sum(x is not None for x in (payee_holder, payee_member, payee_external)) != 1:
-        raise FundError(_("A payment needs exactly one receiver."))
+        raise FundError(_("Please say who gets the money."))
     if payer.status != Holder.ACTIVE:
-        raise FundError(_("This holder cannot pay now."))
+        raise FundError(_("This euro keeper cannot pay at the moment."))
     if currency != payer.currency:
-        raise FundError(_("This holder holds in %(currency)s.") % {"currency": payer.currency})
+        raise FundError(_("This euro keeper has an account in %(currency)s.") % {"currency": payer.currency})
     if payee_holder is not None and payee_holder.currency != currency:
-        raise FundError(_("A holder can only pass euros on to a holder in the same currency."))
+        raise FundError(_("Both euro keepers need accounts in the same money."))
     with transaction.atomic():
         payer = Holder.objects.select_for_update().get(pk=payer.pk)
         if payers.available(payer) < amount:
-            raise FundError(_("This holder does not hold enough free euros for this payment."))
+            raise FundError(_("This euro keeper does not have enough for that."))
         if mandate is not None:
             check_mandate(mandate, amount, currency)
         ref_type, ref_id = ("", "")
@@ -124,12 +125,11 @@ def request_payment(
         )
         notify(
             payer.member,
-            _("Please pay %(amount)s %(currency)s to %(to)s by %(date)s. Reference: %(ref)s.")
+            _("Please pay %(amount)s to %(to)s until %(date)s. Write %(ref)s with it.")
             % {
-                "amount": amount,
-                "currency": currency,
+                "amount": money(amount, currency),
                 "to": payee_label(pr),
-                "date": pr.due_date,
+                "date": on_day(pr.due_date),
                 "ref": pr.reference,
             },
             f"/fund/pay/{pr.pk}/",
@@ -139,11 +139,11 @@ def request_payment(
 
 
 def payee_label(pr) -> str:
-    """Who is paid, in words a payer may read: a member number, or the name of an outside party."""
-    if pr.payee_holder_id:
-        return pr.payee_holder.member.number
-    if pr.payee_member_id:
-        return pr.payee_member.number
+    """Who is paid, in words a payer may read: the name and the number a member shows, or the name of an outside party.
+    Never the legal name."""
+    member = pr.payee_holder.member if pr.payee_holder_id else pr.payee_member
+    if member is not None:
+        return f"{member.display_name} ({member.number})"
     return pr.payee_external.name
 
 
@@ -174,9 +174,9 @@ def _amount(value) -> Decimal:
     try:
         amount = cur(Decimal(str(value).replace(",", ".")))
     except (InvalidOperation, ValueError, TypeError):
-        raise FundError(_("Please enter the amount as a number, for example 120.00.")) from None
+        raise FundError(_("Please write the amount as a number, for example 120.")) from None
     if amount <= 0:
-        raise FundError(_("The amount must be more than zero."))
+        raise FundError(_("Please write an amount."))
     return amount
 
 
@@ -196,11 +196,11 @@ def confirm_sent(pr, member, amount):
     with transaction.atomic():
         pr = PaymentRequest.objects.select_for_update().get(pk=pr.pk)
         if member is None or member.pk != pr.payer.member_id:
-            raise FundError(_("Only the payer can say that the payment was sent."))
+            raise FundError(_("Only the person who pays can say that the money is sent."))
         if pr.status not in ("requested", "overdue", "received"):
-            raise FundError(_("This payment cannot be confirmed any more."))
+            raise FundError(_("This is settled already."))
         if pr.sent_amount is not None:
-            raise FundError(_("You already confirmed this payment."))
+            raise FundError(_("You have said this already."))
         pr.sent_amount, pr.sent_at = amount, timezone.now()
         pr.first_confirmer = pr.first_confirmer or "payer"
         audit.record(member.number, "payment.sent", pr, amount=str(amount))
@@ -219,11 +219,11 @@ def confirm_received(pr, member, amount, invoice=None):
     with transaction.atomic():
         pr = PaymentRequest.objects.select_for_update().get(pk=pr.pk)
         if not can_confirm_receipt(pr, member):
-            raise FundError(_("Only the receiver can say that the payment arrived."))
+            raise FundError(_("Only the person who gets the money can say that it arrived."))
         if pr.status not in ("requested", "overdue", "sent"):
-            raise FundError(_("This payment cannot be confirmed any more."))
+            raise FundError(_("This is settled already."))
         if pr.received_amount is not None:
-            raise FundError(_("You already confirmed this payment."))
+            raise FundError(_("You have said this already."))
         pr.received_amount, pr.received_at = amount, timezone.now()
         pr.first_confirmer = pr.first_confirmer or "payee"
         if pr.payee_external_id:
@@ -237,8 +237,8 @@ def confirm_received(pr, member, amount, invoice=None):
         pr.save()
         notify(
             pr.payer.member,
-            _("The receiver says %(amount)s %(currency)s arrived. Please confirm that you sent it.")
-            % {"amount": amount, "currency": pr.currency},
+            _("%(amount)s arrived, says the other side. Please say that you sent it.")
+            % {"amount": money(amount, pr.currency)},
             f"/fund/pay/{pr.pk}/",
         )
         return pr
@@ -249,8 +249,8 @@ def _tell_receiver(pr):
     if receiver is not None:
         notify(
             receiver,
-            _("%(amount)s %(currency)s was sent to you. Please confirm when it arrives.")
-            % {"amount": pr.sent_amount, "currency": pr.currency},
+            _("%(amount)s are on their way to you. Please say here when they arrive.")
+            % {"amount": money(pr.sent_amount, pr.currency)},
             f"/fund/pay/{pr.pk}/",
         )
 
@@ -277,7 +277,7 @@ def _book(pr, amount):
     was_late = pr.reminded_at is not None or (
         pr.sent_at is not None and timezone.localtime(pr.sent_at).date() > pr.due_date
     )
-    trust.record(pr.payer, "late" if was_late else "on_time", ref=f"payment:{pr.pk}", note=why)
+    trust.record(pr.payer, "late" if was_late else "on_time", ref=f"payment:{pr.pk}", note=pr.description or why)
     audit.record("system", "payment.confirmed", pr, amount=str(amount))
     for hook in CONFIRMED_HOOKS:
         hook(pr)
@@ -295,14 +295,13 @@ def _open_report(pr, second):
     if reporter is None:
         reporter = pr.payee_member if pr.payee_member_id else pr.confirmer
     reasons = [_("The amounts differ"), _("Nothing arrived"), _("Something else")]
-    check = _check(
-        _("What is the report about?"), str(reasons[0]), [str(r) for r in reasons[1:]], _("the first sentence")
-    )
+    check = _check(_("What is this about?"), str(reasons[0]), [str(r) for r in reasons[1:]], _("the first sentence"))
     brief = _(
-        "The payer and the receiver of a payment of the trade fund do not agree. The payer says %(sent)s %(cur)s "
-        "was sent. The receiver says %(got)s %(cur)s arrived. Yes means the report is right and the amount of "
-        "the member who reported it counts. No means the amount of the other side counts."
-    ) % {"sent": pr.sent_amount, "got": pr.received_amount, "cur": pr.currency}
+        "Two members do not agree about a payment with the shared euros: the amounts differ. The one who "
+        "paid says: I sent %(sent)s. The one who got it says: %(got)s arrived. Yes means: "
+        "the person who reported it is right, and their amount counts. No means: the amount of the other "
+        "person counts."
+    ) % {"sent": money(pr.sent_amount, pr.currency), "got": money(pr.received_amount, pr.currency)}
     ticket = ticket_services.create_ticket(
         "flag",
         reporter,
@@ -318,7 +317,11 @@ def _open_report(pr, second):
     pr.save(update_fields=["flag_ticket"])
     for who in (pr.payer.member, reporter):
         if who is not None:
-            notify(who, _("The amounts of a payment differ. Members will look at it."), f"/tickets/{ticket.number}/")
+            notify(
+                who,
+                _("The two of you wrote different amounts. Some members look at it now."),
+                f"/tickets/{ticket.number}/",
+            )
 
 
 def dispute_decided(ticket, upheld):
@@ -334,7 +337,9 @@ def dispute_decided(ticket, upheld):
         wrong_side = ("payee" if reporter_side == "payer" else "payer") if upheld else reporter_side
         wrong_holder = pr.payer if wrong_side == "payer" else pr.payee_holder
         if wrong_holder is not None:
-            trust.record(wrong_holder, "mismatch", ref=f"payment:{pr.pk}", note=_("The amounts of a payment differed."))
+            trust.record(
+                wrong_holder, "mismatch", ref=f"payment:{pr.pk}", note=_("The amounts of a payment were different.")
+            )
         amount = reporter_amount if upheld else other_amount
         _book(pr, amount)
 
@@ -373,8 +378,8 @@ def run_deadlines(today=None) -> dict:
                 pr.save(update_fields=["status", "reminded_at"])
                 notify(
                     pr.payer.member,
-                    _("Your payment of %(amount)s %(currency)s to %(to)s is overdue. Please send it soon.")
-                    % {"amount": pr.amount, "currency": pr.currency, "to": payee_label(pr)},
+                    _("Please pay %(amount)s to %(to)s now: the day is over by which it should be there.")
+                    % {"amount": money(pr.amount, pr.currency), "to": payee_label(pr)},
                     f"/fund/pay/{pr.pk}/",
                     email=True,
                 )
@@ -391,13 +396,13 @@ def _miss(pr) -> int:
     if pr.purpose == "handover":  # a holder who does not pass on their part has gone: the loss reserve covers it
         from . import services
 
-        services.vanished(pr.payer, _("A holder did not hand over the held euros in time."))
+        services.vanished(pr.payer, _("They did not pass the euros on in time."))
         return 0
-    trust.record(pr.payer, "missed", ref=f"payment:{pr.pk}", note=_("A payment was not sent in time."))
+    trust.record(pr.payer, "missed", ref=f"payment:{pr.pk}", note=_("They did not pay in time."))
     notify(
         pr.payer.member,
-        _("Your payment of %(amount)s %(currency)s counts as missed. Another holder pays it now.")
-        % {"amount": pr.amount, "currency": pr.currency},
+        _("You did not pay %(amount)s in time. Another euro keeper pays it now. You may keep less than before.")
+        % {"amount": money(pr.amount, pr.currency)},
         f"/fund/pay/{pr.pk}/",
         email=True,
     )

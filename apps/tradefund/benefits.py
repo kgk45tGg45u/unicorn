@@ -14,6 +14,7 @@ from django.utils.translation import gettext as _
 from apps.core import audit
 from apps.core.money import cur
 from apps.core.notify import notify
+from apps.core.words import month as month_words
 from apps.members import services as member_services
 from apps.rules.services import get_param
 
@@ -44,21 +45,21 @@ def file_claim(member, bills, income_eur, documents=()):
     from apps.tickets.briefs import _check
 
     if not member_services.is_verified(member):  # HF-13
-        raise FundError(_("Only verified members can claim a benefit."))
+        raise FundError(_("Only members can ask for help with their bills. You can do it as soon as you are one."))
     if BenefitClaim.objects.filter(member=member, status__in=("confirming", "approved", "active", "paused")).exists():
-        raise FundError(_("You already have a claim. You can end it and file a new one."))
+        raise FundError(_("You have asked already. If something has changed, end the old one first and ask again."))
     if not bills:
-        raise FundError(_("Please add at least one bill."))
+        raise FundError(_("Please write down at least one bill."))
     kinds = {k for k, _l in BenefitBill.KINDS}
     clean = []
     for b in bills:
         amount = cur(Decimal(str(b.get("amount_eur", "0")).replace(",", ".")))
         if amount <= 0 or b.get("kind") not in kinds:
-            raise FundError(_("Each bill needs a kind and an amount above zero."))
+            raise FundError(_("Please write for each bill what it is and how much it costs."))
         clean.append({**b, "amount_eur": amount})
     income = cur(Decimal(str(income_eur or "0").replace(",", ".")))
     if income < 0:
-        raise FundError(_("Your income cannot be negative."))
+        raise FundError(_("Please write your income as a number, for example 900."))
     total = sum((b["amount_eur"] for b in clean), Decimal(0))
     with transaction.atomic():
         claim = BenefitClaim.objects.create(
@@ -75,14 +76,14 @@ def file_claim(member, bills, income_eur, documents=()):
         claim.documents.set(documents)
         # The brief shows the bills and the burden, never the name: only the seats see the documents.
         lines = [
-            _("A member asks the fund to pay %(total)s euros a month of their basic bills.") % {"total": total},
+            _("A member asks for %(total)s euros a month from the shared euros, for these bills:") % {"total": total},
             *[f"- {dict(BenefitBill.KINDS)[b['kind']]}: {b['amount_eur']}" for b in clean],
-            _("Their own euro income is %(income)s a month, so the bills are %(burden)s times their income.")
+            _("They have an income of %(income)s euros a month themselves. The bills are %(burden)s times that.")
             % {"income": income, "burden": claim.burden_score},
-            _("You can open the documents on this ticket. Do you agree that the fund should help?"),
+            _("You can open their papers here. Shall we help with the shared euros?"),
         ]
         check = _check(
-            _("How many euros a month are asked for in total?"),
+            _("How many euros a month do they ask for in all?"),
             str(total),
             [str(cur(total * 2)), str(cur(total / 2))],
             _("the first sentence"),
@@ -90,7 +91,7 @@ def file_claim(member, bills, income_eur, documents=()):
         ticket = ticket_services.create_ticket(
             "benefit_claim",
             member,
-            _("A claim for help with basic bills"),
+            _("Help with the bills of a member"),
             brief="\n".join(lines),
             check=check,
             action_payload={"claim_id": claim.pk, "document_ids": [d.pk for d in documents]},
@@ -106,20 +107,21 @@ def file_guarantee(member, month, shortfall_eur, explanation):
     from apps.tickets.briefs import _check
 
     if not get_param("economy.benefits.guarantee"):
-        raise FundError(_("The guarantee is switched off."))
+        raise FundError(_("This is switched off at the moment."))
     if not member_services.is_verified(member):  # HF-13
-        raise FundError(_("Only verified members can claim the guarantee."))
+        raise FundError(_("Only members can ask for this. You can do it as soon as you are one."))
     shortfall = cur(Decimal(str(shortfall_eur).replace(",", ".")))
     if shortfall <= 0 or not (explanation or "").strip():
-        raise FundError(_("Please say how much was missing and why."))
+        raise FundError(_("Please write how much was missing, and what happened."))
     with transaction.atomic():
         claim = GuaranteeClaim.objects.create(
             member=member, month=_first(month), shortfall_eur=shortfall, explanation=explanation.strip()
         )
         brief = _(
-            "A member says they are worse off on basic needs than without Unicorn in %(month)s, by %(amount)s euros. "
-            "They explain: %(why)s Do you agree that the fund should top it up?"
-        ) % {"month": f"{claim.month:%Y-%m}", "amount": shortfall, "why": claim.explanation[:600]}
+            "A member says: in %(month)s I had %(amount)s euros less for the things I need than I would have "
+            "had without Unicorn. They write: %(why)s Shall we give them the missing euros from the shared "
+            "euros?"
+        ) % {"month": month_words(claim.month), "amount": shortfall, "why": claim.explanation[:600]}
         check = _check(
             _("How many euros were missing?"),
             str(shortfall),
@@ -129,7 +131,7 @@ def file_guarantee(member, month, shortfall_eur, explanation):
         ticket = ticket_services.create_ticket(
             "guarantee_claim",
             member,
-            _("A claim for the basic-needs guarantee"),
+            _("A member had too little for the things they need"),
             brief=brief,
             check=check,
             action_payload={"guarantee_id": claim.pk},
@@ -141,7 +143,7 @@ def file_guarantee(member, month, shortfall_eur, explanation):
 
 def end_claim(claim, member):
     if claim.member_id != member.pk:
-        raise FundError(_("Only the member who filed the claim can end it."))
+        raise FundError(_("Only the person who asked for this can end it."))
     claim.status = "ended"
     claim.save(update_fields=["status"])
     audit.record(member.number, "benefit.ended", claim)
@@ -154,7 +156,10 @@ def _start_benefit(ticket):
     claim.save(update_fields=["status", "approved_monthly_eur"])
     notify(
         claim.member,
-        _("Your claim was approved. The fund pays it every month while the budget lasts."),
+        _(
+            "The answer is yes: from now on your bills are paid from the shared euros every month, as long as "
+            "there are enough."
+        ),
         "/fund/benefits/",
     )
     return {"claim": claim.pk}
@@ -166,7 +171,9 @@ def _benefit_rejected(ticket):
         claim.status = "rejected"
         claim.save(update_fields=["status"])
         notify(
-            claim.member, _("Your claim was not approved. The reasons are on the ticket."), f"/tickets/{ticket.number}/"
+            claim.member,
+            _("The answer to your question for help with your bills is no. Here you can read why."),
+            f"/tickets/{ticket.number}/",
         )
     return {"claim": claim.pk if claim else None}
 
@@ -175,7 +182,11 @@ def _start_guarantee(ticket):
     claim = GuaranteeClaim.objects.get(pk=ticket.action_payload["guarantee_id"])
     claim.status = "approved"
     claim.save(update_fields=["status"])
-    notify(claim.member, _("Your guarantee claim was approved. It is paid first this month."), "/fund/benefits/")
+    notify(
+        claim.member,
+        _("The answer is yes: you get the missing euros this month, before anything else is paid."),
+        "/fund/benefits/",
+    )
     return {"guarantee": claim.pk}
 
 
@@ -211,7 +222,7 @@ def budget_for(month) -> BenefitBudget:
     reserve = allocation.reserve_months(month)
     if reserve is not None and reserve < Decimal(str(get_param("tradefund.reserve_min_months"))):
         budget = prev * (1 - Decimal(str(get_param("economy.benefits.cut_per_month_below_min_reserve"))))
-        note = _("Cut: the euro reserve is below its minimum.")
+        note = _("Less than before: there are too few shared euros left.")
     else:
         budget = prev + (target - prev) / get_param("economy.benefits.adjust_months")
         attractiveness = macro.attractiveness()
@@ -220,7 +231,7 @@ def budget_for(month) -> BenefitBudget:
             str(get_param("economy.benefits.min_attractiveness"))
         )
         if budget > prev and not satisfied:
-            budget, note = prev, _("Not raised: an hour in Unicorn does not buy enough yet.")
+            budget, note = prev, _("Not more than before: for an hour of work one cannot get enough in Unicorn yet.")
     return BenefitBudget.objects.create(month=month, target_eur=cur(target), budget_eur=cur(budget), note=note)
 
 
@@ -237,14 +248,14 @@ def _pay_claim(month, kind, ref_id, member, bills, ticket=None):
                     amount=amount,
                     currency="EUR",
                     ticket=ticket,
-                    description=_("%(kind)s for %(month)s") % {"kind": bill_kind, "month": f"{month:%Y-%m}"},
+                    description=_("%(kind)s for %(month)s") % {"kind": bill_kind, "month": month_words(month)},
                     purpose="benefit",
                     ref=(kind, ref_id),
                     confirmer=member,
                 )
                 parts = payers.choose_payers(amount, "EUR")
                 if not parts:
-                    raise FundError(_("The fund cannot pay this month."))
+                    raise FundError(_("There are not enough shared euros this month."))
                 for holder, part in parts:
                     kwargs = dict(common, amount=part)
                     if payee is not None:
@@ -296,14 +307,18 @@ def run_monthly(month=None, now=None) -> dict:
                 defaults={
                     "amount_eur": g.shortfall_eur,
                     "status": "waiting",
-                    "note": _("The budget for this month is used up."),
+                    "note": _("The euros for this month are used up."),
                 },
             )
             if not already:
-                tell(g.member, _("Your guarantee claim waits: the budget for this month is used up."), g.pk)
+                tell(
+                    g.member,
+                    _("The euros for this month are used up. You get the missing euros as soon as there are new ones."),
+                    g.pk,
+                )
             result["waiting"] += 1
             continue
-        if _pay_claim(month, "guarantee", g.pk, g.member, [("basic needs", g.shortfall_eur, None)], g.ticket):
+        if _pay_claim(month, "guarantee", g.pk, g.member, [(_("What was missing"), g.shortfall_eur, None)], g.ticket):
             g.status = "paid"
             g.save(update_fields=["status"])
             left -= g.shortfall_eur
@@ -328,13 +343,16 @@ def run_monthly(month=None, now=None) -> dict:
                 defaults={
                     "amount_eur": amount,
                     "status": "waiting",
-                    "note": _("The budget for this month is used up."),
+                    "note": _("The euros for this month are used up."),
                 },
             )
             if not already:
                 tell(
                     c.member,
-                    _("Your claim waits this month: the benefit budget is used up. Heavier burdens come first."),
+                    _(
+                        "The euros for this month are used up, so your bills are not paid this time. People who "
+                        "need it most come first. We try again next month."
+                    ),
                     c.pk,
                 )
             result["waiting"] += 1
@@ -354,12 +372,12 @@ def register():
     actions.register(
         "start_benefit",
         _start_benefit,
-        lambda p: [] if p.get("claim_id") else [_("This ticket does not say what it is about.")],
+        lambda p: [] if p.get("claim_id") else [_("Something is missing here: nobody can see what this is about.")],
     )
     actions.register(
         "start_guarantee",
         _start_guarantee,
-        lambda p: [] if p.get("guarantee_id") else [_("This ticket does not say what it is about.")],
+        lambda p: [] if p.get("guarantee_id") else [_("Something is missing here: nobody can see what this is about.")],
     )
     actions.register("benefit_rejected", _benefit_rejected)
     actions.register("guarantee_rejected", _guarantee_rejected)

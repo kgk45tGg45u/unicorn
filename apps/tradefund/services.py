@@ -9,6 +9,7 @@ from django.utils.translation import gettext as _
 
 from apps.core import audit
 from apps.core.money import cur
+from apps.core.words import money
 from apps.members import services as member_services
 from apps.members.models import ContractTemplate
 
@@ -31,20 +32,20 @@ def is_holder(member) -> bool:
 def become_holder(member, currency, iban, bic="", bank_name="", separate_account=True, iban_shown_to_donors=False):
     """A verified member signs the holder agreement and gives the account number (stored encrypted)."""
     if not member_services.is_verified(member):  # HF-13
-        raise FundError(_("Only verified members can hold euros for the group."))
+        raise FundError(_("Only members can keep euros for all of us. You can do it as soon as you are one."))
     currency = (currency or "").upper()
     if len(currency) != 3:
-        raise FundError(_("Please choose a currency."))
+        raise FundError(_("Please choose the money of your account."))
     iban = "".join((iban or "").split()).upper()
     if len(iban) < 8:
-        raise FundError(_("Please enter the account number (IBAN) in which you will hold the euros."))
+        raise FundError(_("Please write the account number of the account for the euros."))
     template = agreement()
     if template is None:
-        raise FundError(_("The holder agreement is not available yet."))
+        raise FundError(_("This is not ready yet. Please try again another day."))
     with transaction.atomic():
         holder = Holder.objects.select_for_update().filter(member=member).first()
         if holder is not None and holder.status != Holder.LEFT:
-            raise FundError(_("You are already a holder."))
+            raise FundError(_("You are a euro keeper already."))
         member_services.sign(member, template, "click", {"context": "holder"})
         member_services.set_private(member, iban=iban, bic=(bic or "").strip(), bank_name=(bank_name or "").strip())
         if holder is None:
@@ -81,7 +82,7 @@ def hand_over(holder):
     with transaction.atomic():
         holder = Holder.objects.select_for_update().get(pk=holder.pk)
         if holder.status in (Holder.LEFT,):
-            raise FundError(_("You are no longer a holder."))
+            raise FundError(_("You are no euro keeper any more."))
         amount_held = books.holding(holder)
         pending = sum(
             (
@@ -96,9 +97,7 @@ def hand_over(holder):
             return []
         reserve = books.reserve(holder)
         if reserve > 0:  # the loss reserve moves with the euros; the receivers mark it again
-            books.post_fund(
-                holder, "reserve_unmark", reserve, _("Handing over the whole holding."), "internal", ref=holder
-            )
+            books.post_fund(holder, "reserve_unmark", reserve, _("All euros are passed on."), "internal", ref=holder)
         left = amount_held - pending
         created = []
         receivers = sorted(
@@ -123,7 +122,7 @@ def hand_over(holder):
                     currency=holder.currency,
                     reason_kind="internal",
                     payee_holder=target,
-                    description=_("Handing over a holding."),
+                    description=_("Euros passed on to another euro keeper."),
                     purpose="handover",
                 )
             )
@@ -155,9 +154,9 @@ def _handover_confirmed(payment):
     ).aggregate(t=Sum("amount"))["t"]
     if moved:  # the loss reserve that went with the euros is marked again on the receivers
         trust.mark_reserve_amount(
-            moved, holder.currency, ("holder", holder.pk), _("The loss reserve moves to other holders.")
+            moved, holder.currency, ("holder", holder.pk), _("Other euro keepers have the part for losses now.")
         )
-    trust.notify_holder(holder, _("You have passed on all you held. Thank you."), "/fund/me/")
+    trust.notify_holder(holder, _("You have passed on all the euros. Thank you!"), "/fund/me/")
 
 
 def vanished(holder, why):
@@ -184,8 +183,11 @@ def _leave_check(member):
     held = books.holding(holder)
     if held > 0:
         return [
-            _("You still hold %(amount)s %(currency)s for the group. Please hand it over first (My holding).")
-            % {"amount": held, "currency": holder.currency}
+            _(
+                "You still have %(amount)s that belong to all of us. Please pass them on first, on "
+                "the page “The euros I keep”."
+            )
+            % {"amount": money(held, holder.currency)}
         ]
     holder.status, holder.left_at = Holder.LEFT, timezone.now()
     holder.save(update_fields=["status", "left_at"])
@@ -212,13 +214,15 @@ def record_setaside(holder, amount, currency, reason, ref=None):
     from . import books, trust
 
     if holder.status != Holder.ACTIVE:
-        raise FundError(_("The seller is not an active holder."))
+        raise FundError(_("The person who sells is no euro keeper at the moment."))
     amount = (
         cur(fx.from_eur(fx.to_eur(amount, currency), holder.currency)) if currency != holder.currency else cur(amount)
     )
     with transaction.atomic():
         entry = books.post_fund(holder, "setaside", amount, reason, "internal", ref=ref)
-        trust.mark_reserve(amount, holder.currency, ("setaside", entry.pk), _("Loss reserve share of a set-aside"))
+        trust.mark_reserve(
+            amount, holder.currency, ("setaside", entry.pk), _("Kept for losses, from the part for everyone")
+        )
         trust.move_excess()
         return entry
 
@@ -232,9 +236,11 @@ def reverse_setaside(holder, amount, currency, reason, ref=None):
     )
     try:
         with transaction.atomic():
-            trust.release_reserve(amount, holder.currency, holder, _("Loss reserve share of a refunded set-aside"))
+            trust.release_reserve(
+                amount, holder.currency, holder, _("Not kept for losses any more: the customer got the money back")
+            )
             return books.post_fund(holder, "correction", -amount, reason, "internal", ref=ref)
     except books.BooksError:
         raise FundError(
-            _("The set-aside is no longer in this holding (it was already used or moved), so it cannot be taken back.")
+            _("The part for everyone is used already or lies with somebody else, so it cannot be taken back.")
         ) from None

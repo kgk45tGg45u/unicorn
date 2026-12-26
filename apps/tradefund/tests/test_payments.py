@@ -169,7 +169,7 @@ def test_a_mandate_cannot_overspend():
     payments.request_payment(
         payer=payer, amount=100, currency="EUR", reason_kind="group_purchase", mandate=mandate, payee_member=delegate
     )
-    with pytest.raises(payments.FundError, match="mandate"):
+    with pytest.raises(payments.FundError, match="This is more than allowed: 150 euros in all"):
         payments.request_payment(
             payer=payer, amount=60, currency="EUR", reason_kind="group_purchase", mandate=mandate, payee_member=delegate
         )

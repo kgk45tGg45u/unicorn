@@ -172,7 +172,7 @@ def test_without_free_euros_the_purchase_waits_and_tries_again():
     requester = make_member("r@x.org", "R")
     pr = purchases.create_purchase(requester, "Paper", D("25.00"), seller="Paper Co", seller_iban=IBAN)
     pr.refresh_from_db()
-    assert pr.status == "waiting_for_euros" and "cannot pay" in pr.status_note
+    assert pr.status == "waiting_for_euros" and "not enough shared euros" in pr.status_note
     payer = make_holder("p@x.org", "P", amount=100)
     assert purchases.run_waiting() == 1
     pr.refresh_from_db()
@@ -266,4 +266,4 @@ def test_pages(client):
     assert pr.est_price == D("12.50")
     assert client.get(f"/fund/purchase/{pr.pk}/").status_code == 200
     bad = client.post("/fund/purchase/new/", {"description": "x", "est_price": "abc"})
-    assert bad.status_code == 200 and b"Please check the price" in bad.content
+    assert bad.status_code == 200 and b"as a number" in bad.content

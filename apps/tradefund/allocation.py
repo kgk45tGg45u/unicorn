@@ -20,7 +20,7 @@ from apps.rules.services import get_param
 from . import books, fx
 from .models import FundEntry, Holder, PaymentRequest, PurchaseRequest
 
-PAUSED_NOTE = _("Paused: the trade fund is short of euros")
+PAUSED_NOTE = _("Out of the market for now: there are not enough shared euros for the materials")
 
 
 def _months_so_far(first_date, today, cap=12) -> int:
@@ -141,7 +141,9 @@ def _materials(left, now):
             o.paused_for_euros, o.status, o.status_note = False, "active", ""
             o.save(update_fields=["paused_for_euros", "status", "status_note"])
             _notify_unit(
-                o.unit, _("%(offer)s is open again: the trade fund has euros for its materials.") % {"offer": o}
+                o.unit,
+                _("%(offer)s is in the market again: there are enough shared euros for the materials now.")
+                % {"offer": o},
             )
             audit.record("system", "offer.unpaused_for_euros", o)
             unpaused += 1
@@ -192,7 +194,12 @@ def _materials(left, now):
                 shortfall -= need_of_unit[o.unit_id]
                 relieved.add(o.unit_id)
             _notify_unit(
-                o.unit, _("%(offer)s is paused: the trade fund is short of euros for materials.") % {"offer": o}
+                o.unit,
+                _(
+                    "%(offer)s is out of the market for now: there are not enough shared euros for the "
+                    "materials. It comes back by itself."
+                )
+                % {"offer": o},
             )
             audit.record("system", "offer.paused_for_euros", o)
             pause_count += 1
