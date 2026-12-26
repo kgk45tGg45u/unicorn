@@ -1,24 +1,16 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Units" %} · Unicorn{% endblock %}
+{% load i18n ui_tags testworld_tags %}
+{% block title %}{% translate "Workplaces" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "Units" %}</h1>
-<p>{% translate "A unit is a group, or one person, that makes products or does services for others." %}</p>
-{% if user.is_authenticated %}
-<h2 class="h5">{% translate "My units" %}</h2>
+<h1>{% translate "Workplaces" %}</h1>
+<p class="lead reading">{% translate "One person or a group that makes something or helps others." %}</p>
+{% if user.is_authenticated %}<h2>{% translate "Where I work" %}</h2>
 {% include "units/_my_units.html" with mine=mine %}
-<p><a class="btn btn-primary" href="{% url 'units:open' %}">{% translate "Open a unit" %}</a></p>
-{% endif %}
-{% if postings %}
-<h2 class="h5">{% translate "Looking for people" %}</h2>
-<ul class="list-group mb-3">{% for p in postings %}<li class="list-group-item">{% include "units/_posting.html" with p=p with_unit=True %}</li>{% endfor %}</ul>
-{% endif %}
-<h2 class="h5">{% translate "All units" %}</h2>
-<ul class="list-group">
-{% for u in units %}
-  <li class="list-group-item"><a href="{% url 'units:unit' u.slug %}">{{ u.name }}</a> <span class="text-muted">{{ u.get_kind_display }} · {{ u.get_status_display }}{% if u.town %} · {{ u.town }}{% endif %}</span></li>
-{% empty %}
-  <li class="list-group-item">{% translate "There are no units yet." %}</li>
-{% endfor %}
-</ul>
+{% if mine %}<p><a class="btn btn-outline-primary" href="{% url 'catalogue:offer_work' %}">{% translate "Offer my work" %}</a></p>{% endif %}
+<p><a href="{% url 'units:open' %}">{% translate "Open a workplace for several people" %}</a></p>{% endif %}
+{% if postings %}<h2>{% translate "They are looking for people" %}</h2>
+<ul class="rows mb-4">{% for p in postings %}<li class="need"><span>{% include "units/_posting.html" with p=p with_unit=True %}</span></li>{% endfor %}</ul>{% endif %}
+<h2>{% translate "All workplaces" %}</h2>
+{% if units %}<ul class="rows narrow">{% for u in units %}<li><a class="row-link" href="{% url 'units:unit' u.slug %}"><span><b>{{ u.name }}{% test_mark u.created_by_id %}</b><span class="line">{{ u.get_kind_display|capfirst }}{% if u.town %} · {{ u.town }}{% endif %}{% if u.status != "open" %} · {{ u.get_status_display }}{% endif %}</span></span>{% icon "next" %}</a></li>{% endfor %}</ul>
+{% else %}<p>{% translate "There is no workplace yet." %}</p>{% endif %}
 {% endblock %}

@@ -12,6 +12,7 @@ from apps.units.tests.conftest import make_member
 
 pytestmark = pytest.mark.django_db
 D = Decimal
+ALONE = "Nobody can find you in the market yet"
 
 
 def it_unit(member):
@@ -28,7 +29,7 @@ def test_an_offer_that_is_not_published_yet_is_finished_from_the_unit_page(clien
     client.force_login(me.user)
 
     page = client.get(reverse("units:unit", args=[unit.slug])).content.decode()
-    assert "not in the market yet" in page and f"{reverse('catalogue:offer_work')}?unit={unit.slug}" in page
+    assert ALONE in page and f"{reverse('catalogue:offer_work')}?unit={unit.slug}" in page
 
     item = services.item_for_offer(me, unit, "Computer help at home", "service")
     offer = services.create_offer(me, unit, item, duration_minutes=60, capacity=1, place="customer")
@@ -43,7 +44,7 @@ def test_an_offer_that_is_not_published_yet_is_finished_from_the_unit_page(clien
     assert offer.inputs.count() == 2
     page = client.get(reverse("units:unit", args=[unit.slug])).content.decode()
     change = reverse("catalogue:offer_change", args=[offer.pk])
-    assert "Not in the market yet: finish what it needs and publish it." in page and change in page
+    assert "Not in the market yet" in page and "Go on" in page and change in page
     assert recipe in client.get(change).content.decode()  # what it needs is one of the answers there
 
     client.post(reverse("catalogue:publish", args=[offer.pk]))
@@ -51,7 +52,7 @@ def test_an_offer_that_is_not_published_yet_is_finished_from_the_unit_page(clien
     assert offer.status == "active"
     assert offer in market.search_offers(me, "computer help")
     page = client.get(reverse("units:unit", args=[unit.slug])).content.decode()
-    assert "not in the market yet" not in page
+    assert ALONE not in page and "Not in the market yet" not in page
 
 
 def test_someone_outside_the_unit_cannot_add_offers():

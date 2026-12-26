@@ -28,8 +28,8 @@ def test_report_sums_match_the_entries():
     r = services.unit_report(unit, today().year, today().month)
     assert r["total"] == 240
     assert dict(r["by_worker"]) == {"Ada": 150, "Bo": 90}
-    assert dict(r["by_activity"]) == {"shift": 180, "project": 60}
-    assert dict(r["by_status"]) == {"paid": 210, "waiting for approval": 30}
+    assert dict(r["by_activity"]) == {"worked a shift": 180, "project of the plan": 60}
+    assert dict(r["by_status"]) == {"paid": 210, "waiting for a yes": 30}
 
 
 def test_my_totals_show_gross_tax_and_net():

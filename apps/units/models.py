@@ -18,26 +18,26 @@ def default_cover_radius():
 
 class Unit(models.Model):
     KINDS = [
-        ("production", _("production")),
-        ("service", _("service")),
-        ("social", _("social")),
-        ("courier", _("courier")),
-        ("coordination", _("coordination")),
+        ("production", _("makes things")),
+        ("service", _("helps people")),
+        ("social", _("helps for free")),
+        ("courier", _("brings things to people")),
+        ("coordination", _("deciding together")),
     ]
     MODES = [
-        ("continuous", _("continuous")),
-        ("on_order", _("on order")),
-        ("seasonal", _("seasonal")),
-        ("project", _("project")),
+        ("continuous", _("all the time")),
+        ("on_order", _("when somebody orders")),
+        ("seasonal", _("in some months of the year")),
+        ("project", _("once, until it is finished")),
     ]
     STATUSES = [
-        ("trial", _("trial")),
+        ("trial", _("new")),
         ("open", _("open")),
-        ("paused", _("paused")),
-        ("dormant", _("dormant")),
-        ("closing", _("closing")),
+        ("paused", _("stopped for now")),
+        ("dormant", _("quiet for a long time")),
+        ("closing", _("closes soon")),
         ("closed", _("closed")),
-        ("merged", _("merged")),
+        ("merged", _("joined with another one")),
     ]
 
     name = models.CharField(max_length=80)
@@ -146,7 +146,11 @@ class UnitMembership(models.Model):
 
 
 class JoinRequest(models.Model):
-    STATUSES = [("open", _("open")), ("accepted", _("accepted")), ("declined", _("declined"))]
+    STATUSES = [
+        ("open", _("waiting for an answer")),
+        ("accepted", _("said yes")),
+        ("declined", _("said no")),
+    ]
 
     unit = models.ForeignKey(Unit, on_delete=models.PROTECT, related_name="join_requests")
     member = models.ForeignKey("members.Member", on_delete=models.PROTECT, related_name="join_requests")
@@ -167,15 +171,19 @@ class JoinRequest(models.Model):
 
 class CouncilDecision(models.Model):
     KINDS = [
-        ("production", _("production")),
-        ("admission", _("admission")),
-        ("rules_change", _("change of council rules")),
-        ("outside_prices", _("outside prices")),
-        ("close_unit", _("close the unit")),
-        ("guideline", _("follow a guideline")),
-        ("other", _("other")),
+        ("production", _("how we make things")),
+        ("admission", _("who joins us")),
+        ("rules_change", _("our rules")),
+        ("outside_prices", _("selling to people outside Unicorn")),
+        ("close_unit", _("closing the workplace")),
+        ("guideline", _("a wish of our customers")),
+        ("other", _("something else")),
     ]
-    STATUSES = [("open", _("open")), ("approved", _("approved")), ("rejected", _("rejected"))]
+    STATUSES = [
+        ("open", _("waiting for answers")),
+        ("approved", _("the answer is yes")),
+        ("rejected", _("the answer is no")),
+    ]
 
     unit = models.ForeignKey(Unit, on_delete=models.PROTECT, related_name="decisions")
     title = models.CharField(max_length=120)
@@ -195,7 +203,11 @@ class CouncilDecision(models.Model):
 
 
 class CouncilVote(models.Model):
-    VOTES = [("yes", _("yes")), ("no", _("no")), ("abstain", _("abstain"))]
+    VOTES = [
+        ("yes", _("yes")),
+        ("no", _("no")),
+        ("abstain", _("I do not mind")),
+    ]
 
     decision = models.ForeignKey(CouncilDecision, on_delete=models.PROTECT, related_name="votes")
     member = models.ForeignKey("members.Member", on_delete=models.PROTECT, related_name="council_votes")
@@ -212,13 +224,20 @@ class CouncilVote(models.Model):
 class CouncilRules(models.Model):
     """A unit's own rules (the optional custom internal contract). The highest version is the current one."""
 
-    DECISION_RULES = [("consensus", _("consensus")), ("majority", _("majority")), ("two_thirds", _("two thirds"))]
-    HOURS_APPROVAL = [
-        ("any_other_member", _("any other member")),
-        ("two_members", _("two members")),
-        ("responsible_or_other", _("the responsible, or two others")),
+    DECISION_RULES = [
+        ("consensus", _("Everybody has to agree")),
+        ("majority", _("More people say yes than no")),
+        ("two_thirds", _("Two out of three have to say yes")),
     ]
-    ADMISSION = [("open", _("open")), ("council_approves", _("the council approves"))]
+    HOURS_APPROVAL = [
+        ("any_other_member", _("One other colleague")),
+        ("two_members", _("Two colleagues")),
+        ("responsible_or_other", _("The contact person, or two colleagues")),
+    ]
+    ADMISSION = [
+        ("open", _("Everybody who wants to")),
+        ("council_approves", _("The colleagues have to say yes")),
+    ]
 
     unit = models.ForeignKey(Unit, on_delete=models.PROTECT, related_name="rules")
     version = models.PositiveIntegerField()
@@ -247,10 +266,10 @@ class Responsibility(models.Model):
     """Who holds the council's responsibility. `ends_at` is empty while current."""
 
     HOW = [
-        ("founder", _("founder")),
-        ("rotation", _("rotation")),
-        ("vote", _("vote")),
-        ("handover", _("handover")),
+        ("founder", _("opened the workplace")),
+        ("rotation", _("it was their turn")),
+        ("vote", _("the others chose them")),
+        ("handover", _("somebody passed it on")),
     ]
 
     unit = models.ForeignKey(Unit, on_delete=models.PROTECT, related_name="responsibilities")
@@ -275,22 +294,22 @@ class HoursEntry(models.Model):
     )  # the helper, when this was done "on behalf of" the owner (P13.T10)
 
     ACTIVITIES = [
-        ("order", _("production order")),
-        ("booking", _("service performed")),
-        ("shift", _("shift")),
-        ("project", _("project")),
-        ("social", _("social work")),
-        ("coordination", _("coordination")),
-        ("learning", _("learning")),
-        ("own_initiative", _("own initiative")),
-        ("other", _("other")),
+        ("order", _("made what was ordered")),
+        ("booking", _("helped somebody")),
+        ("shift", _("worked a shift")),
+        ("project", _("project of the plan")),
+        ("social", _("helped for free")),
+        ("coordination", _("decided together")),
+        ("learning", _("learned something")),
+        ("own_initiative", _("made something without an order")),
+        ("other", _("something else")),
     ]
     STATUSES = [
-        ("draft", _("draft")),
-        ("submitted", _("waiting for approval")),
-        ("approved", _("approved")),
-        ("rejected", _("rejected")),
-        ("pending_sale", _("paid when the products sell")),
+        ("draft", _("not sent yet")),
+        ("submitted", _("waiting for a yes")),
+        ("approved", _("right, paid soon")),
+        ("rejected", _("not accepted")),
+        ("pending_sale", _("paid when it is sold")),
         ("paid", _("paid")),
     ]
 

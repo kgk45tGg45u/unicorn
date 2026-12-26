@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 import pytest
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.members import services as member_services
@@ -51,7 +52,7 @@ def rank(seat, ranking):
 def test_a_single_applicant_is_approved_by_four_yes_votes():
     members, author, ticket = approved_need()
     delegate_ticket = choose(ticket, [(members[1], "I know the landlord")])
-    assert "Yes means this person" in delegate_ticket.brief_md
+    assert "If you say yes, this person does it" in delegate_ticket.brief_md
     for s in open_seats(delegate_ticket):
         answer(s, "yes")
     delegate_ticket.refresh_from_db()
@@ -110,7 +111,7 @@ def test_nobody_applying_is_recorded_and_the_author_told():
     services.close_applications(now=timezone.now() + timedelta(days=8))
     ticket.refresh_from_db()
     assert ticket.action_payload["delegate_status"] == "no_applicants"
-    assert author.notifications.filter(text__contains="Nobody applied").exists()
+    assert author.notifications.filter(text__contains="Nobody has offered to do this").exists()
 
 
 def delegate_with_mandate(powers=None):
@@ -124,7 +125,7 @@ def delegate_with_mandate(powers=None):
 def test_a_mandates_spending_above_its_limit_is_refused():
     delegate, mandate = delegate_with_mandate()
     assert services.spend(mandate, 80)["amount"] == "80"
-    with pytest.raises(services.TaskError, match="more than the mandate allows"):
+    with pytest.raises(services.TaskError, match="100 euros at most"):
         services.spend(mandate, 100.5)
 
 
@@ -174,11 +175,30 @@ def test_a_mandate_can_be_taken_back_by_random_confirmers():
         answer(s, "yes")
     mandate.refresh_from_db()
     assert mandate.status == "revoked"
-    assert delegate.notifications.filter(text__contains="taken back").exists()
+    assert delegate.notifications.filter(text__contains="You are not the one who does this any more").exists()
 
 
 def test_leaving_is_blocked_while_a_mandate_is_active():
     delegate, mandate = delegate_with_mandate()
-    assert "active mandate" in " ".join(member_services.leave_blockers(delegate))
+    assert "chosen to do something for all of us" in " ".join(member_services.leave_blockers(delegate))
     services.expire_mandates(now=timezone.now() + timedelta(days=91))
-    assert "active mandate" not in " ".join(member_services.leave_blockers(delegate))
+    assert "chosen to do something for all of us" not in " ".join(member_services.leave_blockers(delegate))
+
+
+def test_the_chosen_person_says_how_it_went_on_the_page(client):
+    """The page asks how long it took in hours and quarter hours, and a wrong time is asked for again (P15.T35)."""
+    delegate, mandate = delegate_with_mandate()
+    url = reverse("tasks:mandate", args=[mandate.pk])
+    client.force_login(delegate.user)
+    page = client.get(url).content.decode()
+    assert "You were chosen to do this for all of us" in page and "up to 100 euros" in page
+    assert "How did it go?" in page and 'name="time_h"' in page
+    send = reverse("tasks:mandate_action", args=[mandate.pk, "report"])
+    r = client.post(send, {"report": "Signed.", "time_h": "two"}, follow=True)
+    assert "Please write the hours as a number" in r.content.decode()
+    client.post(send, {"report": "I signed the lease on Monday.", "time_h": "1", "time_m": "30"})
+    mandate.refresh_from_db()
+    assert mandate.hours_entry.minutes == 90
+    client.force_login(make_member("other@x.org", "Other").user)
+    page = client.get(url).content.decode()
+    assert f"{delegate.display_name} was chosen to do this" in page and "How did it go?" not in page

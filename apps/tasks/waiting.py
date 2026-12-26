@@ -36,7 +36,7 @@ def mandates(member):
         yield Waiting(
             _("You were chosen to do this: %(title)s") % {"title": m.ticket.title},
             reverse("tasks:mandate", args=[m.pk]),
-            _("When it is done, tell the members how it went."),
+            _("When it is done, tell the others how it went."),
             WORK,
             "pen",
             do=_("Look at it"),

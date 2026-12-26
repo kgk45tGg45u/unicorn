@@ -18,45 +18,64 @@ WHEN_THINGS_ARE_MADE = [
 
 
 class OpenUnitForm(forms.Form):
-    name = forms.CharField(max_length=80, label=_("Name of the unit"))
+    """A workplace for several people. Somebody who works alone gets one in "Offer my work" (P15.T33)."""
+
     kind = forms.ChoiceField(
         choices=[
-            ("service", _("Service: work for people who book or order it (repairs, IT help, cleaning, lessons)")),
-            ("production", _("Production: makes things (bread, furniture, clothes)")),
-            ("social", _("Social: free services for everyone, paid from the flat tax (care, teaching, culture)")),
-            ("courier", _("Courier: delivers orders")),
+            ("service", _("We help people\nFor example repairs, garden work, cleaning or lessons.")),
+            ("production", _("We make things\nFor example bread, furniture or clothes.")),
+            (
+                "social",
+                _("We help for free\nFor example care, teaching or music. Everyone in Unicorn pays for it together."),
+            ),
+            ("courier", _("We bring things to people\nWhat they have ordered from others.")),
         ],
         widget=forms.RadioSelect,
-        label=_("What kind of unit is it?"),
+        label=_("What do you do together?"),
         initial="service",
     )
     mode = forms.ChoiceField(
-        choices=[
-            ("on_order", _("When someone orders or books (most services, a carpenter, a tailor)")),
-            ("continuous", _("All the time, at a steady rate (a bakery, a kitchen)")),
-            ("seasonal", _("In seasons (a farm, preserves)")),
-            ("project", _("One project with an end (building a workshop)")),
-        ],
-        label=_("When does it work?"),
+        choices=WHEN_THINGS_ARE_MADE,
+        widget=forms.RadioSelect,
+        required=False,
+        label=_("When do you make things?"),
         initial="on_order",
     )
-    description = forms.CharField(
-        widget=forms.Textarea(attrs={"rows": 3}), label=_("What will you do?"), required=False
+    name = forms.CharField(
+        max_length=80,
+        label=_("What is your workplace called?"),
+        help_text=_("Others see this name in the market."),
+        error_messages={"required": _("Please give your workplace a name.")},
     )
-    town = forms.CharField(max_length=80, label=_("Town"), required=False)
-    postcode = forms.CharField(max_length=12, label=_("Postcode"), required=False)
-    country = forms.CharField(max_length=2, label=_("Country (two letters)"), required=False)
-    licence_kind_required = forms.ChoiceField(
-        choices=[("", _("No"))] + list(Licence.KINDS),
+    description = forms.CharField(
+        widget=forms.Textarea(attrs={"rows": 4}),
         required=False,
-        label=_("Does this trade need a licence?"),
-        help_text=_("Some trades need a licence by law. You must have it, and it must be verified."),
+        label=_("What do you do there?"),
+        help_text=_("A few sentences for people who do not know you yet."),
+    )
+    town = forms.CharField(max_length=80, label=_("The town"), required=False)
+    postcode = forms.CharField(
+        max_length=12,
+        required=False,
+        label=_("The postcode of your workplace"),
+        help_text=_("So that people nearby find you. Others see the town, never your street."),
+    )
+    country = forms.ChoiceField(label=_("In which country is it?"), required=False, initial="DE")
+    licence_kind_required = forms.ChoiceField(
+        choices=[("", _("No, or I do not know"))] + list(Licence.KINDS),
+        required=False,
+        label=_("Does the law ask for a licence for this work?"),
+        help_text=_(
+            "For some work the law asks for one, for example for electric work or for driving a taxi. Then yours has "
+            "to stand on the page “What I can do”, and somebody has to have looked at it."
+        ),
     )
     insurance_confirmed = forms.BooleanField(
         required=False,
-        label=_("The work of this unit is insured (optional)"),
+        label=_("Our work is insured"),
         help_text=_(
-            "Not required. Buyers see on each offer whether it is insured, for example by a liability insurance."
+            "If something breaks or somebody gets hurt, an insurance pays. You do not need one. People see your "
+            "answer next to what you offer."
         ),
     )
     # Only asked of somebody who already works in a unit (P15.T30)
@@ -64,20 +83,19 @@ class OpenUnitForm(forms.Form):
         choices=Unit.SECOND_REASONS,
         required=False,
         widget=forms.RadioSelect,
-        label=_("Why can this work not be done where you already work?"),
-        help_text=_("Nobody has to agree. Members can read your answer on the page of the new one."),
+        label=_("Why can this work not be done where you work already?"),
+        help_text=_("Nobody has to agree. Others can read your answer on the page of the new workplace."),
     )
-    reason_words = forms.CharField(
-        max_length=300,
-        required=False,
-        label=_("The reason in your own words"),
-        help_text=_("Only needed for 'Something else'. For example: this work needs its own licence."),
-    )
+    reason_words = forms.CharField(max_length=300, required=False, label=_("Please say it in your own words"))
 
     def __init__(self, *args, second=False, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["country"].choices = countries.country_choices()
         if not second:
             del self.fields["reason"], self.fields["reason_words"]
+
+    def clean_mode(self):
+        return self.cleaned_data["mode"] or "on_order"  # asked only where things are made
 
 
 class PeopleWantedForm(forms.Form):
@@ -87,6 +105,7 @@ class PeopleWantedForm(forms.Form):
         max_length=120,
         label=_("For which work do you need people?"),
         help_text=_("In a few words. For example: baking bread, or cleaning flats."),
+        error_messages={"required": _("Please say for which work you need people.")},
     )
     people = forms.IntegerField(
         min_value=1,
@@ -99,14 +118,14 @@ class PeopleWantedForm(forms.Form):
         min_value=1,
         max_value=60,
         required=False,
-        label=_("About how many hours a week for each? (optional)"),
-        help_text=_("For example 10. Leave it empty if it does not matter."),
+        label=_("About how long would each of them work?"),
+        help_text=_("Leave it empty if it does not matter."),
     )
     text = forms.CharField(
         max_length=500,
         required=False,
         widget=forms.Textarea(attrs={"rows": 3, "maxlength": 500}),
-        label=_("Anything people should know? (optional)"),
+        label=_("What should they know?"),
         help_text=_("For example: early mornings, no experience needed, we show you everything."),
     )
 

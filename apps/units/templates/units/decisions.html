@@ -1,22 +1,14 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Council decisions" %} · Unicorn{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Our decisions" %} · {{ unit.name }}{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'units:unit' unit.slug %}">{% icon "back" %}{{ unit.name }}</a>{% endblock %}
 {% block content %}
-<h1>{% blocktranslate with name=unit.name %}Decisions of {{ name }}{% endblocktranslate %}</h1>
-{% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}
-<ul class="list-group mb-3">
-{% for d in decisions %}<li class="list-group-item"><a href="{% url 'units:decision' d.pk %}">{{ d.title }}</a> <span class="text-muted">{{ d.get_status_display }}</span></li>
-{% empty %}<li class="list-group-item">{% translate "No decisions yet." %}</li>{% endfor %}
-</ul>
-{% if can_open %}
-<form method="post">{% csrf_token %}
-  <label class="form-label" for="title">{% translate "What should the council decide?" %}</label>
-  <input class="form-control mb-2" id="title" name="title" maxlength="120" required>
-  <label class="form-label" for="text">{% translate "Explain it in a few words" %}</label>
-  <textarea class="form-control mb-2" id="text" name="text" rows="3"></textarea>
-  <input type="hidden" name="kind" value="other">
-  <button class="btn btn-primary" type="submit">{% translate "Open the decision" %}</button>
-</form>
-{% endif %}
-<p class="mt-3"><a href="{% url 'units:unit' unit.slug %}">{% translate "Back to the unit" %}</a></p>
+<h1>{% blocktranslate with name=unit.name %}What {{ name }} decides{% endblocktranslate %}</h1>
+{% if now_open %}<ul class="rows narrow mb-4">{% for d in now_open %}<li><a class="row-link" href="{% url 'units:decision' d.pk %}">{% icon "decide" %}<span><b>{{ d.title }}</b><span class="line">{% blocktranslate with when=d.closes_at|day %}Answers until {{ when }}{% endblocktranslate %}</span></span>{% icon "next" %}</a></li>{% endfor %}</ul>
+{% else %}<p class="lead">{% translate "There is nothing to decide at the moment." %}</p>{% endif %}
+{% if can_open %}<details class="more"{% if not now_open and not past %} open{% endif %}><summary>{% translate "Ask the others something" %}</summary><form method="post">{% csrf_token %}<input type="hidden" name="kind" value="other">
+  <div class="ask"><label class="form-label" for="title">{% translate "What do you want to ask?" %}</label><div class="form-text" id="title-hint">{% translate "A question that they can answer with yes or no. For example: Shall we close for two weeks in August?" %}</div><input class="form-control" id="title" name="title" maxlength="120" required aria-describedby="title-hint"></div>
+  <div class="ask"><label class="form-label" for="text">{% translate "What should they know?" %} <span class="optional">{% translate "(you can leave this empty)" %}</span></label><textarea class="form-control" id="text" name="text" rows="3"></textarea></div>
+  <button class="btn btn-primary" type="submit">{% translate "Ask them" %}</button></form></details>{% endif %}
+{% if past %}<details class="more"><summary>{% translate "Show more: what is decided already" %}</summary><ul class="rows narrow">{% for d in past %}<li><a class="row-link" href="{% url 'units:decision' d.pk %}"><span><b>{{ d.title }}</b><span class="line">{{ d.closes_at|date:"j F Y" }} · {{ d.get_status_display }}</span></span>{% icon "next" %}</a></li>{% endfor %}</ul></details>{% endif %}
 {% endblock %}

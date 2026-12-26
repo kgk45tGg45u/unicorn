@@ -178,7 +178,7 @@ def test_a_second_unit_needs_a_reason_and_then_opens_at_once():
     ada = person("Ada")
     first = services.open_unit(ada, {"name": "Clean Team", "kind": "service"})
     assert first.second_reason == ""  # nobody asks for a first one
-    with pytest.raises(services.UnitError, match="You already work in Clean Team"):
+    with pytest.raises(services.UnitError, match="You work at Clean Team already"):
         services.open_unit(ada, {"name": "Bakery", "kind": "production"})
     with pytest.raises(services.UnitError, match="in a few words"):
         services.open_unit(ada, {"name": "Bakery", "kind": "production", "reason": "other", "reason_words": " "})
@@ -211,7 +211,7 @@ def test_the_pages_of_a_search(client):
     client.force_login(ada.user)
     assert "For which work do you need people?" in client.get(url).content.decode()
     page = client.post(url, {"what": "", "people": "1"}).content.decode()
-    assert "This field is required." in page and not PeopleWanted.objects.exists()
+    assert "Please say for which work you need people." in page and not PeopleWanted.objects.exists()
     client.post(url, {"what": "baking bread", "people": "1", "hours_per_week": "10", "text": "early mornings"})
     posting = PeopleWanted.objects.get()
     assert "baking bread" in client.get(url).content.decode()

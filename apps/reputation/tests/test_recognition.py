@@ -77,7 +77,7 @@ def test_thanks_appear_on_the_unit_page_can_be_flagged_and_can_be_hidden_by_the_
     assert [r for r in services.unit_recognitions(unit) if r.kind == "thanks"] == [shown]
     client.force_login(buyer.user)
     page = client.get(f"/units/{unit.slug}/").content.decode()
-    assert "Thanks for" in page and "The best bread" in page and 'value="thanks"' in page
+    assert "Thank you for this" in page and "The best bread" in page and 'value="thanks"' in page
     # flagged like any content: enough different members hide it from the unit page
     from apps.rules.services import get_param
 

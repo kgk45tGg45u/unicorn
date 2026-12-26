@@ -21,10 +21,10 @@ class Mandate(models.Model):
     """Power given to one delegate for one decision only (glossary: Mandate)."""
 
     STATUSES = [
-        ("active", _("active")),
+        ("active", _("not finished yet")),
         ("done", _("done")),
-        ("revoked", _("revoked")),
-        ("expired", _("expired")),
+        ("revoked", _("somebody else should do it")),
+        ("expired", _("the time is over")),
     ]
 
     ticket = models.ForeignKey("tickets.Ticket", on_delete=models.PROTECT, related_name="mandates")
@@ -51,10 +51,10 @@ class Task(models.Model):
     """A piece of work from a `task_list` ticket that anyone can take (docs/05 section 5 item 3)."""
 
     STATUSES = [
-        ("open", _("open")),
-        ("claimed", _("claimed")),
-        ("done", _("done")),
-        ("confirmed", _("confirmed")),
+        ("open", _("nobody does it yet")),
+        ("claimed", _("somebody does it")),
+        ("done", _("done, waiting for a yes")),
+        ("confirmed", _("done")),
     ]
 
     ticket = models.ForeignKey("tickets.Ticket", on_delete=models.PROTECT, related_name="tasks")

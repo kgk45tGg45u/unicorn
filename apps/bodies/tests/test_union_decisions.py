@@ -84,7 +84,7 @@ def test_the_union_changes_only_its_own_rules():
     rules = services.current_rules(union)
     assert rules.version == 2 and rules.decision_rule == "two_thirds" and rules.adopted_by_id == decision.pk
     assert UnionRules.objects.filter(union=union).count() == 2
-    with pytest.raises(services.BodyError, match="pay"):
+    with pytest.raises(services.BodyError, match="what an hour is worth"):
         services.open_decision(
             people[0],
             union,

@@ -105,10 +105,10 @@ def test_three_helpful_marks_suggest_the_member_for_a_new_wood_question():
     asker = make_member("new-asker@x.org", "NewAsker")
     ticket = question(unit, asker, "Which finish for a chair?")
     assert routing.suggest_answerers(ticket) == [answerer]
-    assert Notification.objects.filter(member=answerer, text__contains="You might know the answer").count() == 1
+    assert Notification.objects.filter(member=answerer, text__contains="Perhaps you know the answer").count() == 1
     assert SuggestionLog.objects.filter(ticket=ticket, member=answerer).exists()
     routing.route(ticket)  # routed again: nobody is told twice
-    assert Notification.objects.filter(member=answerer, text__contains="You might know the answer").count() == 1
+    assert Notification.objects.filter(member=answerer, text__contains="Perhaps you know the answer").count() == 1
 
 
 def test_the_trade_alone_fills_the_list_when_the_topic_has_too_few():

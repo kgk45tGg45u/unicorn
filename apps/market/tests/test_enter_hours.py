@@ -271,7 +271,7 @@ def test_the_page_lists_what_was_entered_and_what_happens_with_it(client):
     units.create_draft(ada, unit, market.today(), 65, activity="social")
     page = client.get(HOURS).content.decode()
     assert "Neighbours: 1 hour 5 minutes" in page and "Send" in page  # the clock's time is not sent yet
-    assert page.count("learning · Neighbours") == 23 and "Older ones" in page
+    assert page.count("learned something · Neighbours") == 23 and "Older ones" in page
     long = units.record_hours(ada, unit, market.today(), 24 * 60, activity="learning")
     HoursEntry.objects.filter(pk=long.pk).update(status="submitted", needs_extra_approval=True)
     assert "this needs an extra yes" in client.get(HOURS).content.decode()

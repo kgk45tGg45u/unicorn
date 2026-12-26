@@ -3,31 +3,24 @@
 {% block title %}{% translate "Open a workplace for several people" %} · Unicorn{% endblock %}
 {% block content %}
 <h1>{% translate "Open a workplace for several people" %}</h1>
-<p>{% translate "For a group that makes things or does work for others together. You can start at once. The first months are a trial time." %}</p>
-{% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}
-{% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
-{% if mine %}
-<div class="tip">{% icon "bulb" %}<div><p>{% translate "You already have a workplace. You can offer more there, without opening another one:" %}</p>
+<p class="lead reading">{% translate "For a group that makes things or helps others together. You can begin at once, and the others join you then." %}</p>
+{% if mine %}<div class="tip">{% icon "bulb" %}<div><p>{% translate "You have a workplace already. You can offer more there, without opening another one:" %}</p>
   <ul class="mb-0">{% for u in mine %}<li><a href="{% url 'catalogue:offer_work' %}?unit={{ u.slug }}">{% blocktranslate with name=u.name %}Offer this at {{ name }}{% endblocktranslate %}</a></li>{% endfor %}</ul></div></div>
-{% else %}
-<div class="tip">{% icon "bulb" %}<p>{% translate "Do you work alone? Then you do not need this page." %} <a href="{% url 'catalogue:offer_work' %}">{% translate "Offer my work" %}</a> {% translate "makes a workplace for you." %}</p></div>
-{% endif %}
-<form method="post" data-bootstrap-fields>{% csrf_token %}
-  {% for field in form.visible_fields %}
-    <div class="mb-3">
-      {% if field.field.widget.input_type == "radio" %}
-        <fieldset><legend class="form-label fs-6">{{ field.label }}</legend>
-        {% for choice in field %}<div class="form-check">{{ choice.tag }} <label class="form-check-label" for="{{ choice.id_for_label }}">{{ choice.choice_label }}</label></div>{% endfor %}
-        </fieldset>
-      {% elif field.field.widget.input_type == "checkbox" %}
-        <div class="form-check">{{ field }} <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label></div>
-      {% else %}
-        <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
-      {% endif %}
-      {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
-      {{ field.errors }}
-    </div>
-  {% endfor %}
-  <button class="btn btn-primary" type="submit">{% translate "Open the workplace" %}</button>
+{% else %}<div class="tip">{% icon "bulb" %}<p>{% translate "Do you work alone? Then you do not need this page." %} <a href="{% url 'catalogue:offer_work' %}">{% translate "Offer my work" %}</a> {% translate "makes a workplace for you." %}</p></div>{% endif %}
+{% for e in form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ e }}</div>{% endfor %}
+<form method="post" novalidate>{% csrf_token %}
+  {% ask form.kind %}
+  {% ask form.mode show_if="kind=production" needed=True %}
+  {% translate "Bread for our street" as name_example %}{% ask form.name css="middle" example=name_example %}
+  {% translate "We bake bread and rolls three times a week." as words_example %}{% ask form.description example=words_example %}
+  {% ask form.postcode css="short" %}
+  {% ask form.town css="middle" %}
+  {% ask form.country css="middle" needed=True %}
+  {% if form.reason %}{% ask form.reason needed=True %}
+  {% translate "This work needs its own licence." as why_example %}{% ask form.reason_words show_if="reason=other" example=why_example needed=True %}{% endif %}
+  {% ask form.licence_kind_required css="middle" needed=True %}
+  {% ask form.insurance_confirmed %}
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Open the workplace" %}</button></p>
+  <p class="text-muted reading">{% translate "For the first months others see that your workplace is new." %}</p>
 </form>
 {% endblock %}

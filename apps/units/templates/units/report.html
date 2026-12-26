@@ -1,19 +1,19 @@
 {% extends "base.html" %}
 {% load i18n ui_tags %}
-{% block title %}{% translate "Monthly report" %} · Unicorn{% endblock %}
+{% block title %}{% translate "The hours of one month" %} · {{ unit.name }}{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'units:unit' unit.slug %}">{% icon "back" %}{{ unit.name }}</a>{% endblock %}
 {% block content %}
-<h1>{% blocktranslate with name=unit.name y=year m=month %}Hours of {{ name }}, {{ y }}-{{ m }}{% endblocktranslate %}</h1>
-{% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}
-<form method="get" class="row g-2 mb-3">
-  <div class="col-6 col-md-2"><label class="form-label" for="year">{% translate "Year" %}</label><input class="form-control" id="year" name="year" type="number" value="{{ year }}"></div>
-  <div class="col-6 col-md-2"><label class="form-label" for="month">{% translate "Month" %}</label><input class="form-control" id="month" name="month" type="number" min="1" max="12" value="{{ month }}"></div>
-  <div class="col-12 col-md-3 align-self-end"><button class="btn btn-primary" type="submit">{% translate "Show" %}</button> <a class="btn btn-outline-secondary" href="?year={{ year }}&month={{ month }}&format=csv">CSV</a></div>
-</form>
-<p>{% blocktranslate with t=r.total|hm %}Together: {{ t }}{% endblocktranslate %}</p>
-<div class="row">
-  <div class="col-md-4"><h2 class="h5">{% translate "By worker" %}</h2><ul>{% for n, m in r.by_worker %}<li>{{ n }}: {{ m|hm }}</li>{% endfor %}</ul></div>
-  <div class="col-md-4"><h2 class="h5">{% translate "By kind of work" %}</h2><ul>{% for n, m in r.by_activity %}<li>{{ n }}: {{ m|hm }}</li>{% endfor %}</ul></div>
-  <div class="col-md-4"><h2 class="h5">{% translate "By status" %}</h2><ul>{% for n, m in r.by_status %}<li>{{ n }}: {{ m|hm }}</li>{% endfor %}</ul></div>
-</div>
-<p><a href="{% url 'units:unit' unit.slug %}">{% translate "Back to the unit" %}</a></p>
+<h1>{% blocktranslate with m=first|month %}Hours in {{ m }}{% endblocktranslate %}</h1>
+<ul class="links"><li><a href="?year={{ before.year }}&amp;month={{ before.month }}">{% icon "back" %}{{ before|month }}</a></li>{% if after %}<li><a href="?year={{ after.year }}&amp;month={{ after.month }}">{{ after|month }}{% icon "next" %}</a></li>{% endif %}</ul>
+{% if r.total %}<p class="lead">{% blocktranslate with t=r.total|hm %}{{ t }} in all{% endblocktranslate %}</p>
+<h2>{% translate "Each person" %}</h2><dl class="facts">{% for n, m in r.by_worker %}<dt>{{ n }}</dt><dd>{{ m|hm }}</dd>{% endfor %}</dl>
+<h2>{% translate "For which work" %}</h2><dl class="facts">{% for n, m in r.by_activity %}<dt>{{ n|capfirst }}</dt><dd>{{ m|hm }}</dd>{% endfor %}</dl>
+<h2>{% translate "What is paid" %}</h2><dl class="facts">{% for n, m in r.by_status %}<dt>{{ n|capfirst }}</dt><dd>{{ m|hm }}</dd>{% endfor %}</dl>
+<p><a class="btn btn-outline-primary" href="?year={{ year }}&amp;month={{ month }}&amp;format=csv">{% translate "Take this as a file" %}</a></p>
+<p class="text-muted">{% translate "The file opens in a program such as LibreOffice or Excel." %}</p>
+{% else %}<p class="lead">{% translate "Nobody wrote down hours in this month." %}</p>{% endif %}
+<details class="more"><summary>{% translate "Choose another month" %}</summary><form method="get">
+  <div class="ask"><label class="form-label" for="month">{% translate "Month" %}</label><select class="form-select middle" id="month" name="month">{% for n, name in months %}<option value="{{ n }}"{% if n == month %} selected{% endif %}>{{ name }}</option>{% endfor %}</select></div>
+  <div class="ask"><label class="form-label" for="year">{% translate "Year" %}</label><input class="form-control short" id="year" name="year" inputmode="numeric" value="{{ year }}"></div>
+  <button class="btn btn-primary" type="submit">{% translate "Show it" %}</button></form></details>
 {% endblock %}

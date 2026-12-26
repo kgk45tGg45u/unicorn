@@ -91,7 +91,7 @@ def test_hf15_red_check_does_not_refuse(monkeypatch):
     red = plan_check.CheckResult([plan_check.CheckPoint("red", "Too many bakeries")])
     monkeypatch.setattr(plan_check, "check", lambda request: red)
     unit = services.open_unit(make_member(), data())
-    assert unit.status == "paused" and "random confirmers" in unit.status_note
+    assert unit.status == "paused" and "Members chosen at random" in unit.status_note
 
 
 def test_trials_end_and_dormant_units_reopen():

@@ -1,33 +1,23 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Mandate" %} · {{ m.ticket.number }}{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{{ m.ticket.title }} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'tickets:detail' m.ticket.number %}">{% icon "back" %}{% translate "The topic" %}</a>{% endblock %}
 {% block content %}
-<p class="text-muted mb-1">{{ m.ticket.number }} · <a href="{% url 'tickets:detail' m.ticket.number %}">{% translate "See the ticket" %}</a></p>
-<h1>{% translate "Mandate" %}: {{ m.ticket.title }}</h1>
-<p>{% blocktranslate with name=m.delegate.display_name status=m.get_status_display until=m.ends_at|date:"Y-m-d" %}Delegate: {{ name }} · {{ status }} · until {{ until }}{% endblocktranslate %}</p>
-<h2 class="h5">{% translate "What it covers" %}</h2>
-<div>{{ m.scope_md|linebreaks }}</div>
-<h2 class="h5">{% translate "Powers" %}</h2>
-<ul>
-  <li>{% translate "May spend up to" %}: {{ m.powers.spend_limit_eur|default:0 }} €, {% translate "only through payment requests that name this mandate" %}</li>
-  <li>{% translate "May sign" %}: {% if m.powers.may_sign %}{% translate "yes" %}{% else %}{% translate "no" %}{% endif %}</li>
-  <li>{% translate "May represent Unicorn" %}: {% if m.powers.may_represent %}{% translate "yes" %}{% else %}{% translate "no" %}{% endif %}</li>
-  {% if m.powers.other %}<li>{{ m.powers.other }}</li>{% endif %}
-</ul>
-{% if m.report_md %}<h2 class="h5">{% translate "Report" %}</h2><div>{{ m.report_md|linebreaks }}</div>{% endif %}
-{% if is_delegate and m.status == "active" and not m.hours_entry %}
-<h2 class="h5">{% translate "Write my report" %}</h2>
+<h1>{{ m.ticket.title }}</h1>
+<p class="lead reading">{% if is_delegate %}{% blocktranslate with until=m.ends_at|day %}You were chosen to do this for all of us, until {{ until }}.{% endblocktranslate %}{% else %}{% blocktranslate with name=m.delegate.display_name until=m.ends_at|day %}{{ name }} was chosen to do this for all of us, until {{ until }}.{% endblocktranslate %}{% endif %}{% if m.status != "active" %} {{ m.get_status_display|capfirst }}.{% endif %}</p>
+<h2>{% translate "What is to be done" %}</h2><div class="reading">{{ m.scope_md|linebreaks }}</div>
+<h2>{% if is_delegate %}{% translate "What you may do for it" %}{% else %}{% translate "What they may do for it" %}{% endif %}</h2>
+<dl class="facts"><dt>{% translate "Spend euros" %}</dt><dd>{% if m.powers.spend_limit_eur %}{% blocktranslate with e=m.powers.spend_limit_eur %}up to {{ e }} euros{% endblocktranslate %}{% else %}{% translate "no" %}{% endif %}</dd>
+<dt>{% translate "Sign for Unicorn" %}</dt><dd>{% if m.powers.may_sign %}{% translate "yes" %}{% else %}{% translate "no" %}{% endif %}</dd>
+<dt>{% translate "Speak for Unicorn" %}</dt><dd>{% if m.powers.may_represent %}{% translate "yes" %}{% else %}{% translate "no" %}{% endif %}</dd>
+{% if m.powers.other %}<dt>{% translate "And also" %}</dt><dd>{{ m.powers.other }}</dd>{% endif %}</dl>
+{% if m.report_md %}<h2>{% translate "How it went" %}</h2><div class="reading">{{ m.report_md|linebreaks }}</div>{% endif %}
+{% if is_delegate and m.status == "active" and not m.hours_entry %}<h2>{% translate "Is it done?" %}</h2>
 <form method="post" action="{% url 'tasks:mandate_action' m.pk 'report' %}">{% csrf_token %}
-  <textarea class="form-control mb-2" name="report" rows="4" aria-label="{% translate 'Report' %}"></textarea>
-  <input class="form-control mb-2" name="minutes" type="number" min="1" placeholder="{% translate 'Minutes I worked' %}">
-  <button class="btn btn-primary">{% translate "Send the report" %}</button>
-</form>
-{% endif %}
-{% if m.status == "active" %}
-<form method="post" action="{% url 'tasks:mandate_action' m.pk 'revoke' %}" class="mt-4">{% csrf_token %}
-  <label class="form-label" for="reason">{% translate "Ask to take this mandate back" %}</label>
-  <input class="form-control mb-2" id="reason" name="reason" placeholder="{% translate 'Why?' %}">
-  <button class="btn btn-outline-danger btn-sm">{% translate "Ask random members" %}</button>
-</form>
-{% endif %}
+  <div class="ask"><label class="form-label" for="report">{% translate "How did it go?" %}</label><div class="form-text" id="report-hint">{% translate "What you did, and what came out of it. All members can read it." %}</div><textarea class="form-control" id="report" name="report" rows="5" aria-describedby="report-hint"></textarea></div>
+  <fieldset class="ask"><legend class="form-label">{% translate "How long did you work for it?" %}</legend>{% how_long "worked" "" %}</fieldset>
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Send it" %}</button></p></form>{% endif %}
+{% if m.status == "active" %}<details class="more"><summary>{% translate "Somebody else should do this" %}</summary><form method="post" action="{% url 'tasks:mandate_action' m.pk 'revoke' %}">{% csrf_token %}
+  <div class="ask"><label class="form-label" for="reason">{% translate "Why?" %}</label><div class="form-text" id="reason-hint">{% translate "Members chosen at random read it and decide." %}</div><input class="form-control" id="reason" name="reason" aria-describedby="reason-hint"></div>
+  <button class="btn btn-outline-danger" type="submit">{% translate "Ask them" %}</button></form></details>{% endif %}
 {% endblock %}

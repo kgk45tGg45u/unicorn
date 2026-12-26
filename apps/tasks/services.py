@@ -50,7 +50,7 @@ def open_applications(ticket):
             if member_services.is_verified(skill.member):
                 notify(
                     skill.member,
-                    _("%(number)s needs someone to carry it out. Your portfolio fits: %(title)s")
+                    _("Somebody is needed for this, and it fits what you can do: %(title)s (%(number)s)")
                     % {"number": ticket.number, "title": ticket.title},
                     f"/tasks/ticket/{ticket.number}/",
                 )
@@ -67,11 +67,11 @@ def applications_open(ticket, now=None) -> bool:
 def apply(ticket, member, statement):
     ticket.refresh_from_db()
     if not member_services.is_verified(member):  # HF-13
-        raise TaskError(_("Only verified members can apply."))
+        raise TaskError(_("Only members can offer to do this. You can do it as soon as you are one."))
     if not applications_open(ticket):
-        raise TaskError(_("This ticket is not asking for volunteers now."))
+        raise TaskError(_("Nobody is needed for this at the moment."))
     if not (statement or "").strip():
-        raise TaskError(_("Please say why you would be a good delegate."))
+        raise TaskError(_("Please write why you would like to do it."))
     with transaction.atomic():
         row, _created = MandateApplication.objects.update_or_create(
             ticket=ticket, member=member, defaults={"statement": statement.strip()}
@@ -107,24 +107,29 @@ def start_delegate_choice(ticket):
         if ticket.author_id:
             notify(
                 ticket.author,
-                _("Nobody applied to carry out %(number)s.") % {"number": ticket.number},
+                _("Nobody has offered to do this yet: %(number)s") % {"number": ticket.number},
                 f"/tickets/{ticket.number}/",
             )
         return None
     n = len(applicants)
-    lines = [_("Who should carry out %(number)s: %(title)s?") % {"number": ticket.number, "title": ticket.title}]
+    lines = [
+        _("Who should do this for all of us: %(title)s (%(number)s)?")
+        % {"number": ticket.number, "title": ticket.title}
+    ]
     for a in applicants:
         lines.append(f"- {a.member.display_name} ({a.member.number}): {a.statement}")
     lines.append(
-        _("Rank the people you would trust, best first, or say none of them.")
+        _("Put the people in order, the best one first. Leave out whom you do not trust with it.")
         if n > 1
-        else _("Yes means this person carries it out.")
+        else _("If you say yes, this person does it.")
     )
-    check = briefs._check(_("How many people applied?"), str(n), [str(n + 1), str(n + 2)], _("the list of people"))
+    check = briefs._check(
+        _("How many people would like to do it?"), str(n), [str(n + 1), str(n + 2)], _("the list of people")
+    )
     delegate = ticket_services.create_ticket(
         "delegate_choice",
         None,
-        _("Choose who carries out %(number)s") % {"number": ticket.number},
+        _("Who should do this: %(number)s?") % {"number": ticket.number},
         brief="\n".join(lines),
         check=check,
         action_payload={
@@ -157,7 +162,7 @@ def _give_mandate(delegate_ticket):
         seed = f"{delegate_ticket.number}:{fp.hash if fp else draw.NO_FINGERPRINT}"
         winner, rounds = irv.irv(rankings, applicants, seed)
         if winner is None:
-            raise TaskError(_("The seats did not rank anybody."))
+            raise TaskError(_("Nobody was chosen."))
     from apps.members.models import Member
 
     member = Member.objects.get(pk=int(winner))
@@ -178,7 +183,7 @@ def _give_mandate(delegate_ticket):
     parent.save(update_fields=["action_payload"])
     notify(
         member,
-        _("You were chosen to carry out %(number)s.") % {"number": parent.number},
+        _("You were chosen to do this for all of us: %(number)s") % {"number": parent.number},
         f"/tasks/mandates/{mandate.pk}/",
         email=True,
     )
@@ -192,10 +197,10 @@ def spend(mandate, amount_eur, note=""):
 
     now = timezone.now()
     if mandate.status != "active" or now >= mandate.ends_at:
-        raise TaskError(_("This mandate is not active."))
+        raise TaskError(_("This is over already."))
     limit = Decimal(str(mandate.powers.get("spend_limit_eur", 0)))
     if Decimal(str(amount_eur)) > limit:
-        raise TaskError(_("This is more than the mandate allows (%(limit)s euros).") % {"limit": limit})
+        raise TaskError(_("You may spend %(limit)s euros at most for this.") % {"limit": limit})
     audit.record(mandate.delegate.number, "mandate.spend_requested", mandate, amount=str(amount_eur))
     if PAYMENT_REQUEST_HOOK is not None:
         return PAYMENT_REQUEST_HOOK(mandate, amount_eur, note)
@@ -206,40 +211,40 @@ def report(mandate, member, text, minutes):
     """The delegate's report and hours. A 1-seat confirmation checks them; on 'yes' the hours are paid."""
     now = timezone.now()
     if member.pk != mandate.delegate_id:
-        raise TaskError(_("Only the delegate can report."))
+        raise TaskError(_("Only the person who was chosen can write about it."))
     if mandate.status != "active" or now >= mandate.ends_at:
-        raise TaskError(_("This mandate is over, so no new hours can be reported."))
+        raise TaskError(_("The time for this is over, so you cannot enter hours for it any more."))
     if not (text or "").strip() or not isinstance(minutes, int) or minutes < 1:
-        raise TaskError(_("Please write the report and the minutes you worked."))
+        raise TaskError(_("Please write how it went, and how long you worked."))
     if mandate.report_at is not None and mandate.hours_entry_id:
-        raise TaskError(_("The report was already sent and is being checked."))
+        raise TaskError(_("You have sent this already. A member chosen at random looks at it."))
     units = _units()
     with transaction.atomic():
         entry = units.create_draft(
             member, units.coordination_unit(), timezone.localdate(), minutes, activity="coordination",
-            note=_("Mandate %(number)s") % {"number": mandate.ticket.number}, ref_type="mandate", ref_id=mandate.pk,
+            note=_("Done for all of us: %(number)s") % {"number": mandate.ticket.number},
+            ref_type="mandate", ref_id=mandate.pk,
         )  # fmt: skip
         mandate.report_md, mandate.report_at, mandate.hours_entry = text.strip(), now, entry
         mandate.save(update_fields=["report_md", "report_at", "hours_entry"])
         check = briefs._check(
-            _("How many minutes does the delegate report?"),
+            _("How many minutes did they work?"),
             str(minutes),
             [str(minutes + 30), str(minutes + 60)],
             _("the hours"),
         )
         brief = "\n".join(
             [
-                _("The delegate reports on %(number)s: %(title)s.")
+                _("The person who was chosen says how it went: %(title)s (%(number)s).")
                 % {"number": mandate.ticket.number, "title": mandate.ticket.title},
                 text.strip(),
-                _("The delegate worked %(minutes)s minutes. Do the report and the hours look right?")
-                % {"minutes": minutes},
+                _("They worked %(minutes)s minutes. Does all of this look right?") % {"minutes": minutes},
             ]
         )
         return ticket_services.create_ticket(
             "mandate_report",
             member,
-            _("Report on %(number)s") % {"number": mandate.ticket.number},
+            _("How it went: %(number)s") % {"number": mandate.ticket.number},
             brief=brief,
             check=check,
             action_payload={"mandate_id": mandate.pk, "units": [], "members": [member.number]},
@@ -262,7 +267,8 @@ def _report_rejected(ticket):
     mandate.save(update_fields=["report_at", "hours_entry"])
     notify(
         mandate.delegate,
-        _("Your report on %(number)s was not accepted. You can write it again.") % {"number": mandate.ticket.number},
+        _("Something is not right with what you wrote about %(number)s. You can write it again.")
+        % {"number": mandate.ticket.number},
         f"/tasks/mandates/{mandate.pk}/",
     )
     return {}
@@ -271,17 +277,20 @@ def _report_rejected(ticket):
 def open_revocation(member, mandate, reason):
     """Any member can ask random confirmers to take a mandate back."""
     if not member_services.is_verified(member):
-        raise TaskError(_("Only verified members can do this."))
+        raise TaskError(_("Only members can do this. You can do it as soon as you are one."))
     if mandate.status != "active":
-        raise TaskError(_("This mandate is not active."))
+        raise TaskError(_("This is over already."))
     check = briefs._check(
-        _("Whose mandate is it?"), mandate.delegate.number, ["M-0000-0000", "M-1111-1111"], _("the first sentence")
+        _("Who was chosen to do it?"), mandate.delegate.number, ["M-0000-0000", "M-1111-1111"], _("the first sentence")
     )
     return ticket_services.create_ticket(
         "revoke_mandate",
         member,
-        _("Take back the mandate for %(number)s") % {"number": mandate.ticket.number},
-        brief=_("Member %(number)s was given a mandate for %(ticket)s. Reason to take it back: %(reason)s")
+        _("Shall somebody else do this: %(number)s?") % {"number": mandate.ticket.number},
+        brief=_(
+            "Member %(number)s was chosen to do %(ticket)s. Somebody thinks that they should not do it any more. "
+            "They say: %(reason)s"
+        )
         % {"number": mandate.delegate.number, "ticket": mandate.ticket.number, "reason": reason},
         check=check,
         action_payload={"mandate_id": mandate.pk, "units": [], "members": [mandate.delegate.number]},
@@ -294,7 +303,7 @@ def _revoke(ticket):
     mandate.save(update_fields=["status"])
     notify(
         mandate.delegate,
-        _("Your mandate for %(number)s was taken back.") % {"number": mandate.ticket.number},
+        _("You are not the one who does this any more: %(number)s") % {"number": mandate.ticket.number},
         f"/tasks/mandates/{mandate.pk}/",
     )
     audit.record("system", "mandate.revoked", mandate, ticket=ticket.number)
@@ -309,7 +318,7 @@ def expire_mandates(now=None) -> int:
         m.save(update_fields=["status"])
         notify(
             m.delegate,
-            _("Your mandate for %(number)s has ended.") % {"number": m.ticket.number},
+            _("The time for this is over: %(number)s") % {"number": m.ticket.number},
             f"/tasks/mandates/{m.pk}/",
         )
         audit.record("system", "mandate.expired", m)
@@ -319,7 +328,12 @@ def expire_mandates(now=None) -> int:
 
 def _leave_check(member):
     if Mandate.objects.filter(delegate=member, status="active").exists():
-        return [_("You have an active mandate: finish or hand it back first.")]
+        return [
+            _(
+                "You were chosen to do something for all of us. Please finish it first, or say that somebody else "
+                "should do it."
+            )
+        ]
     return []
 
 
@@ -329,7 +343,7 @@ def _leave_check(member):
 def _validate_tasks(payload):
     rows = payload.get("tasks")
     if not rows or not isinstance(rows, list):
-        return [_("A task list needs at least one task.")]
+        return [_("Please write at least one task.")]
     bad = [
         r
         for r in rows
@@ -338,7 +352,7 @@ def _validate_tasks(payload):
         or not isinstance(r.get("minutes"), int)
         or r["minutes"] < 1
     ]
-    return [_("Every task needs a title and a standard time in minutes.")] if bad else []
+    return [_("Please write for each task what is to be done, and how long it takes.")] if bad else []
 
 
 def _create_tasks(ticket):
@@ -355,11 +369,11 @@ def _create_tasks(ticket):
 
 def claim(task, member):
     if not member_services.is_verified(member):  # HF-13
-        raise TaskError(_("Only verified members can claim a task."))
+        raise TaskError(_("Only members can take a task. You can do it as soon as you are one."))
     with transaction.atomic():
         task = Task.objects.select_for_update().get(pk=task.pk)
         if task.status != "open":
-            raise TaskError(_("This task is already taken."))
+            raise TaskError(_("Somebody else has taken this task already."))
         task.status, task.claimed_by, task.claimed_at = "claimed", member, timezone.now()
         task.save(update_fields=["status", "claimed_by", "claimed_at"])
         audit.record(member.number, "task.claimed", task)
@@ -370,9 +384,9 @@ def mark_done(task, member, evidence_text="", evidence_file=None):
     with transaction.atomic():
         task = Task.objects.select_for_update().get(pk=task.pk)
         if task.status != "claimed" or task.claimed_by_id != member.pk:
-            raise TaskError(_("Only the member who claimed a task can finish it."))
+            raise TaskError(_("Only the person who took this task can say that it is done."))
         if not (evidence_text or "").strip() and evidence_file is None:
-            raise TaskError(_("Please add a few words or a file to show that it is done."))
+            raise TaskError(_("Please write in a few words what you did."))
         task.status, task.done_at, task.evidence_text, task.evidence_file = (
             "done",
             timezone.now(),
@@ -390,9 +404,14 @@ def confirm(task, member):
     """The ticket's author confirms a done task. Never one's own task."""
     task.refresh_from_db()
     if task.claimed_by_id == member.pk:
-        raise TaskError(_("You cannot confirm your own task."))
+        raise TaskError(_("You cannot say yes to your own task."))
     if task.ticket.author_id != member.pk:
-        raise TaskError(_("Only the ticket's author can confirm this directly. Or ask one random member."))
+        raise TaskError(
+            _(
+                "Only the person who asked for it can say that it is done. Or ask a member chosen at random to look "
+                "at it."
+            )
+        )
     return _confirm(task, member)
 
 
@@ -400,7 +419,7 @@ def _confirm(task, by):
     with transaction.atomic():
         task = Task.objects.select_for_update().get(pk=task.pk)
         if task.status != "done":
-            raise TaskError(_("This task is not waiting for confirmation."))
+            raise TaskError(_("Nobody has to look at this task now."))
         entry = _units().record_coordination(
             task.claimed_by,
             task.standard_minutes,
@@ -422,15 +441,15 @@ def request_random_check(task):
     with transaction.atomic():
         task = Task.objects.select_for_update().get(pk=task.pk)
         if task.status != "done" or task.check_ticket_id:
-            raise TaskError(_("This task cannot be sent for a check now."))
+            raise TaskError(_("Somebody looks at this already."))
         check = briefs._check(
-            _("What is the task?"), task.title, [_("Another task"), _("No task")], _("the first sentence")
+            _("What is to be done?"), task.title, [_("Something else"), _("Nothing")], _("the first sentence")
         )
         t = ticket_services.create_ticket(
             "task_check",
             None,
-            _("Check the task: %(title)s") % {"title": task.title},
-            brief=_("A member says this task is done: %(title)s. Their evidence: %(evidence)s. Is it done?")
+            _("Is this done: %(title)s?") % {"title": task.title},
+            brief=_("A member says that this is done: %(title)s. They write: %(evidence)s. Is it done?")
             % {"title": task.title, "evidence": task.evidence_text or _("a file")},
             check=check,
             action_payload={"task_id": task.pk, "members": [task.claimed_by.number], "units": []},
@@ -477,7 +496,7 @@ def invite_against_brief(referendum):
     chosen = random.Random(int(seed, 16)).choice(members)
     task = Task.objects.create(
         ticket=ticket,
-        title=_("Write the case against: %(question)s") % {"question": referendum.question[:100]},
+        title=_("Write what speaks against this: %(question)s") % {"question": referendum.question[:100]},
         description=ticket.brief_md,
         standard_minutes=AGAINST_MINUTES,
         status="claimed",
@@ -488,7 +507,10 @@ def invite_against_brief(referendum):
     )
     notify(
         chosen,
-        _("You were drawn to write the case against a proposal for the vote on %(number)s.")
+        _(
+            "You were chosen at random: all members vote soon, and somebody should write what speaks against the "
+            "proposal %(number)s. You get your hour for it."
+        )
         % {"number": ticket.number},
         f"/tasks/ticket/{ticket.number}/",
         email=True,
@@ -506,7 +528,7 @@ def _finish_against(task):
     entry = _units().record_coordination(
         task.claimed_by,
         task.standard_minutes,
-        _("Case against %(number)s") % {"number": task.ticket.number},
+        _("Wrote what speaks against %(number)s") % {"number": task.ticket.number},
         ref_type="task",
         ref_id=task.pk,
     )
@@ -524,7 +546,7 @@ def register():
     actions.register(
         "revoke_mandate",
         _revoke,
-        lambda p: [] if p.get("mandate_id") else [_("This ticket does not say what it is about.")],
+        lambda p: [] if p.get("mandate_id") else [_("Something is missing here: nobody can see what this is about.")],
     )
     actions.register("report_rejected", _report_rejected)
     actions.register("create_tasks", _create_tasks, _validate_tasks, finishes=False)

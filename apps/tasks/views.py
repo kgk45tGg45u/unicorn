@@ -1,10 +1,12 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
+from apps.core.fields import read_duration
 from apps.tickets.models import Ticket
 
 from . import services
@@ -44,7 +46,7 @@ def apply(request, number):
     ticket = get_object_or_404(Ticket, number=number)
     try:
         services.apply(ticket, request.member, request.POST.get("statement", ""))
-        messages.success(request, _("Thank you. Your application was recorded."))
+        messages.success(request, _("Thank you. After some days members chosen at random say who does it."))
     except services.TaskError as e:
         messages.error(request, str(e))
     return redirect("tasks:ticket", number=number)
@@ -66,7 +68,7 @@ def task_action(request, pk, action):
             services.request_random_check(task)
         else:
             raise services.TaskError(_("This is not possible."))
-        messages.success(request, _("Done."))
+        messages.success(request, _("Thank you."))
     except services.TaskError as e:
         messages.error(request, str(e))
     return redirect("tasks:ticket", number=task.ticket.number)
@@ -82,16 +84,22 @@ def mandate_page(request, pk):
     )
 
 
+def _minutes(p) -> int:
+    """How long they worked: the fields for hours and quarter hours, or whole minutes."""
+    try:
+        return int(p["minutes"]) if p.get("minutes") else (read_duration(p, least=0) or 0)
+    except ValidationError as e:
+        raise services.TaskError(" ".join(e.messages)) from None
+
+
 @login_required
 @require_POST
 def mandate_action(request, pk, action):
     m = get_object_or_404(Mandate, pk=pk)
     try:
         if action == "report":
-            t = services.report(
-                m, request.member, request.POST.get("report", ""), int(request.POST.get("minutes") or 0)
-            )
-            messages.success(request, _("Your report was sent to be checked."))
+            t = services.report(m, request.member, request.POST.get("report", ""), _minutes(request.POST))
+            messages.success(request, _("Thank you. A member chosen at random looks at it, then you get your UNIQ."))
             return redirect("tickets:detail", number=t.number)
         if action == "revoke":
             t = services.open_revocation(request.member, m, request.POST.get("reason", ""))

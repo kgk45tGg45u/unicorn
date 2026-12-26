@@ -88,7 +88,7 @@ def test_phase_13_acceptance(client):
         "question", asker, "Which finish for a beech table?", scope="unit", scope_unit=shop_b
     )
     assert routing.suggest_answerers(new_question) == [wise]
-    assert Notification.objects.filter(member=wise, text__contains="You might know the answer").exists()
+    assert Notification.objects.filter(member=wise, text__contains="Perhaps you know the answer").exists()
 
     # 5. A helper with consent places an order for a member without a device. The order shows "on behalf of",
     #    and the helper cannot vote for them.

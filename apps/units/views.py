@@ -6,6 +6,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from apps.core.decorators import sensitive_action
+from apps.core.words import on_day, plain
 from apps.members.assist import assist_allowed
 
 from . import finding, services
@@ -49,6 +50,9 @@ def unit_page(request, slug):
             "can_edit": bool(member) and services.can_edit_unit(member, unit),
             "offers": offers,
             "in_market": any(o.status == "active" for o in offers),
+            "can_check": is_worker and services.is_council_member(member, unit) and not services.works_alone(unit),
+            "can_report": is_worker and can_decide,
+            "has_decisions": is_worker and unit.decisions.exists(),
             "requests": unit.join_requests.filter(status="open").select_related("member", "posting")
             if can_decide
             else [],
@@ -66,7 +70,7 @@ def request_join(request, slug):
     posting = unit.people_wanted.filter(pk=posting).first() if posting.isdigit() else None
     try:
         services.request_to_join(unit, request.member, request.POST.get("message", "")[:500], posting=posting)
-        messages.success(request, _("Your request was sent. You get a message when they answer."))
+        messages.success(request, _("They have your message. You hear from us when they answer."))
     except services.UnitError as e:
         messages.error(request, str(e))
     return redirect("units:unit", slug=slug)
@@ -102,7 +106,7 @@ def stop_looking(request, pk):
     posting = get_object_or_404(PeopleWanted.objects.select_related("unit"), pk=pk)
     try:
         finding.stop(request.member, posting)
-        messages.success(request, _("The search has ended."))
+        messages.success(request, _("You do not look for people any more."))
     except services.UnitError as e:
         messages.error(request, str(e))
         return redirect("units:unit", slug=posting.unit.slug)
@@ -126,7 +130,7 @@ def leave(request, slug):
     unit = get_object_or_404(Unit, slug=slug)
     try:
         services.leave_unit(request.member, unit)
-        messages.success(request, _("You left the unit."))
+        messages.success(request, _("You do not work there any more."))
     except services.UnitError as e:
         messages.error(request, str(e))
     return redirect("units:unit", slug=slug)
@@ -139,6 +143,7 @@ def rules_page(request, slug):
     rules = council_rules.current(unit)
     ctx = {"unit": unit, "rules": rules}
     if rules:
+        ctx["quorum"] = plain(rules.quorum * 100)
         ctx["signed"], ctx["unsigned"] = council_rules.signers(unit)
         member = request.member if request.user.is_authenticated else None
         ctx["can_sign"] = bool(member) and member in ctx["unsigned"]
@@ -153,7 +158,7 @@ def sign_rules(request, slug):
     unit = get_object_or_404(Unit, slug=slug)
     try:
         council_rules.sign_current(request.member, unit)
-        messages.success(request, _("You signed the rules."))
+        messages.success(request, _("Thank you. You have signed the rules."))
     except council_rules.RulesError as e:
         messages.error(request, str(e))
     return redirect("units:rules", slug=slug)
@@ -165,22 +170,28 @@ def decision_list(request, slug):
     can_open = services.can_decide_joins(request.member, unit)
     if request.method == "POST":
         if not can_open:
-            messages.error(request, _("Only the unit's council can open a decision."))
+            messages.error(request, _("Only the people who decide for this workplace can ask the others."))
         else:
             decision = services.open_decision(
                 request.member,
                 unit,
-                request.POST.get("title", "")[:120] or _("Untitled"),
+                request.POST.get("title", "")[:120] or _("A question"),
                 request.POST.get("text", ""),
                 request.POST.get("kind", "other")
                 if request.POST.get("kind") in ("production", "admission", "outside_prices", "other")
                 else "other",
             )
             return redirect("units:decision", pk=decision.pk)
+    decisions = list(unit.decisions.order_by("-opens_at"))
     return render(
         request,
         "units/decisions.html",
-        {"unit": unit, "decisions": unit.decisions.order_by("-opens_at"), "can_open": can_open},
+        {
+            "unit": unit,
+            "now_open": [d for d in decisions if d.status == "open"],
+            "past": [d for d in decisions if d.status != "open"],
+            "can_open": can_open,
+        },
     )
 
 
@@ -202,7 +213,7 @@ def decision_vote(request, pk):
     decision = get_object_or_404(CouncilDecision, pk=pk)
     try:
         services.vote(decision, request.member, request.POST.get("vote", ""))
-        messages.success(request, _("Your vote was recorded."))
+        messages.success(request, _("Thank you. Your answer counts."))
     except services.UnitError as e:
         messages.error(request, str(e))
     return redirect("units:decision", pk=pk)
@@ -214,7 +225,7 @@ def decline_turn(request, slug):
     unit = get_object_or_404(Unit, slug=slug)
     try:
         services.decline_turn(request.member, unit)
-        messages.success(request, _("You declined. The next worker has the responsibility."))
+        messages.success(request, _("It is the turn of the next one of you now."))
     except services.UnitError as e:
         messages.error(request, str(e))
     return redirect("units:unit", slug=slug)
@@ -381,7 +392,7 @@ def submit_draft(request, pk):
     entry = get_object_or_404(HoursEntry, pk=pk, member=request.member)
     try:
         if entry.status != "draft":
-            raise services.UnitError(_("These hours were already sent."))
+            raise services.UnitError(_("You have sent these hours already."))
         entry = services.submit_hand_draft(entry, served=_served_member(request))
         messages.success(request, _what_happens(entry))
     except services.UnitError as e:
@@ -415,7 +426,7 @@ def confirm_served(request, pk):
 def unit_hours(request, slug):
     unit = get_object_or_404(Unit, slug=slug)
     if not services.is_council_member(request.member, unit) and not services.is_worker(request.member, unit):
-        messages.error(request, _("Only workers of the unit can see its hours."))
+        messages.error(request, _("Only the people who work there can see its hours."))
         return redirect("units:unit", slug=slug)
     return render(
         request,
@@ -428,7 +439,7 @@ def unit_hours(request, slug):
 def approve_page(request, slug):
     unit = get_object_or_404(Unit, slug=slug)
     if not services.is_council_member(request.member, unit):
-        messages.error(request, _("Only council members can approve hours."))
+        messages.error(request, _("Only the people who decide for this workplace can look at the hours."))
         return redirect("units:unit", slug=slug)
     if request.method == "POST":
         from .models import HoursEntry
@@ -445,23 +456,27 @@ def approve_page(request, slug):
                     services.approve_hours(entry, request.member, reason)
                 done += 1
             except services.UnitError as e:
-                messages.error(request, f"{entry.member.display_name}, {entry.date}: {e}")
+                messages.error(request, f"{entry.member.display_name}, {on_day(entry.date)}: {e}")
         if done:
-            messages.success(request, _("Done."))
+            said = _("Thank you. They read what is wrong, and can write their hours down again.")
+            messages.success(request, said if request.POST.get("answer") == "reject" else _("Thank you."))
         return redirect("units:approve", slug=slug)
-    return render(request, "units/approve.html", {"unit": unit, "entries": services.waiting_for(request.member, unit)})
+    entries = list(services.waiting_for(request.member, unit))
+    usual = [e for e in entries if not e.needs_extra_approval]  # the others need a reason each
+    return render(request, "units/approve.html", {"unit": unit, "entries": entries, "usual": usual})
 
 
 @login_required
 def unit_report(request, slug):
     import csv
-    from datetime import date
+    from datetime import date, timedelta
 
     from django.http import HttpResponse
+    from django.utils.dates import MONTHS
 
     unit = get_object_or_404(Unit, slug=slug)
     if not services.is_council_member(request.member, unit) and not services.can_decide_joins(request.member, unit):
-        messages.error(request, _("Only council members can see the report."))
+        messages.error(request, _("Only the people who decide for this workplace can see this."))
         return redirect("units:unit", slug=slug)
     today = date.today()
     try:
@@ -479,7 +494,22 @@ def unit_report(request, slug):
             for name, minutes in report[kind]:
                 writer.writerow([kind[3:], name, minutes])
         return response
-    return render(request, "units/report.html", {"unit": unit, "year": year, "month": month, "r": report})
+    first = date(year, month, 1)
+    before, after = first - timedelta(days=1), (first + timedelta(days=32)).replace(day=1)
+    return render(
+        request,
+        "units/report.html",
+        {
+            "unit": unit,
+            "year": year,
+            "month": month,
+            "r": report,
+            "first": first,
+            "before": before,
+            "after": after if after <= today else None,
+            "months": list(MONTHS.items()),
+        },
+    )
 
 
 @login_required

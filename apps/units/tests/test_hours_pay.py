@@ -2,6 +2,7 @@ from decimal import Decimal
 
 import pytest
 
+from apps.core.words import hm
 from apps.ledger import services as ledger
 from apps.ledger.models import Entry
 from apps.units import services
@@ -40,7 +41,7 @@ def test_a_second_member_approves_and_the_hours_are_paid_with_tax():
     assert gross_of(a) == D("2.5000")
     rate = e.period.tax_rate
     assert ledger.balance(ledger.member_account(a)) == D("2.5") - (D("2.5") * rate).quantize(D("0.0001"))
-    assert "2:30" in e.transaction.reason
+    assert hm(150) in e.transaction.reason
 
 
 def test_hf20_own_hours_cannot_be_self_approved():

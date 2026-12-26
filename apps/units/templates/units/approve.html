@@ -1,23 +1,20 @@
 {% extends "base.html" %}
 {% load i18n ui_tags %}
-{% block title %}{% translate "Approve hours" %} · Unicorn{% endblock %}
+{% block title %}{% translate "Are these hours right?" %} · {{ unit.name }}{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'units:unit' unit.slug %}">{% icon "back" %}{{ unit.name }}</a>{% endblock %}
 {% block content %}
-<h1>{% blocktranslate with name=unit.name %}Hours waiting for approval at {{ name }}{% endblocktranslate %}</h1>
-<p>{% translate "You cannot approve your own hours. Hours over the weekly limit need two approvals, each with a reason." %}</p>
-{% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}
-{% if entries %}
-<form method="post">{% csrf_token %}
-  <div class="table-responsive"><table class="table">
-    <thead><tr><th></th><th>{% translate "Day" %}</th><th>{% translate "Worker" %}</th><th>{% translate "Time" %}</th><th>{% translate "Note" %}</th></tr></thead>
-    <tbody>{% for e in entries %}<tr>
-      <td><input class="form-check-input" type="checkbox" name="entry" value="{{ e.pk }}" aria-label="{% translate 'Select' %}"></td>
-      <td>{{ e.date|day|capfirst }}</td><td>{{ e.member.display_name }}</td><td>{{ e.minutes|hm }}{% if e.needs_extra_approval %} · <strong>{% translate "over the weekly limit" %}</strong>{% endif %}</td><td>{{ e.note }}</td></tr>{% endfor %}</tbody>
-  </table></div>
-  <label class="form-label" for="reason">{% translate "Reason (needed for hours over the limit, and to reject)" %}</label>
-  <input class="form-control mb-2" id="reason" name="reason" maxlength="300">
-  <button class="btn btn-primary" name="answer" value="approve">{% translate "Approve the ticked hours" %}</button>
-  <button class="btn btn-outline-secondary" name="answer" value="reject">{% translate "Reject the ticked hours" %}</button>
-</form>
-{% else %}<p>{% translate "Nothing is waiting for you." %}</p>{% endif %}
-<p class="mt-3"><a href="{% url 'units:unit' unit.slug %}">{% translate "Back to the unit" %}</a></p>
+<h1>{% if entries %}{% translate "Are these hours right?" %}{% else %}{% translate "There are no hours to look at" %}{% endif %}</h1>
+{% if entries %}<p class="lead reading">{% translate "Your colleagues wrote them down. If you say yes, they get their UNIQ." %}</p>
+{% if usual|length > 1 %}<form method="post" class="mb-4">{% csrf_token %}{% for e in usual %}<input type="hidden" name="entry" value="{{ e.pk }}">{% endfor %}<button class="btn btn-primary btn-lg" name="answer" value="approve">{% blocktranslate count n=usual|length %}Yes, it is right{% plural %}Yes, all {{ n }} are right{% endblocktranslate %}</button></form>{% endif %}
+{% for e in entries %}<section class="card hours-card"><div class="card-body"><h2 class="h4">{{ e.member.display_name }}: {{ e.minutes|hm }}</h2>
+  <p class="text-muted">{{ e.date|day|capfirst }} · {% firstof e.note e.get_activity_display %}</p>
+  {% if e.needs_extra_approval %}<form method="post">{% csrf_token %}<input type="hidden" name="entry" value="{{ e.pk }}"><p>{% translate "This is more than one person should work in a week. Two of you have to say yes, and write why." %}</p>
+    <div class="ask"><label class="form-label" for="yes-{{ e.pk }}">{% translate "Why is it right?" %}</label><div class="form-text">{% translate "For example: there was a street party on Saturday." %}</div><input class="form-control" id="yes-{{ e.pk }}" name="reason" maxlength="300"></div>
+    <button class="btn btn-primary" name="answer" value="approve">{% translate "Yes, this is right" %}<span class="visually-hidden">: {{ e.member.display_name }}</span></button></form>
+  {% else %}<form method="post">{% csrf_token %}<input type="hidden" name="entry" value="{{ e.pk }}"><button class="btn btn-primary" name="answer" value="approve">{% translate "Yes, this is right" %}<span class="visually-hidden">: {{ e.member.display_name }}</span></button></form>{% endif %}
+  <details class="more mb-0"><summary>{% translate "No, this is not right" %}</summary><form method="post">{% csrf_token %}<input type="hidden" name="entry" value="{{ e.pk }}">
+    <div class="ask"><label class="form-label" for="no-{{ e.pk }}">{% translate "What is wrong?" %}</label><div class="form-text">{% blocktranslate with who=e.member.display_name %}{{ who }} gets your words and can write the hours down again. For example: we stopped at five.{% endblocktranslate %}</div><input class="form-control" id="no-{{ e.pk }}" name="reason" maxlength="300" required></div>
+    <button class="btn btn-outline-danger" name="answer" value="reject">{% translate "Send" %}</button></form></details>
+</div></section>{% endfor %}
+{% else %}<p class="reading">{% translate "When your colleagues write down hours, you see them here. Nobody looks at their own hours." %}</p>{% endif %}
 {% endblock %}

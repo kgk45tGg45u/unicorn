@@ -67,7 +67,7 @@ def test_workers_sign_the_current_version(client):
     assert signed == [a] and unsigned == [b]
     client.force_login(b.user)
     page = client.get(reverse("units:rules", args=[unit.slug]))
-    assert page.status_code == 200 and "Still to sign" in page.content.decode()
+    assert page.status_code == 200 and "Still missing" in page.content.decode()
     outsider = make_member("c@x.org", "Cy")
     with pytest.raises(council_rules.RulesError):
         council_rules.sign_current(outsider, unit)

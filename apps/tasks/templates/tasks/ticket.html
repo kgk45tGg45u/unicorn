@@ -1,36 +1,24 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{{ ticket.number }} · {% translate "Getting it done" %}{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{{ ticket.title }} · Unicorn{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'tickets:detail' ticket.number %}">{% icon "back" %}{% translate "The topic" %}</a>{% endblock %}
 {% block content %}
-<p class="text-muted mb-1">{{ ticket.number }} · <a href="{% url 'tickets:detail' ticket.number %}">{% translate "See the ticket" %}</a></p>
 <h1>{{ ticket.title }}</h1>
-{% if open_for_applications %}
-<h2 class="h5">{% translate "Volunteer to carry this out" %}</h2>
-<p>{% blocktranslate with n=applications %}{{ n }} members have applied so far.{% endblocktranslate %}</p>
+{% if open_for_applications %}<p class="lead reading">{% translate "All of us want this. Now somebody is needed who does it. Would you like to?" %}</p>
 <form method="post" action="{% url 'tasks:apply' ticket.number %}">{% csrf_token %}
-  <textarea class="form-control mb-2" name="statement" rows="3" aria-label="{% translate 'Why you' %}">{{ applied.statement }}</textarea>
-  <button class="btn btn-primary">{% if applied %}{% translate "Change my application" %}{% else %}{% translate "Apply" %}{% endif %}</button>
-</form>
-{% endif %}
-{% for m in mandates %}<p><a href="{% url 'tasks:mandate' m.pk %}">{% blocktranslate with name=m.delegate.display_name status=m.get_status_display %}Delegate: {{ name }} ({{ status }}){% endblocktranslate %}</a></p>{% endfor %}
-{% if tasks %}
-<h2 class="h5">{% translate "Tasks" %}</h2>
-<ul class="list-group">
-  {% for t in tasks %}
-  <li class="list-group-item">
-    <strong>{{ t.title }}</strong> · {{ t.standard_minutes }} {% translate "minutes" %} · {{ t.get_status_display }}
-    {% if t.description %}<div class="small">{{ t.description }}</div>{% endif %}
-    {% if t.status == "open" %}<form method="post" action="{% url 'tasks:task_action' t.pk 'claim' %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-primary">{% translate "I take this" %}</button></form>{% endif %}
-    {% if t.status == "claimed" and t.claimed_by == request.member %}
-    <form method="post" action="{% url 'tasks:task_action' t.pk 'done' %}">{% csrf_token %}
-      <textarea class="form-control mb-1" name="evidence" rows="2" aria-label="{% translate 'How you know it is done' %}"></textarea>
-      <button class="btn btn-sm btn-success">{% translate "It is done" %}</button></form>{% endif %}
-    {% if t.status == "done" %}
-      {% if is_author and t.claimed_by != request.member %}<form method="post" action="{% url 'tasks:task_action' t.pk 'confirm' %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-primary">{% translate "Confirm" %}</button></form>{% endif %}
-      {% if not t.check_ticket %}<form method="post" action="{% url 'tasks:task_action' t.pk 'check' %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary">{% translate "Ask one random member to check" %}</button></form>{% endif %}
-    {% endif %}
-  </li>
-  {% endfor %}
-</ul>
-{% endif %}
+  <div class="ask"><label class="form-label" for="why">{% translate "Why would you like to do it?" %}</label><div class="form-text" id="why-hint">{% translate "In a few words. For example: I have organised a street party before, and I have time in May." %}</div><textarea class="form-control" id="why" name="statement" rows="3" aria-describedby="why-hint">{{ applied.statement }}</textarea></div>
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% if applied %}{% translate "Change my words" %}{% else %}{% translate "I would like to do it" %}{% endif %}</button></p></form>
+<p class="text-muted">{% blocktranslate count n=applications %}{{ n }} person has offered to do it so far.{% plural %}{{ n }} people have offered to do it so far.{% endblocktranslate %}</p>{% endif %}
+{% for m in mandates %}<p><a href="{% url 'tasks:mandate' m.pk %}">{% blocktranslate with name=m.delegate.display_name status=m.get_status_display %}{{ name }} was chosen to do it ({{ status }}){% endblocktranslate %}</a></p>{% endfor %}
+{% for t in tasks %}<section class="card hours-card{% if t.claimed_by == request.member and t.status == 'claimed' %} is-running{% endif %}"><div class="card-body"><h2 class="h4">{{ t.title }}</h2>
+  <p class="text-muted">{{ t.standard_minutes|hm }} · {% if t.status == "claimed" and t.claimed_by == request.member %}{% translate "you do it" %}{% elif t.status == "claimed" %}{% blocktranslate with name=t.claimed_by.display_name %}{{ name }} does it{% endblocktranslate %}{% else %}{{ t.get_status_display }}{% endif %}</p>
+  {% if t.description %}<p class="ws-pre-line">{{ t.description }}</p>{% endif %}
+  {% if t.status == "open" %}<form method="post" action="{% url 'tasks:task_action' t.pk 'claim' %}">{% csrf_token %}<button class="btn btn-primary" type="submit">{% translate "I do this" %}<span class="visually-hidden">: {{ t.title }}</span></button></form>{% endif %}
+  {% if t.status == "claimed" and t.claimed_by == request.member %}<form method="post" action="{% url 'tasks:task_action' t.pk 'done' %}">{% csrf_token %}
+    <div class="ask"><label class="form-label" for="did-{{ t.pk }}">{% if t.kind == "against" %}{% translate "What speaks against it?" %}{% else %}{% translate "What did you do?" %}{% endif %}</label><div class="form-text">{% if t.kind == "against" %}{% translate "In short and fair words. All members read it before they vote." %}{% else %}{% translate "In a few words, so that somebody can see that it is done." %}{% endif %}</div><textarea class="form-control" id="did-{{ t.pk }}" name="evidence" rows="{% if t.kind == 'against' %}6{% else %}3{% endif %}"></textarea></div>
+    <button class="btn btn-primary" type="submit">{% if t.kind == "against" %}{% translate "Send it" %}{% else %}{% translate "It is done" %}{% endif %}</button></form>{% endif %}
+  {% if t.evidence_text and t.kind != "against" %}<p class="mb-0">“{{ t.evidence_text }}”</p>{% endif %}
+  {% if t.status == "done" %}<div class="other-answers">{% if is_author and t.claimed_by != request.member %}<form method="post" action="{% url 'tasks:task_action' t.pk 'confirm' %}">{% csrf_token %}<button class="btn btn-primary" type="submit">{% translate "Yes, it is done" %}</button></form>{% endif %}
+    {% if not t.check_ticket %}<form method="post" action="{% url 'tasks:task_action' t.pk 'check' %}">{% csrf_token %}<button class="btn btn-outline-secondary" type="submit">{% translate "Ask a member chosen at random to look at it" %}</button></form>{% else %}<p class="text-muted mb-0">{% translate "A member chosen at random looks at it." %}</p>{% endif %}</div>{% endif %}
+</div></section>{% endfor %}
 {% endblock %}

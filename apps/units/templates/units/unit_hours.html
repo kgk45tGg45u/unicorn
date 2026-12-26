@@ -1,13 +1,10 @@
 {% extends "base.html" %}
 {% load i18n ui_tags %}
-{% block title %}{% translate "Hours of the unit" %} · Unicorn{% endblock %}
+{% block title %}{% translate "All hours" %} · {{ unit.name }}{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'units:unit' unit.slug %}">{% icon "back" %}{{ unit.name }}</a>{% endblock %}
 {% block content %}
-<h1>{% blocktranslate with name=unit.name %}Hours of {{ name }}{% endblocktranslate %}</h1>
-{% for message in messages %}<div class="alert alert-info">{{ message }}</div>{% endfor %}
-<div class="table-responsive"><table class="table">
-  <thead><tr><th>{% translate "Day" %}</th><th>{% translate "Worker" %}</th><th>{% translate "Time" %}</th><th>{% translate "Status" %}</th></tr></thead>
-  <tbody>{% for e in entries %}<tr><td>{{ e.date|day|capfirst }}</td><td>{{ e.member.display_name }}</td><td>{{ e.minutes|hm }}</td><td>{% include "units/_entry_status.html" %}</td></tr>
-  {% empty %}<tr><td colspan="4">{% translate "No hours yet." %}</td></tr>{% endfor %}</tbody>
-</table></div>
-<p><a href="{% url 'units:unit' unit.slug %}">{% translate "Back to the unit" %}</a></p>
+<h1>{% translate "All hours" %}</h1>
+<p class="text-muted">{{ unit.name }}</p>
+{% if entries %}<ul class="rows">{% for e in entries %}<li class="need"><span><b>{{ e.member.display_name }}: {{ e.minutes|hm }}</b><span class="line">{{ e.date|day|capfirst }} · {% firstof e.note e.get_activity_display %}</span></span><span class="text-muted">{% include "units/_entry_status.html" with others=True %}</span></li>{% endfor %}</ul>
+{% else %}<p class="lead">{% translate "Nobody has worked here yet." %}</p>{% endif %}
 {% endblock %}

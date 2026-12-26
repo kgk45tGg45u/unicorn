@@ -1,20 +1,13 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Tasks" %} · Unicorn{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Tasks for all of us" %} · Unicorn{% endblock %}
 {% block content %}
-<h1>{% translate "Tasks anyone can take" %}</h1>
-<ul class="list-group mb-4">
-  {% for t in open_tasks %}<li class="list-group-item"><a href="{% url 'tasks:ticket' t.ticket.number %}">{{ t.title }}</a> <span class="text-muted small">{{ t.standard_minutes }} {% translate "minutes" %} · {{ t.ticket.number }}</span></li>
-  {% empty %}<li class="list-group-item text-muted">{% translate "No open tasks now." %}</li>{% endfor %}
-</ul>
-<h2 class="h5">{% translate "My tasks" %}</h2>
-<ul class="list-group mb-4">
-  {% for t in mine %}<li class="list-group-item"><a href="{% url 'tasks:ticket' t.ticket.number %}">{{ t.title }}</a> · {{ t.get_status_display }}</li>
-  {% empty %}<li class="list-group-item text-muted">{% translate "You have no tasks." %}</li>{% endfor %}
-</ul>
-<h2 class="h5">{% translate "My mandates" %}</h2>
-<ul class="list-group">
-  {% for m in mandates %}<li class="list-group-item"><a href="{% url 'tasks:mandate' m.pk %}">{{ m.ticket.number }} {{ m.ticket.title }}</a> · {{ m.get_status_display }}</li>
-  {% empty %}<li class="list-group-item text-muted">{% translate "You have no mandates." %}</li>{% endfor %}
-</ul>
+<h1>{% translate "Tasks for all of us" %}</h1>
+<p class="lead reading">{% translate "Small jobs that Unicorn needs. You choose what you like to do, and you get your hours for it." %}</p>
+{% if mine or mandates %}<h2>{% translate "What I have taken" %}</h2>
+<ul class="rows narrow mb-4">{% for t in mine %}<li><a class="row-link" href="{% url 'tasks:ticket' t.ticket.number %}">{% icon "work" %}<span><b>{{ t.title }}</b><span class="line">{{ t.standard_minutes|hm }} · {% if t.status == "claimed" %}{% translate "not finished yet" %}{% else %}{{ t.get_status_display }}{% endif %}</span></span>{% icon "next" %}</a></li>{% endfor %}
+{% for m in mandates %}<li><a class="row-link" href="{% url 'tasks:mandate' m.pk %}">{% icon "me" %}<span><b>{{ m.ticket.title }}</b><span class="line">{% translate "You were chosen for this" %} · {{ m.get_status_display }}</span></span>{% icon "next" %}</a></li>{% endfor %}</ul>{% endif %}
+<h2>{% translate "What anybody can do now" %}</h2>
+{% if open_tasks %}<ul class="rows narrow">{% for t in open_tasks %}<li><a class="row-link" href="{% url 'tasks:ticket' t.ticket.number %}"><span><b>{{ t.title }}</b><span class="line">{{ t.standard_minutes|hm }}</span></span>{% icon "next" %}</a></li>{% endfor %}</ul>
+{% else %}<p>{% translate "There is nothing to do at the moment." %}</p>{% endif %}
 {% endblock %}

@@ -8,6 +8,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from apps.core import audit
+from apps.core.words import plain
 from apps.members import services as member_services
 from apps.members.models import ContractTemplate, Signature
 from apps.rules.services import get_param
@@ -34,19 +35,25 @@ def validate_clauses(text) -> list[str]:
     """Refuse clauses that try to break the hard frame. A simple word check; people decide the rest through flags."""
     problems = []
     if _pay_words(text or ""):
-        problems.append(_("Clauses cannot change pay: every hour pays the same (HF-2)"))
+        problems.append(
+            _("Your own rules cannot change what an hour is worth. In Unicorn every hour of work gives the same.")
+        )
     return problems
+
+
+def _title(unit, version) -> str:
+    return _("Our rules at %(unit)s, version %(version)s") % {"unit": unit.name, "version": version}
 
 
 def _body(rules) -> str:
     return (
-        f"# {_('Council rules of')} {rules.unit.name}, {_('version')} {rules.version}\n\n"
-        f"- {_('Decision rule')}: {rules.decision_rule}\n"
-        f"- {_('Quorum')}: {rules.quorum}\n"
-        f"- {_('Days a vote stays open')}: {rules.vote_days}\n"
-        f"- {_('Rotation of the responsible (months)')}: {rules.rotation_months}\n"
-        f"- {_('Hours approval')}: {rules.hours_approval}\n"
-        f"- {_('Admission of new workers')}: {rules.admission}\n\n"
+        f"# {_title(rules.unit, rules.version)}\n\n"
+        f"- {_('How we decide')}: {rules.get_decision_rule_display()}\n"
+        f"- {_('How many of us have to take part')}: {plain(rules.quorum * 100)}%\n"
+        f"- {_('How many days we have to answer')}: {rules.vote_days}\n"
+        f"- {_('How many months somebody is the contact person')}: {rules.rotation_months}\n"
+        f"- {_('Who looks at our hours')}: {rules.get_hours_approval_display()}\n"
+        f"- {_('How somebody new joins')}: {rules.get_admission_display()}\n\n"
         f"{rules.clauses_md}\n"
     )
 
@@ -59,7 +66,7 @@ def _create(unit, version, values, adopted_by=None):
     rules.template = ContractTemplate.objects.create(
         kind="council_rules",
         version=(last.version + 1) if last else 1,
-        title=f"Council rules of {unit.name}, version {version}",
+        title=_title(unit, version)[:120],
         body_md=_body(rules),
         valid_from=rules.adopted_at,
     )
@@ -92,7 +99,7 @@ FIELDS = ("decision_rule", "quorum", "vote_days", "rotation_months", "hours_appr
 def new_version(unit, values, decision):
     """The next version. Only an approved council decision can create it."""
     if decision is None or decision.status != "approved" or decision.unit_id != unit.pk:
-        raise RulesError(_("New rules need an approved council decision."))
+        raise RulesError(_("All of you decide together about new rules. Please ask your colleagues first."))
     problems = validate_clauses(values.get("clauses_md", ""))
     if problems:
         raise RulesError(problems[0])
@@ -109,7 +116,7 @@ def sign_current(member, unit, method="click"):
 
     rules = current(unit)
     if rules is None or not is_worker(member, unit):
-        raise RulesError(_("Only workers of the unit can sign its rules."))
+        raise RulesError(_("Only the people who work there can sign its rules."))
     already = Signature.objects.filter(template=rules.template, member=member).exists()
     if already:
         return None

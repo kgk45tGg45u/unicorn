@@ -7,6 +7,7 @@ from django.utils.translation import gettext as _
 from apps.core import audit
 from apps.core.rotation import next_in_rotation
 from apps.core.tally import count
+from apps.core.words import hm, month, on_day, plain
 from apps.members import services as member_services
 from apps.rules.services import get_param
 
@@ -84,12 +85,12 @@ def add_first_worker(unit, member):
 def request_to_join(unit, member, message="", posting=None):
     """Ask to work in a unit; `posting` is the search for people that this answers, if any (P15.T30)."""
     if not member_services.is_verified(member):  # HF-13
-        raise UnitError(_("Only verified members can join a unit."))
+        raise UnitError(_("Only members can work with others. You can do it as soon as you are one."))
     if unit.status in ("closed", "closing", "merged"):
-        raise UnitError(_("This unit is not taking new workers."))
+        raise UnitError(_("This workplace takes nobody new at the moment."))
     with transaction.atomic():
         if is_worker(member, unit):
-            raise UnitError(_("You already work in this unit."))
+            raise UnitError(_("You work there already."))
         existing = JoinRequest.objects.filter(unit=unit, member=member, status="open").first()
         if existing:
             return existing
@@ -151,12 +152,12 @@ def decide_join(request, decider, accept):
     with transaction.atomic():
         request = JoinRequest.objects.select_for_update().get(pk=request.pk)
         if request.status != "open":
-            raise UnitError(_("This request has already been decided."))
+            raise UnitError(_("Somebody has answered this already."))
         if not member_services.is_verified(decider) or not can_decide_joins(decider, request.unit):
-            raise UnitError(_("Only the unit's council can decide who joins."))
+            raise UnitError(_("Only the people who decide for this workplace can say who joins."))
         if accept:
             if not member_services.is_verified(request.member):
-                raise UnitError(_("Only verified members can join a unit."))
+                raise UnitError(_("Only members can work with others. You can do it as soon as you are one."))
             _accept(request, decider)
         else:
             request.status = "declined"
@@ -176,7 +177,7 @@ def leave_unit(member, unit):
             UnitMembership.objects.select_for_update().filter(unit=unit, member=member, left_at__isnull=True).first()
         )
         if membership is None:
-            raise UnitError(_("You do not work in this unit."))
+            raise UnitError(_("You do not work there."))
         membership.left_at = timezone.now()
         membership.save()
         audit.record(member.number, "unit.worker_left", unit)
@@ -219,7 +220,7 @@ DECISION_ACTIONS["rules_change"] = _apply_rules_change
 def open_decision(member, unit, title, text="", kind="other", payload=None):
     """A council member opens a decision. In a one-person unit there is nothing to vote on: it takes effect at once."""
     if not member_services.is_verified(member) or not can_decide_joins(member, unit):
-        raise UnitError(_("Only the unit's council can open a decision."))
+        raise UnitError(_("Only the people who decide for this workplace can ask the others."))
     return _create_decision(unit, member, title, text, kind, payload)
 
 
@@ -260,17 +261,17 @@ def vote(decision, member, choice):
     from .models import CouncilVote
 
     if choice not in ("yes", "no", "abstain"):
-        raise UnitError(_("Please answer yes, no or abstain."))
+        raise UnitError(_("Please choose one of the answers."))
     with transaction.atomic():
         from .models import CouncilDecision
 
         decision = CouncilDecision.objects.select_for_update().get(pk=decision.pk)
         if decision.status != "open" or timezone.now() >= decision.closes_at:
-            raise UnitError(_("This decision is closed."))
+            raise UnitError(_("This is decided already."))
         if not member_services.is_verified(member) or not is_council_member(member, decision.unit):
-            raise UnitError(_("Only council members can vote."))
+            raise UnitError(_("Only the people who decide for this workplace can answer."))
         if CouncilVote.objects.filter(decision=decision, member=member).exists():
-            raise UnitError(_("You have already voted."))
+            raise UnitError(_("You have answered this already."))
         CouncilVote.objects.create(decision=decision, member=member, vote=choice)
         audit.record(member.number, "unit.decision_voted", decision)
         council_ids = set(council_members(decision.unit).values_list("member_id", flat=True))
@@ -418,15 +419,18 @@ def _hand_over(unit, how, exclude, declined_by=None):
     row = _start_responsibility(unit, chosen, how, declined_by=declined_by)
     _notify(
         chosen,
-        _("You are now the responsible of %(unit)s") % {"unit": unit.name},
-        _("The responsibility of %(unit)s has passed to you. You can decline it on the unit page.")
+        _("You speak for %(unit)s now") % {"unit": unit.name},
+        _(
+            "It is your turn: you are the contact person of %(unit)s now. If you cannot do it, you can pass it "
+            "on, on the page of the workplace."
+        )
         % {"unit": unit.name},
     )
     if current is not None and current.member_id != chosen.pk:
         _notify(
             current.member,
-            _("Your turn as responsible of %(unit)s has ended") % {"unit": unit.name},
-            _("Thank you. The responsibility has passed to the next worker."),
+            _("You are no longer the contact person of %(unit)s") % {"unit": unit.name},
+            _("Thank you. Now it is the turn of the next one of you."),
         )
     return row
 
@@ -460,7 +464,7 @@ def decline_turn(member, unit):
     with transaction.atomic():
         current = responsible(unit)
         if current is None or current.member_id != member.pk:
-            raise UnitError(_("You are not the responsible of this unit."))
+            raise UnitError(_("You are not the contact person of this workplace."))
         declined = list(current.declined_by) + [member.pk]
         row = _hand_over(unit, "rotation", exclude={member.pk}, declined_by=declined)
         if row is None:
@@ -524,11 +528,11 @@ def _second_reason(member, data) -> dict:
     reason, words = (data.get("reason") or "").strip(), (data.get("reason_words") or "").strip()[:300]
     if reason not in dict(Unit.SECOND_REASONS):
         raise UnitError(
-            _("You already work in %(units)s. Please say why this work cannot be done there.")
+            _("You work at %(units)s already. Please say why this work cannot be done there.")
             % {"units": ", ".join(u.name for u in mine)}
         )
     if reason == "other" and not words:
-        raise UnitError(_("Please write the reason in a few words."))
+        raise UnitError(_("Please write why, in a few words."))
     return {"second_reason": reason, "second_reason_words": words}
 
 
@@ -544,12 +548,15 @@ def open_unit(member, data):
     from . import council_rules  # noqa: F401
 
     if not member_services.is_verified(member):  # HF-13
-        raise UnitError(_("Only verified members can open a unit."))
+        raise UnitError(_("Only members can open a workplace. You can do it as soon as you are one."))
     kind = data.get("kind")
     licence = data.get("licence_kind_required", "")
     if licence and not member_services.has_verified_licence(member, licence):  # HF-17
         raise UnitError(
-            _("This trade needs a licence by law. Add your licence to your portfolio and wait until it is verified.")
+            _(
+                "The law asks for a licence for this work. Please add yours on the page “What I can do”, and "
+                "wait until somebody has looked at it."
+            )
         )
     second = _second_reason(member, data)
     # HF-17 (owner, 2026-12-20): insurance is asked for, never required; offers show the answer to buyers.
@@ -584,7 +591,7 @@ def open_unit(member, data):
         unit = Unit(slug=_slug_for(data["name"]), created_by=member, last_activity_at=now, **fields, **second)
         if result.color == "red":
             unit.status = "paused"
-            unit.status_note = _("waiting for random confirmers")  # HF-15: a ticket, never a refusal
+            unit.status_note = _("Members chosen at random look at it first.")  # HF-15: a ticket, never a refusal
         else:
             unit.status = "trial"
             unit.opened_at = now
@@ -615,7 +622,7 @@ def update_profile(member, unit, data):
     """The responsible or a council member changes the unit's profile (docs/06 section 1). The slug stays. `mode`, when
     a unit makes things, can be changed too (owner, 2026-12-25, P15.T36): what is ordered already is made as planned."""
     if not member_services.is_verified(member) or not can_edit_unit(member, unit):  # HF-13
-        raise UnitError(_("Only the unit's responsible or its council can change the unit's profile."))
+        raise UnitError(_("Only the people who decide for this workplace can change this."))
     changes = {}
     for key in PROFILE_FIELDS:
         if key not in data:
@@ -624,7 +631,7 @@ def update_profile(member, unit, data):
         if isinstance(value, str):
             value = value.strip()
         if key == "name" and not value:
-            raise UnitError(_("Please give the unit a name."))
+            raise UnitError(_("Please give your workplace a name."))
         if key == "country":
             value = (value or "").upper()
         if key == "mode" and value not in dict(Unit.MODES):
@@ -668,9 +675,9 @@ def mark_dormant(now=None):
 
 def reopen_unit(member, unit):
     if not is_worker(member, unit):
-        raise UnitError(_("Only workers of the unit can reopen it."))
+        raise UnitError(_("Only the people who work there can open it again."))
     if unit.status != "dormant":
-        raise UnitError(_("This unit is not dormant."))
+        raise UnitError(_("This workplace is open already."))
     unit.status = "open"
     unit.last_activity_at = timezone.now()
     unit.save(update_fields=["status", "last_activity_at"])
@@ -721,7 +728,7 @@ def close_unit(unit, reason, member=None, decision=None, ticket=None):
     Returns the list of reasons that still block closing (the unit stays `closing`), or [] when it is closed.
     """
     if not (reason or "").strip():
-        raise UnitError(_("Please write why the unit is closing."))
+        raise UnitError(_("Please write why the workplace closes."))
     with transaction.atomic():
         unit = Unit.objects.select_for_update().get(pk=unit.pk)
         by_decision = decision is not None and decision.unit_id == unit.pk and decision.status == "approved"
@@ -733,7 +740,9 @@ def close_unit(unit, reason, member=None, decision=None, ticket=None):
         )
         by_ticket = ticket is not None and ticket.status == "approved"
         if not (by_decision or alone or by_ticket):
-            raise UnitError(_("Closing a unit needs a decision of its council."))
+            raise UnitError(
+                _("All of you decide together whether the workplace closes. Please ask your colleagues first.")
+            )
         if unit.status in ("closed", "merged"):
             return []
         blockers = [r for check in CLOSE_CHECKS for r in check(unit)]
@@ -791,7 +800,7 @@ def create_draft(member, unit, date, minutes, activity="other", note="", ref_typ
     from .models import HoursEntry
 
     if not isinstance(minutes, int) or not 1 <= minutes <= 1440:
-        raise UnitError(_("Please enter between 1 minute and 24 hours."))
+        raise UnitError(_("Please write a time between 1 minute and 24 hours."))
     if activity not in dict(HoursEntry.ACTIVITIES):
         raise UnitError(_("Please choose what kind of work it was."))
     return HoursEntry.objects.create(
@@ -813,14 +822,14 @@ def submit_hours(entry):
     with transaction.atomic():
         entry = HoursEntry.objects.select_for_update().get(pk=entry.pk)
         if entry.status != "draft":
-            raise UnitError(_("These hours were already sent."))
+            raise UnitError(_("You have sent these hours already."))
         if entry.unit.kind != "coordination" and not is_worker(entry.member, entry.unit):
-            raise UnitError(_("You can only record hours for a unit you work in."))
+            raise UnitError(_("You can only enter hours for a workplace where you work."))
         if entry.date > timezone.now().astimezone(BERLIN).date():
-            raise UnitError(_("You cannot record hours for a day that has not happened yet."))
+            raise UnitError(_("This day is still to come. Please choose the day on which you worked."))
         period = period_for_date(entry.date)
         if period.status != "open":
-            raise UnitError(_("That month is already closed, so hours can no longer be added to it."))
+            raise UnitError(_("This month is over and paid. You cannot add hours to it any more."))
         limit = int(get_param("membership.max_unicorn_hours_per_week") * 60)
         entry.needs_extra_approval = _week_minutes(entry.member, entry.date, exclude=entry.pk) + entry.minutes > limit
         entry.period = period
@@ -864,11 +873,11 @@ def start_timer(member, unit):
     from .models import TimerSession
 
     if not is_worker(member, unit):
-        raise UnitError(_("You can only record hours for a unit you work in."))
+        raise UnitError(_("You can only enter hours for a workplace where you work."))
     hand_rule(unit)  # the timer types hours in by hand, so the same rule applies (P15.T21)
     with transaction.atomic():
         if TimerSession.objects.filter(member=member).exists():
-            raise UnitError(_("Your timer is already running."))
+            raise UnitError(_("The clock is running already."))
         return TimerSession.objects.create(member=member, unit=unit, started_at=timezone.now())
 
 
@@ -880,14 +889,14 @@ def stop_timer(member, now=None):
     with transaction.atomic():
         timer = TimerSession.objects.select_for_update().filter(member=member).first()
         if timer is None:
-            raise UnitError(_("Your timer is not running."))
+            raise UnitError(_("The clock is not running."))
         minutes = max(1, min(1440, round((now - timer.started_at).total_seconds() / 60)))
         day = timer.started_at.astimezone(BERLIN).date()
         try:
             activity = hand_rule(timer.unit)
         except UnitError:
             activity = "other"  # a timer started before the rule; sending the draft will say why it cannot go
-        entry = create_draft(member, timer.unit, day, minutes, activity=activity, note=_("Recorded with the timer"))
+        entry = create_draft(member, timer.unit, day, minutes, activity=activity, note=_("Taken with the clock"))
         entry.by_hand = True
         entry.save(update_fields=["by_hand"])
         timer.delete()
@@ -923,16 +932,21 @@ def hand_rule(unit) -> str:
     from the tax) and in plan projects. Everywhere else they come from what was ordered (docs/11, 2026-12-20).
     """
     if unit.kind == "coordination":
-        raise UnitError(_("Governance work is recorded by itself when it is done: votes, reviews, tasks."))
+        raise UnitError(
+            _(
+                "Hours for deciding together are written down by themselves when you vote, look at something or "
+                "finish a task."
+            )
+        )
     if unit.kind == "social":
         return "social"
     if running_plan_minutes(unit) is not None:
         return "project"
     raise UnitError(
         _(
-            "Hours of %(unit)s come from what people order: booked services, ordered products, inputs other "
-            "units asked for, and deliveries. They are recorded when that work is done, on the unit's Work page. "
-            "Hours can be typed in by hand only in social units and in projects of the yearly plan."
+            "At %(unit)s your hours come from what people order from you. When something is done, you enter "
+            "how long it took. Only for free help, and for projects of the plan for the year, can you write "
+            "your hours down yourself."
         )
         % {"unit": unit.name}
     )
@@ -965,8 +979,8 @@ def _check_project_budget(unit, minutes, exclude=None):
     )
     if used + minutes > budget:
         raise UnitError(
-            _("The yearly plan gives this project %(plan)s hours, and %(used)s are already recorded.")
-            % {"plan": _hm(budget), "used": _hm(used)}
+            _("The plan for the year gives this project %(plan)s, and %(used)s are written down already.")
+            % {"plan": hm(budget), "used": hm(used)}
         )
 
 
@@ -974,9 +988,13 @@ def _served(member, served):
     if served is None:
         return None
     if served.pk == member.pk:
-        raise UnitError(_("You cannot confirm your own hours. Leave the field empty if nobody was served."))
+        raise UnitError(
+            _("You cannot say yes to your own hours. Leave the field empty if you helped nobody from Unicorn.")
+        )
     if not member_services.is_verified(served):
-        raise UnitError(_("Only a verified member can confirm hours."))
+        raise UnitError(
+            _("This person is not a member yet, so they cannot say yes to your hours. Please leave the field empty.")
+        )
     return served
 
 
@@ -984,7 +1002,7 @@ def record_hours_by_hand(member, unit, date, minutes, note="", served=None):
     """Hours typed in by hand (or with the timer), only in social units and plan projects."""
     activity = hand_rule(unit)
     if not is_worker(member, unit):
-        raise UnitError(_("You can only record hours for a unit you work in."))
+        raise UnitError(_("You can only enter hours for a workplace where you work."))
     served = _served(member, served)
     if activity == "project":
         _check_project_budget(unit, minutes if isinstance(minutes, int) else 0)
@@ -1020,14 +1038,15 @@ def start_hand_check(entry):
         notify(
             entry.served_member,
             _(
-                "%(member)s says they worked %(time)s for you at %(unit)s on %(date)s. Please confirm it within "
-                "%(hours)s hours. If you do not answer, two random members will check it."
+                "%(member)s (%(unit)s) says: I worked %(time)s for you on %(date)s. Is that right? Please "
+                "say yes or no within %(hours)s hours. If you do not answer, two members chosen at random "
+                "look at it."
             )
             % {
                 "member": entry.member.display_name,
-                "time": _hm(entry.minutes),
+                "time": hm(entry.minutes),
                 "unit": entry.unit.name,
-                "date": entry.date.isoformat(),
+                "date": on_day(entry.date),
                 "hours": hours,
             },
             reverse("units:confirm_served", args=[entry.pk]),
@@ -1040,7 +1059,7 @@ def start_hand_check(entry):
             dedupe_key=f"units.hand_hours_due:{entry.pk}",
         )
         return entry
-    return open_hand_check(entry, _("Nobody in Unicorn was named as served.") if not entry.served_member_id else "")
+    return open_hand_check(entry, _("No member was named who got the help.") if not entry.served_member_id else "")
 
 
 def open_hand_check(entry, why=""):
@@ -1072,7 +1091,7 @@ def hand_hours_due(now=None):
     for entry in waiting.filter(check_ticket__isnull=True, submitted_at__lte=cutoff):
         if not _approved_by_system(entry.unit):
             continue  # a council approves these
-        open_hand_check(entry, _("The member served did not answer in time."))
+        open_hand_check(entry, _("The person who got the help did not answer in time."))
         count += 1
     return count
 
@@ -1084,15 +1103,15 @@ def served_answer(entry, member, yes, reason=""):
     with transaction.atomic():
         entry = HoursEntry.objects.select_for_update().select_related("unit", "member").get(pk=entry.pk)
         if entry.served_member_id != member.pk:
-            raise UnitError(_("These hours are not waiting for you."))
+            raise UnitError(_("These hours do not wait for you."))
         if entry.status != "submitted" or entry.check_ticket_id:
-            raise UnitError(_("These hours are no longer waiting for your answer."))
+            raise UnitError(_("These hours do not wait for your answer any more."))
         if not yes:
             audit.record(member.number, "hours.served_said_no", entry)
-            why = _("The member served said: %(reason)s") % {"reason": (reason or "").strip()[:200] or "-"}
+            why = _("The person who got the help says: %(reason)s") % {"reason": (reason or "").strip()[:200] or "-"}
             return open_hand_check(entry, why)
         HoursApproval.objects.create(
-            entry=entry, approver=member, approved_at=timezone.now(), reason=_("confirmed by the member served")
+            entry=entry, approver=member, approved_at=timezone.now(), reason=_("The person who got the help said yes.")
         )
         audit.record(member.number, "hours.confirmed_by_served", entry)
         return _finish_approval(entry)
@@ -1116,21 +1135,21 @@ def approve_checked_hours(entry, ticket):
                 entry=entry,
                 approver=None,
                 approved_at=now,
-                reason=_("decided by a vote of all members in %(number)s") % {"number": ticket.number},
+                reason=_("All members voted yes: %(number)s") % {"number": ticket.number},
             )
             entry.rejection_reason = ""
             entry.save(update_fields=["rejection_reason"])
             audit.record("system", "hours.approved_by_vote", entry, ticket=ticket.number)
             return _finish_approval(entry)
         if entry.status != "submitted":
-            raise UnitError(_("These hours are not waiting for approval."))
+            raise UnitError(_("These hours do not wait for a yes any more."))
         yes = Seat.objects.filter(confirmation__ticket=ticket, vote="yes").select_related("member")
         for seat in yes:
             HoursApproval.objects.create(
                 entry=entry,
                 approver=seat.member,
                 approved_at=now,
-                reason=(_("checked in %(number)s") % {"number": ticket.number})[:300],
+                reason=(_("Members chosen at random said yes: %(number)s") % {"number": ticket.number})[:300],
             )
         audit.record("system", "hours.checked", entry, ticket=ticket.number, approvals=len(yes))
         return _finish_approval(entry)
@@ -1145,7 +1164,8 @@ def reject_checked_hours(entry, ticket, reasons):
             return entry
         entry.status = "rejected"
         entry.rejection_reason = (
-            _("Not confirmed in %(number)s: %(reasons)s") % {"number": ticket.number, "reasons": reasons or "-"}
+            _("Members chosen at random said no (%(number)s): %(reasons)s")
+            % {"number": ticket.number, "reasons": reasons or "-"}
         )[:300]
         entry.save(update_fields=["status", "rejection_reason"])
         audit.record("system", "hours.rejected", entry, ticket=ticket.number)
@@ -1158,12 +1178,12 @@ def _tell_not_confirmed(entry, ticket):
     from apps.core.notify import notify
 
     text = _(
-        "Your %(time)s hours at %(unit)s on %(date)s were not confirmed. If they were real, you can send them again "
-        "and describe the work better."
-    ) % {"time": _hm(entry.minutes), "unit": entry.unit.name, "date": entry.date.isoformat()}
+        "Your hours at %(unit)s on %(date)s (%(time)s) were not accepted. If you did work them, you can send "
+        "them again and say more about what you did."
+    ) % {"time": hm(entry.minutes), "unit": entry.unit.name, "date": on_day(entry.date)}
     if ticket.petition_until:
-        text += " " + _("Or start a petition for a vote of all members until %(when)s.") % {
-            "when": f"{ticket.petition_until.astimezone(BERLIN):%Y-%m-%d}"
+        text += " " + _("Or you can collect signatures until %(when)s, so that all members vote on it.") % {
+            "when": on_day(ticket.petition_until)
         }
     notify(entry.member, text, f"/tickets/{ticket.number}/", email=True)
 
@@ -1210,28 +1230,28 @@ def approve_hours(entry, approver=None, reason=""):
     with transaction.atomic():
         entry = HoursEntry.objects.select_for_update().get(pk=entry.pk)
         if entry.status != "submitted":
-            raise UnitError(_("These hours are not waiting for approval."))
+            raise UnitError(_("These hours do not wait for a yes any more."))
         unit = entry.unit
         if approver is None:
             if not _approved_by_system(unit):
-                raise UnitError(_("The unit's council must approve these hours."))
+                raise UnitError(_("Your colleagues have to look at these hours."))
             if entry.by_hand and unit.kind != "coordination":
-                raise UnitError(_("Hours typed in by hand are confirmed by the person served or by random members."))
+                raise UnitError(_("The person who got the help, or members chosen at random, look at these hours."))
             if entry.needs_extra_approval:
                 # OWNER-CHECK: a one-person unit has no council to approve hours over the weekly limit.
                 return entry
             HoursApproval.objects.create(entry=entry, approver=None, approved_at=timezone.now())
             return _finish_approval(entry)
         if approver.pk == entry.member_id:
-            raise UnitError(_("You cannot approve your own hours."))
+            raise UnitError(_("You cannot say yes to your own hours."))
         if not member_services.is_verified(approver) or not is_council_member(approver, unit):
-            raise UnitError(_("Only council members of the unit can approve its hours."))
+            raise UnitError(_("Only the people who decide for this workplace can say yes to these hours."))
         if _approved_by_system(unit):
-            raise UnitError(_("These hours are approved automatically."))
+            raise UnitError(_("Nobody has to look at these hours."))
         if entry.approvals.filter(approver=approver).exists():
-            raise UnitError(_("You have already approved these hours."))
+            raise UnitError(_("You have said yes to these hours already."))
         if entry.needs_extra_approval and not reason.strip():
-            raise UnitError(_("These hours are over the weekly limit. Please write a reason to approve them."))
+            raise UnitError(_("This is more than one person should work in a week. If you say yes, please write why."))
         HoursApproval.objects.create(
             entry=entry, approver=approver, approved_at=timezone.now(), reason=reason.strip()[:300]
         )
@@ -1251,10 +1271,6 @@ def _finish_approval(entry):
     return pay_hours(entry)
 
 
-def _hm(minutes):
-    return f"{minutes // 60}:{minutes % 60:02d}"
-
-
 def pay_hours(entry):
     """Pay approved hours: gross from Fund 2, then the flat tax back to Fund 2 (HF-1, HF-2, HF-9)."""
     from decimal import Decimal
@@ -1267,9 +1283,9 @@ def pay_hours(entry):
     with transaction.atomic():
         entry = HoursEntry.objects.select_for_update().get(pk=entry.pk)
         if entry.transaction_id or entry.status not in ("approved", "pending_sale"):
-            raise UnitError(_("These hours cannot be paid now."))
+            raise UnitError(_("These hours cannot be paid at the moment."))
         if not entry.approvals.exists():  # HF-20: no approval, no payment
-            raise UnitError(_("Hours are only paid after they are approved."))
+            raise UnitError(_("Hours are only paid after somebody has looked at them."))
         assert not get_param("economy.shortage_bonus.enabled")  # the bonus is built in phase 16
         gross = uniq(minutes_to_uniq(entry.minutes) * Decimal(str(get_param("economy.uniq_per_hour"))))
         account = ledger.member_account(entry.member)
@@ -1280,8 +1296,8 @@ def pay_hours(entry):
         period = entry.period
         tx = ledger.post(
             "hours_pay",
-            _("Paid for %(time)s at %(unit)s on %(date)s")
-            % {"time": _hm(entry.minutes), "unit": entry.unit.name, "date": entry.date.isoformat()},
+            _("Your work at %(unit)s on %(date)s: %(time)s")
+            % {"time": hm(entry.minutes), "unit": entry.unit.name, "date": on_day(entry.date)},
             [ledger.Leg(ledger.fund2(), -gross), ledger.Leg(account, gross)],
             ref=entry,
             period=period,
@@ -1290,7 +1306,7 @@ def pay_hours(entry):
         if tax:
             ledger.post(
                 "tax",
-                _("Flat tax %(rate)s%%") % {"rate": (period.tax_rate * 100).normalize()},
+                _("Tax, %(rate)s%%") % {"rate": plain(period.tax_rate * 100)},
                 [ledger.Leg(account, -tax), ledger.Leg(ledger.fund2(), tax)],
                 ref=entry,
                 period=period,
@@ -1306,21 +1322,22 @@ def reject_hours(entry, approver, reason):
     from .models import HoursEntry
 
     if not (reason or "").strip():
-        raise UnitError(_("Please write why you are rejecting these hours."))
+        raise UnitError(_("Please write what is not right."))
     with transaction.atomic():
         entry = HoursEntry.objects.select_for_update().get(pk=entry.pk)
         if entry.status != "submitted":
-            raise UnitError(_("These hours are not waiting for approval."))
+            raise UnitError(_("These hours do not wait for a yes any more."))
         if approver.pk == entry.member_id or not is_council_member(approver, entry.unit):
-            raise UnitError(_("Only other council members of the unit can reject its hours."))
+            raise UnitError(_("Only your colleagues can say no to these hours."))
         entry.status = "rejected"
         entry.rejection_reason = reason.strip()[:300]
         entry.save(update_fields=["status", "rejection_reason"])
         audit.record(approver.number, "hours.rejected", entry)
         _notify(
             entry.member,
-            _("Your hours at %(unit)s were not approved") % {"unit": entry.unit.name},
-            _("Reason: %(reason)s") % {"reason": entry.rejection_reason},
+            _("Please look at your hours at %(unit)s again") % {"unit": entry.unit.name},
+            _("One of your colleagues says that something is not right: %(reason)s")
+            % {"reason": entry.rejection_reason},
         )
         return entry
 
@@ -1336,13 +1353,13 @@ def correct_hours(entry, minutes, reason):
     from .models import HoursEntry
 
     if not (reason or "").strip():
-        raise UnitError(_("A correction needs a written reason."))
+        raise UnitError(_("Please write why you correct it."))
     if not isinstance(minutes, int) or not 0 <= minutes <= 1440:
-        raise UnitError(_("Please enter between 0 minutes and 24 hours."))
+        raise UnitError(_("Please write a time between 0 minutes and 24 hours."))
     with transaction.atomic():
         entry = HoursEntry.objects.select_for_update().get(pk=entry.pk)
         if entry.status != "paid" or entry.transaction_id is None:
-            raise UnitError(_("Only paid hours can be corrected."))
+            raise UnitError(_("Only hours that are paid can be corrected."))
         taxes = list(Transaction.objects.filter(kind="tax", ref_type="hoursentry", ref_id=str(entry.pk)))
         for tx in [*taxes, entry.transaction]:  # the tax first: the member holds only what is left after it
             legs = [ledger.Leg(e.account, -e.amount) for e in tx.entries.select_related("account")]
@@ -1444,4 +1461,4 @@ def public_numbers(unit, months=12):
         .annotate(total=Sum("minutes"))
         .order_by("-m")[:months]
     )
-    return [(r["m"].strftime("%Y-%m"), r["total"]) for r in rows], workers(unit).count()
+    return [(month(r["m"]), r["total"]) for r in rows], workers(unit).count()

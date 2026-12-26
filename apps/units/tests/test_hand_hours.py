@@ -102,7 +102,7 @@ def test_two_random_members_of_the_area_check_and_pay():
         answer(seat, "yes")
     entry.refresh_from_db()
     assert entry.status == "paid" and entry.approvals.count() == 2
-    assert all(a.reason.startswith("checked in") for a in entry.approvals.all())
+    assert all(a.reason.startswith("Members chosen at random said yes") for a in entry.approvals.all())
 
 
 def test_with_too_few_in_the_area_or_after_the_deadline_anyone_is_drawn():
@@ -140,11 +140,15 @@ def test_one_checkers_no_is_final_and_leaves_the_petition():
     answer(first, "no")
     entry.refresh_from_db()
     ticket = entry.check_ticket
-    assert entry.status == "rejected" and "Not confirmed" in entry.rejection_reason
+    assert entry.status == "rejected" and "said no" in entry.rejection_reason
     assert open_seats(ticket, "panel") == [] and ticket.status == "rejected"
     assert ticket.petition_until > timezone.now() + timedelta(days=13)
     told = Notification.objects.filter(member=me).latest("pk")
-    assert "send them again" in told.text and "petition" in told.text and told.url == f"/tickets/{ticket.number}/"
+    assert (
+        "send them again" in told.text
+        and "collect signatures" in told.text
+        and told.url == f"/tickets/{ticket.number}/"
+    )
 
 
 def test_checkers_who_never_answer_have_not_said_no():
@@ -173,7 +177,7 @@ def test_a_vote_of_all_members_after_a_no_pays_the_hours_once():
     forced_vote(entry.check_ticket, members, members[:8], ["yes"] * 6 + ["no"] * 2)
     entry.refresh_from_db()
     assert entry.status == "paid" and entry.rejection_reason == "" and entry.check_ticket.status == "done"
-    assert entry.approvals.get().reason.startswith("decided by a vote of all members")
+    assert entry.approvals.get().reason.startswith("All members voted yes")
 
 
 def test_hours_whose_month_closed_while_they_waited_are_paid_in_the_open_month():
@@ -211,7 +215,7 @@ def test_a_plan_project_takes_hand_hours_up_to_the_plans_hours():
     _running_plan(unit, 3)
     entry = services.record_hours_by_hand(a, unit, today(), 120)
     assert entry.activity == "project"
-    with pytest.raises(services.UnitError, match="gives this project 3:00 hours"):
+    with pytest.raises(services.UnitError, match="gives this project 3.h"):
         services.record_hours_by_hand(b, unit, today(), 90)
     assert services.record_hours_by_hand(b, unit, today(), 60).status == "submitted"
 

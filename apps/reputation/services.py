@@ -127,7 +127,7 @@ def notify_suggested(ticket):
         if created:
             notify(
                 member,
-                _("You might know the answer to %(number)s: %(title)s")
+                _("Perhaps you know the answer: %(title)s (%(number)s)")
                 % {"number": ticket.number, "title": ticket.title},
                 f"/tickets/{ticket.number}/",
             )
@@ -228,7 +228,7 @@ def member_recognitions(member):
 
 def set_hidden(member, recognition, hidden: bool):
     if recognition.member_id != member.pk:
-        raise ValueError(_("This recognition is not yours."))
+        raise ValueError(_("This is not yours."))
     recognition.hidden_by_owner = bool(hidden)
     recognition.save(update_fields=["hidden_by_owner"])
     return recognition
@@ -237,7 +237,7 @@ def set_hidden(member, recognition, hidden: bool):
 def label(recognition) -> str:
     item = recognition.item.name if recognition.item_id else ""
     if recognition.kind == "first_maker":
-        return _("First maker of %(item)s") % {"item": item}
+        return _("The first to make this: %(item)s") % {"item": item}
     if recognition.kind == "filled_need":
-        return _("Filled a need: %(item)s") % {"item": item}
-    return _("Thanks for %(item)s") % {"item": item}
+        return _("Made what was missing: %(item)s") % {"item": item}
+    return _("Thank you for this: %(item)s") % {"item": item}

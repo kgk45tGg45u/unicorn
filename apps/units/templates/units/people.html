@@ -1,23 +1,20 @@
 {% extends "base.html" %}
-{% load i18n %}
-{% block title %}{% translate "Looking for people" %} · {{ unit.name }}{% endblock %}
+{% load i18n ui_tags %}
+{% block title %}{% translate "Look for people" %} · {{ unit.name }}{% endblock %}
+{% block back %}<a class="back-link" href="{% url 'units:unit' unit.slug %}">{% icon "back" %}{{ unit.name }}</a>{% endblock %}
 {% block content %}
-<h1>{% translate "Looking for people" %}</h1>
-<p>{% blocktranslate with name=unit.name %}Say what work you need people for at {{ name }}. Members who can do it see it and can ask to work with you. You decide who joins.{% endblocktranslate %} <a href="{% url 'units:unit' unit.slug %}">{% translate "Back" %}</a></p>
-{% if postings %}
-<h2 class="h5">{% translate "You are looking now" %}</h2>
-<ul class="list-group mb-4">
-{% for p in postings %}<li class="list-group-item d-flex flex-wrap justify-content-between gap-2"><div>{% include "units/_posting.html" with p=p %}</div>
-  <form method="post" action="{% url 'units:stop_looking' p.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Stop looking" %}</button></form></li>{% endfor %}
-</ul>
-{% endif %}
-<form method="post" data-bootstrap-fields>{% csrf_token %}
-  {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
-  {% for field in form %}
-  <div class="mb-3"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
-    {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
-    {% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}</div>
-  {% endfor %}
-  <button class="btn btn-primary" type="submit">{% translate "Show that we are looking" %}</button>
+<h1>{% translate "Look for people" %}</h1>
+<p class="lead reading">{% translate "Say for which work you need somebody. Members who can do it see it and can ask you. You decide who works with you." %}</p>
+{% if postings %}<h2>{% translate "You are looking for" %}</h2>
+<ul class="rows mb-4">{% for p in postings %}<li class="need"><span>{% include "units/_posting.html" with p=p %}</span>
+  <form method="post" action="{% url 'units:stop_looking' p.pk %}">{% csrf_token %}<button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Stop looking" %}<span class="visually-hidden">: {{ p.what }}</span></button></form></li>{% endfor %}</ul>
+<h2>{% translate "Look for somebody else" %}</h2>{% endif %}
+{% for e in form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ e }}</div>{% endfor %}
+<form method="post" novalidate>{% csrf_token %}
+  {% ask form.what %}
+  {% ask form.people css="short" mode="numeric" %}
+  {% translate "hours a week" as weekly %}{% ask form.hours_per_week css="short" mode="numeric" unit=weekly %}
+  {% ask form.text %}
+  <p class="step-buttons"><button class="btn btn-primary btn-lg" type="submit">{% translate "Show it to the others" %}</button></p>
 </form>
 {% endblock %}
